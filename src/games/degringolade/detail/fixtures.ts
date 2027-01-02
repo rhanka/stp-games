@@ -155,6 +155,30 @@ function casting(kind: number) {
     m.bar(metal,[0,4.07,-.86],[0,4.47,-1.07],.106);
     m.bar(metal,[0,4.04,-.73],[0,4.26,-.43],.087);
     m.turn(i=>i===1 ? chalk : metal,[0,4.4,-1.07],[[.081,-.1],[.17,0],[.28,.49],[.31,.55],[0,.84]],6);
+  } else if (kind === 29) {
+    // Parked two-wheelers outside the arcades of Castiglione. A stepped
+    // seat, a swept leg shield and a small windscreen form the silhouette.
+    const body=hex(0x263046), tyre=hex(0x17171d);
+    box(tyre,0,.03,0,1.64,.03,.58,'u');
+    for (const x of [-.62,.62]) {
+      const p=(i: number,k: number): V => [x+.255*Math.sin(i*Math.PI/4),.27+.255*Math.cos(i*Math.PI/4),k*.114];
+      for (let i=0;i<8;i++) {
+        const a=(i+.5)*Math.PI/4;
+        m.face(tyre,[Math.sin(a),Math.cos(a),0],p(i,-1),p(i,1),p(i+1,1),p(i+1,-1));
+      }
+      for (const k of [-1,1]) {
+        for (let i=0;i<8;i++) m.face(tyre,[0,0,k],p(i,k),p(i+1,k),[x,.27,k*.114]);
+        box(glass,x,.27,k*.119,.165,.18,.016,'fb');
+      }
+    }
+    box(body,-.37,.47,0,.93,.39,.48,'lfbru');
+    box(tyre,-.32,.728,0,1.02,.145,.475,'lfbru');
+    box(body,.28,.296,0,.52,.127,.453,'fbu');
+    m.bar(body,[.41,.3,0],[.55,.98,0],.378);
+    box(metal,.51,1.03,0,.16,.126,.734,'lfbru');
+    box(chalk,.757,.882,0,.047,.102,.199,'r');
+    box(hex(0x8d352f),-.85,.596,0,.04,.096,.26,'l');
+    m.face(hex(0x526074),[.85,.44,0],[.68,1,-.251],[.68,1,.251],[.39,1.43,.191],[.39,1.43,-.191]);
   } else if (kind === 25 || kind === 26) {
     // Parked outside the course. Plain saloon and hatchback outlines
     // with no plates or badges. Both share the same swept clearance.
