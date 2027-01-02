@@ -28,7 +28,7 @@ export default {
     const actions = [
       { label: french ? 'Course suivante' : 'Next race', async run() {
         const chosen = { ...options, circuit: next };
-        if (!await prepare(chosen).catch(() => false) || !start(chosen)) open('race', chosen);
+        if (!await prepare(chosen).catch(() => false) || !start(chosen)) open('retry', chosen);
       } },
       { label: french ? 'Autre course' : 'Another race', run: () => open('race', options) },
       { label: french ? 'Changer de kart' : 'Change kart', run: () => open('vehicle', options) },

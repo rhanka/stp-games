@@ -167,7 +167,8 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
 
 export function Selection({ entry, options, age, onClose, onStart }: ComponentProps<GameSelection['Panel']>) {
   const young = age === '3-6';
-  const [step, setStep] = useState<Step>(entry === 'race' || entry === 'summary' ? entry : 'vehicle');
+  const first = entry === 'retry' ? 'race' : entry;
+  const [step, setStep] = useState<Step>(first === 'race' || first === 'summary' ? first : 'vehicle');
   const [draft, setDraft] = useState(options);
   const listing: readonly string[] = step === 'vehicle' ? karts : step === 'driver' ? pilots : circuits;
   const kart = draft.bolide as KartId;
@@ -221,7 +222,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     release();
     window.clearTimeout(timer.current);
     show.current = null;
-    if (step === 'race' && entry === 'race') onClose();
+    if (step === 'race' && first === 'race') onClose();
     else if (step === 'driver') setStep('vehicle');
     else if (step === 'race') setStep(young ? 'vehicle' : 'driver');
     else if (step === 'vehicle' && entry === 'summary') setStep('summary');
@@ -243,7 +244,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (young) window.speechSynthesis?.cancel();
   }, []);
   useLayoutEffect(() => {
-    setError(false);
+    setError(entry === 'retry');
     const next = indexOfDraft();
     settle(next);
     previewPosition.current = step === 'summary' ? 0 : next;
