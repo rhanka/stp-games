@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals';
+import { keepPlayEntitlement, readPlayEntitlement } from '../memory';
 
 export const SKU = 'flipper_all_tables';
 const METHOD = 'https://play.google.com/billing';
-export const ENTITLEMENT_KEY = 'stp-games.flipper.play-entitlement.v1';
 const FREE = new Set(['ile-au-tresor', 'vingt-mille-lieues']);
 
 type Price = { value: string; currency: string };
@@ -25,9 +25,7 @@ export function isFlipperTwa(enabled: boolean, search: string, referrer: string,
 }
 
 export function createEntitlement(ask: () => Promise<Goods | undefined>, cache: Storage | undefined, online: () => boolean) {
-  let cached = false;
-  try { cached = cache?.getItem(ENTITLEMENT_KEY) === 'true'; } catch { /* Storage can be blocked. */ }
-  const owned = signal(cached);
+  const owned = signal(readPlayEntitlement(cache));
   let checking: Promise<boolean> | undefined;
   function refresh(): Promise<boolean> {
     if (!online()) return Promise.resolve(false);
@@ -38,10 +36,7 @@ export function createEntitlement(ask: () => Promise<Goods | undefined>, cache: 
       // The native service only exposes completed, acknowledged purchases.
       const hasPurchase = purchases.some(({ itemId }) => itemId === SKU);
       owned.value = hasPurchase;
-      try {
-        if (hasPurchase) cache?.setItem(ENTITLEMENT_KEY, 'true');
-        else cache?.removeItem(ENTITLEMENT_KEY);
-      } catch { /* An in-memory result still works for this visit. */ }
+      keepPlayEntitlement(cache, hasPurchase);
       return true;
     }).catch(() => false).finally(() => { checking = undefined; });
     return checking;

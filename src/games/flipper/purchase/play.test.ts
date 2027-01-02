@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
+import { ENTITLEMENT_KEY } from '../memory';
 import { READY } from '../tables/ready';
-import { createEntitlement, ENTITLEMENT_KEY, isFlipperTwa, SKU } from './play';
+import { createEntitlement, isFlipperTwa, SKU } from './play';
 
 const query = '?app=flipper&billing=play';
 const referrer = 'android-app://ca.senttech.games.flipper/';
