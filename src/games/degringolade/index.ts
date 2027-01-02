@@ -430,7 +430,12 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
-  selection: { options: ['bolide', 'pilote', 'circuit', 'mode'], rememberSelection: ({ mode = 'classic', circuit }) => mode === 'classic' && !circuit?.startsWith('paris-') },
+  selection: {
+    options: ['bolide', 'pilote', 'circuit', 'mode'],
+    // Only the chooser can set the sprint's Paris circuit, kart and driver together.
+    panelOnly: ['mode'],
+    rememberSelection: ({ mode = 'classic', circuit }) => mode === 'classic' && !circuit?.startsWith('paris-'),
+  },
   cover: {
     box,
     prepared: FLAT,
