@@ -61,6 +61,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
       const far = clothes.copy(r.id, i === seat ? 'middle' : 'far');
       if (!near || !far) continue;
       figures[i].clothes = [near, far];
+      figures[i].weights[0] = 1;
       dressed++;
       break;
     }

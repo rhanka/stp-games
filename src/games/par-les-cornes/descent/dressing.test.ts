@@ -20,6 +20,7 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
   let available = false;
   const clothes = createWardrobe(() => available ? rigs : undefined), show = createShow(clothes);
   let drawn: string[] = [];
+  let root: Float32Array | undefined;
   const spy = {
     width: 412, height: 915, level: 'high', reducedMotion,
     sphere() { throw new Error('An undressed rider was drawn'); },
@@ -27,15 +28,16 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
       // Only the small flakes use a primitive box in the race or on the title.
       expect(width).toBeLessThan(.03);
     },
-    still(name: string) {
+    still(name: string, bake: () => { joints?: Float32Array }) {
       if (/^(rider|show)-/.test(name)) drawn.push(name);
+      if (name === 'rider-0-0') root = bake().joints?.slice(0, 12);
     },
   };
   const r3 = new Proxy(spy, { get: (target, key) => target[key as keyof typeof spy] ?? (() => {}) }) as unknown as Renderer3D;
   function start(hero = RIDER_IDS[0]) {
     const race = createRace(track(), [hero, ...RIDER_IDS.filter((id) => id !== hero)], 3, LEVELS.tranquille);
     const play = createPlay(race, 0, clothes);
-    const draw = (stamp: number) => { drawn = []; play.draw(r3, 1 / 60, stamp, undefined); };
+    const draw = (stamp: number, dt = 1 / 60) => { drawn = []; play.draw(r3, dt, stamp, undefined); };
     return { race, play, draw };
   }
 
@@ -47,9 +49,13 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
   expect(drawn).toEqual([]);
 
   available = true;
-  for (let i = 0; i < 2000 && !first.play.dressed; i++) first.draw(i * 17);
+  for (let i = 0; i < 2000 && !first.play.dressed; i++) first.draw(i * 17, 0);
   expect(first.play.dressed).toBe(true);
   expect(drawn).toHaveLength(5);
+  const initial = root;
+  expect(initial).toBeDefined();
+  first.draw(1000);
+  expect(root).toEqual(initial);
 
   for (const hero of [RIDER_IDS[0], RIDER_IDS[4]]) {
     const next = start(hero);
