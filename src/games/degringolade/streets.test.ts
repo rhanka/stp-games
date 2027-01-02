@@ -9,11 +9,8 @@ import game from './index';
 import { dial } from './dial';
 import { reviewParts } from './preview';
 import { courses as facadeCourses } from './parts/streets/building';
-import part from './parts/paris-etoile';
-import opera from './parts/paris-opera';
-import iles from './parts/paris-iles';
-import montmartre from './parts/paris-montmartre';
-import invalides from './parts/paris-invalides';
+import { course } from './parts/streets/course';
+import { etoile as part, opera, iles, montmartre, invalides, section } from './testStreets';
 import { createRace, isOver, step } from './rules';
 import { buildTrack, sideAt } from './track';
 
@@ -49,6 +46,21 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(track.circuit.ramps).toHaveLength(0);
   expect(track.boxes.length).toBeGreaterThan(1);
   expect(part.place.credit).toContain('OpenStreetMap');
+});
+
+it('keeps an incomplete survey off the grid and reuses the assembled course on a rematch', async () => {
+  const choice = await course('paris-montmartre', 3);
+  const attempts: string[] = [];
+  expect(await choice.prepare(async name => {
+    attempts.push(name);
+    return name.endsWith('-1') ? undefined : section(name);
+  })).toBeUndefined();
+  expect(attempts).toEqual(['paris-montmartre-0', 'paris-montmartre-1']);
+  expect(choice.ready).toBeUndefined();
+  const built = await choice.prepare(section);
+  expect(built?.circuit.id).toBe('paris-montmartre');
+  expect(choice.ready).toBe(built);
+  expect(await choice.prepare(async () => { throw new Error('asked for a file again') })).toBe(built);
 });
 
 it('caps concave footprints with an open courtyard, all faces up', () => {

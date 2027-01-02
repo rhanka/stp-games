@@ -15,6 +15,7 @@ import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
+import type { Course } from './parts/streets/course';
 import { preview, reviewParts } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
@@ -103,10 +104,11 @@ const CAPTURE_NIGHT: Mood = {
 function create(ctx: GameContext): GameInstance {
   const sprint = ctx.options.mode === 'sprint' && ctx.prepared === undefined;
   const { vitesse, tours, pilote, bolide, conduite: asked, aide } = sprint ? SPRINT : ctx.options;
-  const part = ctx.part as Part;
+  const source = ctx.part as Part | Course;
+  const part = source && 'prepare' in source ? source.ready : source;
   const place = partOf({ meta }, ctx.options);
   if (sprint && (place !== 'paris' || part?.rolls) ||
-      part?.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
+      !part || part.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
       !Object.hasOwn(texts.pilots, pilote) || !Object.hasOwn(texts.karts, bolide)) throw new Error('Invalid kart setup');
   const circuit = part.circuit;
   const streets = circuit.streets;
