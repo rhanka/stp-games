@@ -205,7 +205,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
       b.disc(0, 5, radius, color);
       b.poly(sides, color);
     }
-    look.ground?.(b);
+    look.ground?.(b, view);
     for (const { pocket, shoulders, sling } of halves) {
       for (const points of pocket) b.poly(points, look.shoulder);
       for (const points of shoulders) b.poly(points, look.shoulder);

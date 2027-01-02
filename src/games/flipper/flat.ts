@@ -127,7 +127,7 @@ export interface FlatTable {
   /** Beyond the arch: never over the floor. */
   behind?(b: Brush, view: FlatView): void;
   /** Painted on the floor. */
-  ground?(b: Brush): void;
+  ground?(b: Brush, view?: FlatView): void;
   /** Over the parts, under the ball: what is lower than a ball on the floor, or stands where none goes. */
   things?(b: Brush, view: FlatView): void;
   /** Higher than a ball on the floor: over it, and under one that is carried. `over.test.ts` compares with the bodies. */

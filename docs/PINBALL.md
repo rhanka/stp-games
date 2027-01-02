@@ -1419,14 +1419,16 @@ in either order. The catch holds the ball briefly, then sends it right and
 down toward the flippers. The story closes with three heel clicks, and the
 pinball round continues.
 
-The cottage stays fixed behind the arch. Dorothy and Toto watch the cyclone,
-set out along the brick road and meet the three companions. The city rises
-along the horizon before the prairie returns. On the playfield, the field
-chevrons point out for the cyclone and in for the companions. The click
-sequence changes three green strips to wheat. The table has day and evening
-lighting and uses the existing pinball music fallback.
+The cottage stays fixed behind the arch while the funnel twists above the
+prairie. Dorothy and Toto set out past the silver shoes and meet the three
+companions. The weathered grey cabinet frames slate and straw in Kansas, a
+blue playfield in Munchkin Country, and an emerald playfield at the city.
+Field chevrons point out for the cyclone and in for the companions. Three
+strips turn to wheat at the heel clicks. The chooser draws the silver shoes
+directly. The table has day and evening lighting and uses the existing
+pinball music fallback.
 
-**Source.** L. Frank Baum, *The Wonderful Wizard of Oz*, 1900, chapters I–VI
+**Source.** L. Frank Baum, *The Wonderful Wizard of Oz*, 1900, chapters I–VI, X–XI
 and XXIII–XXIV. The title comparison, sources and trademark status are
 in the design notes. [Design notes](design/pinball-oz.md)
 

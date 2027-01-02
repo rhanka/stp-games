@@ -3,8 +3,8 @@ import { hex, LIP, sideAt, WIRE_GAUGE } from '../kit';
 import { curve } from '../physics';
 import table from '../tables/magicien-d-oz';
 import type { Place } from '../tables/types';
-import { arrived, direction, heel, wheat } from './magicien-d-oz.journey';
-import { CLAY, crest, FIELD, field, GOLD, INK, MINT, rings, SILVER, WHEAT } from './magicien-d-oz.paint';
+import { arrived, country, direction, heel, wheat } from './magicien-d-oz.journey';
+import { CLAY, crest, FIELD, field, GOLD, INK, MINT, rings, SILVER, TIMBER, WHEAT } from './magicien-d-oz.paint';
 
 const LINEN = hex('ddc7a8');
 const FUR = hex('8a603a');
@@ -48,6 +48,7 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
   const place = placing();
   const marks = [-1, 0, 1].map((sign) => traced((p) => rings(p, sign)));
   const icons = [0, 1, 2, 3].map((i) => traced((p) => crest(p, i)));
+  const boards = [0, 1, 2].map((palette) => traced((p) => field(p, palette)));
   const rail = table.parts.road.path;
   const climb = curve(rail.slice(0, 7), 0.3);
   const open = curve(rail.slice(4), 0.24).filter(([, y]) => y > LIP).slice(15);
@@ -59,10 +60,10 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
   const [left, right] = edges(climb, (i) => Math.max(0.62, 0.86 - i * 0.06));
   const [inner, outer] = edges(open, () => WIRE_GAUGE);
   return {
-    far: hex('9eaeaf'), around: WHEAT, floor: FIELD, ink: INK, frame: CLAY, trim: GOLD,
-    shoulder: FIELD, wall: FIELD, target: SILVER, bumper: FIELD, bumperTop: CLAY, sling: CLAY, flipper: GOLD,
-    band: CLAY, ramp: GOLD, wire: GOLD, hole: INK, spot: FIELD, zone: FIELD, trail: GOLD,
-    ground: traced(field),
+    far: hex('9eaeaf'), around: WHEAT, floor: FIELD, ink: INK, frame: TIMBER, trim: GOLD,
+    shoulder: FIELD, wall: TIMBER, target: SILVER, bumper: FIELD, bumperTop: SILVER, sling: SILVER, flipper: WHEAT,
+    band: TIMBER, ramp: GOLD, wire: GOLD, hole: INK, spot: FIELD, zone: FIELD, trail: GOLD,
+    ground(b, view) { boards[view ? country(view) : 0](b); },
     drawRail(b, id) {
       if (id !== 'road') return false;
       const grout = b.withAlpha(FUR, 0.62);
@@ -83,17 +84,18 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
       const back = arrived(told);
       const z = wide ? 7.36 : -1.13;
       const x = wide ? -10.25 : -2.85;
-      const green = step > 0 && back < 1;
+      const land = country(view);
+      const earth = [STRAW, hex('819dad'), GREEN][land];
       const scale = wide ? 1.5 : 1;
       for (const side of [-1, 1]) {
         if (wide) {
           b.poly([side * 5.5, 5.3, side * 9, 4.6, side * 14.2, 4.85, side * 22, 4.67, side * 32, 6.1, side * 5.5, 6.1], RIDGE);
-          b.poly([side * 6.2, 6.1, side * 15, 5.7, side * 24, 15.8, side * 8.3, 16.9], green ? GREEN : STRAW);
-        } else b.poly([side * 5.15, 1.1, side * 11, -0.8, side * 15, 10.5, side * 5.7, 11.3], green ? GREEN : STRAW);
+          b.poly([side * 6.2, 6.1, side * 15, 5.7, side * 24, 15.8, side * 8.3, 16.9], earth);
+        } else b.poly([side * 5.15, 1.1, side * 11, -0.8, side * 15, 10.5, side * 5.7, 11.3], earth);
         for (let i = 0; i < 9; i++) {
           const left = side * (5.72 + i * 0.68);
           b.line(left, wide ? 6.2 - 0.046 * i : 1.32 - i * 0.22,
-            left * 1.42, wide ? 16 : 10.2, 0.17, i % 2 ? LOAM : green ? RIDGE : WHEAT);
+            left * 1.42, wide ? 16 : 10.2, 0.17, i % 2 ? LOAM : land ? RIDGE : WHEAT);
         }
       }
       b.poly([x - 1.17 * scale, z, x + 1.17 * scale, z, x + 1.17 * scale, z - 1.08 * scale,
@@ -103,15 +105,30 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
       for (const d of [-1, 1]) b.line(x + d * 0.64 * scale, z - 0.48 * scale, x + d * 0.64 * scale, z - 0.79 * scale, 0.34 * scale, GOLD);
       const right = wide ? 9.45 : 2.8;
       if (step === 0) {
-        for (let i = 0; i < 11; i++) {
-          const a = right - 0.07 * i + 0.15 * Math.sin(time * 2 + i);
-          const f = (0.13 + i * 0.12) * scale;
-          b.line(a - f, z - i * 0.28 * scale, a + f, z - 0.2 - i * 0.28 * scale, 0.195 * scale, i % 2 ? SILVER : hex('7c899d'));
+        const hx = wide ? right + 0.65 : 2.35;
+        const foot = wide ? z + 0.25 : z - 0.52;
+        const height = wide ? 4.5 : 4.7;
+        b.line(hx - 0.63, foot, hx + 0.6, foot - 0.14, 0.28, STRAW);
+        for (let i = 0; i < 22; i++) {
+          const t = i / 21;
+          const centre = hx - 0.85 * t * t + Math.sin(t * 14 + time * 4) * 0.22 * t;
+          const radius = 0.14 + 1.54 * t ** 1.45;
+          b.line(centre - radius, foot - height * t, centre + radius, foot - height * t - 0.14 * t,
+            0.27, i % 3 ? SILVER : hex('7c899d'));
         }
       }
       if (step === 1 || (told >= 0 && back < 1)) {
         const close = heel(told);
-        icons[1](place(b, right, z - 0.75, scale * (1.54 - 0.43 * close), 1.6 * scale));
+        const shoeX = wide ? right : 1.12;
+        const shoeZ = wide ? z - 1.32 : z - 2.36;
+        for (const d of [-1, 1]) {
+          const a = shoeX + d * (wide ? 1.12 : 0.94) * (1 - 0.3 * close);
+          b.line(a + 0.19, shoeZ - 0.73, a - 0.35, shoeZ + 0.69, 0.84, hex('65798e'));
+          b.disc(a - 0.3, shoeZ + 0.55, 0.45, SILVER);
+          b.line(a + 0.24, shoeZ - 0.84, a - 0.29, shoeZ + 0.52, 0.73, SILVER);
+          b.line(a + 0.22, shoeZ - 0.81, a + 0.08, shoeZ - 0.37, 0.45, INK);
+          b.line(a - 0.26, shoeZ - 0.09, a + 0.35, shoeZ + 0.13, 0.11, hex('f5f9ff'));
+        }
       }
       const girl = x + (wide ? 2.31 : 1.92) - 0.38 * back;
       const stride = 0.09 * Math.sin(time * 2);

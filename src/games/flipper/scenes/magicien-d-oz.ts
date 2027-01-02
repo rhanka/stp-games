@@ -1,10 +1,10 @@
 import { models, plainWalls } from '../cabinet';
-import { arcOf, hex, hourOf, Painter, plankRamp, sideAt, stand, wireRail, type Pen } from '../kit';
+import { hex, hourOf, Painter, plankRamp, sideAt, stand, wireRail, type Pen } from '../kit';
 import { arch, squash } from '../motion';
 import { curve, type World } from '../physics';
 import table from '../tables/magicien-d-oz';
-import { arrived, direction, heel, wheat } from './magicien-d-oz.journey';
-import { animal, CLAY, crest, FIELD, field, GOLD, INK, MINT, oval, person, rings, shoe, SILVER, WHEAT } from './magicien-d-oz.paint';
+import { arrived, country, direction, heel, wheat } from './magicien-d-oz.journey';
+import { animal, crest, FIELD, field, GOLD, INK, MINT, oval, person, rings, shoe, SILVER, TIMBER, WHEAT } from './magicien-d-oz.paint';
 import type { Scenery } from './types';
 
 const DAY = hourOf(['527ea0', '9dc7c9', 'f3dfb9'], [-0.53, 0.74, 0.43],
@@ -16,8 +16,8 @@ const EVENING = { ...hourOf(['232a51', '676a89', 'd79269'], [-0.66, 0.57, 0.51],
   rim: { direction: [0.64, 0.46, -0.6], color: [1.27, 0.77, 0.53] },
 } as const;
 const colors = {
-  body: 'wood', wood: CLAY, brass: GOLD, shoulder: FIELD, wall: FIELD, sling: CLAY,
-  rope: GOLD, flipper: GOLD, band: CLAY, apron: INK, quiet: hex('16362e'), arrowGlow: 0.53, goalLight: 1.32,
+  body: 'wood', wood: TIMBER, brass: GOLD, shoulder: FIELD, wall: TIMBER, sling: hex('53657b'),
+  rope: GOLD, flipper: WHEAT, band: TIMBER, apron: INK, quiet: hex('202c39'), arrowGlow: 0.53, goalLight: 1.32,
 } as const;
 const { road, home } = table.parts;
 const ROOF = hex('74594b');
@@ -51,20 +51,21 @@ function cottage(w: Pen) {
   }
 }
 
-function prairie(w: Pen, green: boolean, dark: boolean) {
-  const ground = hex(green ? dark ? '47634f' : '6d8658' : dark ? '675e4b' : 'a18d62');
+function prairie(w: Pen, land: number, dark: boolean) {
+  const green = land > 0;
+  const ground = hex(dark ? ['5d574f', '374c60', '47634f'][land] : ['9b927a', '6d8ba4', '6d8658'][land]);
   w.use('matte', ground, 2);
   w.box(0, -0.89, 8, 160, 0.2, 50, 0);
   for (let i = 0; i < 10; i++) {
     const far = i < 6;
-    const tone = green ? far ? '859b8b' : '639373' : far ? '9c9b88' : '9d986d';
+    const tone = (far ? ['a8a499', '9db9c8', '859b8b'] : ['83887d', '6c8eaa', '639373'])[land];
     w.use('matte', dark ? far ? '655b76' : '586373' : tone, i);
     w.at((i - (far ? 2.5 : 7.5)) * 9, -0.92, far ? -17.9 + 0.27 * (i % 3) : -14.1 - 0.51 * (i % 2), () =>
       w.scaled(far ? 8.7 : 9.8, 0.64 + i % 3 * 0.32, 3.3, () => w.lump(0, 0, 0, 1, 8 + i, 15, 0.04)));
   }
   const p = new Painter(w.cut);
   for (const s of [-1, 1]) {
-    const earth = hex(green ? dark ? '626848' : '928a59' : dark ? '725838' : 'bc995d');
+    const earth = hex(dark ? ['706044', '4d5d6e', '626848'][land] : ['b69c66', '829db2', '928a59'][land]);
     p.fill([[s * 5.7, -3], [s * 14, -7], [s * 25, 14], [s * 7.6, 14]], earth);
     for (let i = 0; i < 11; i++) {
       const x = s * (5.85 + i * 0.66);
@@ -73,7 +74,7 @@ function prairie(w: Pen, green: boolean, dark: boolean) {
       for (let j = 0; j < 6 && !w.cut; j++) {
         const t = (j + 1) / 7;
         const a = x * (1 + 0.59 * t), b = z + (13.9 - z) * t;
-        w.use('leaf', green ? '638752' : WHEAT, i + j);
+        w.use('leaf', land === 1 ? '849db2' : green ? '638752' : WHEAT, i + j);
         w.rod([a, -0.78, b], [a + 0.075, -0.41 + 0.04 * (j % 3), b + 0.08], 0.029, 5);
       }
     }
@@ -91,15 +92,33 @@ function prairie(w: Pen, green: boolean, dark: boolean) {
 }
 
 function cyclone(w: Pen) {
-  for (let i = 0; i < 11; i++) {
-    const y = i * 0.36;
-    const radius = 0.22 + i * 0.163;
-    w.use('matte', ['9d9ca3', 'b8b7bb', '7d8491'][i % 3], i);
-    const spiral = arcOf([0, 0], radius, i * 47, i * 47 + 284, 15)
-      .map(([x, z], j) => [x - y * 0.28, y + j * 0.009, z * 0.77] as const);
-    w.tube(spiral, 0.1 + i * 0.013, 8);
+  const radius = (t: number) => 0.16 + 1.64 * t ** 1.43;
+  const centre = (t: number) => -2.05 * t * t;
+  const point = (a: number, t: number, fold: number) => {
+    const r = radius(t) * (1 + 0.075 * Math.cos(3 * a + t * 9) + fold);
+    return [centre(t) + r * Math.cos(a), 4.9 * t + 0.12 * t * Math.sin(a), 0.76 * r * Math.sin(a)] as const;
+  };
+  // A continuous skin with a thread of lighter air running along the twist.
+  for (let i = 0; i < 8; i++) {
+    w.use('satin', ['8b8c94', 'a6a7ad', '94979f', '777c85'][i % 4], i);
+    w.sheet((u, v) => {
+      const t = (i + v) / 8;
+      return point(2 * Math.PI * u + t * 16, t, 0.075 * Math.sin(Math.PI * v));
+    }, 24, 5);
   }
-  for (let i = 0; i < 6; i++) oval(w, i % 2 ? '888b97' : 'a5a9b1', (i - 3) * 0.8 - 0.85, 3.9 + 0.13 * (i % 3), -0.22, 1.05, 0.46, 0.87);
+  w.use('satin', 'aeb0b6', 9);
+  const turns = w.few(88, 26);
+  w.tube(Array.from({ length: turns + 1 }, (_, i) => {
+    const t = 0.09 + 0.88 * i / turns;
+    return point(1.2 - 22 * t, t, 0.092);
+  }), (t) => 0.022 + 0.051 * t, 6);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.27;
+    oval(w, i % 2 ? 'a69a82' : '958a74', 0.54 * Math.cos(a), 0.11 + 0.045 * (i % 3), 0.46 * Math.sin(a), 0.63, 0.15, 0.47);
+  }
+  oval(w, '818995', -2.13, 4.88, 0.06, 1.77, 0.38, 1.27);
+  oval(w, '9298a4', -2.58, 5.16, -0.29, 1.47, 0.43, 1.04);
+  oval(w, '9197a2', -1.18, 5.02, -0.56, 0.96, 0.37, 0.79);
 }
 
 function city(w: Pen) {
@@ -129,10 +148,10 @@ export function ozTable(world: World): Scenery {
       w.use('enamel', WINDOW, 2, 0.46);
       w.box(0, 0, 0, 0.29, 0.35, 0.019, 0.025);
     },
-    fieldDay: (w) => prairie(w, false, false),
-    fieldEvening: (w) => prairie(w, false, true),
-    roadDay: (w) => prairie(w, true, false),
-    roadEvening: (w) => prairie(w, true, true),
+    fieldDay: (w) => prairie(w, 0, false), fieldEvening: (w) => prairie(w, 0, true),
+    roadDay: (w) => prairie(w, 1, false), roadEvening: (w) => prairie(w, 1, true),
+    cityDay: (w) => prairie(w, 2, false), cityEvening: (w) => prairie(w, 2, true),
+    kansas: (w) => paintedBoard(w, 0), blue: (w) => paintedBoard(w, 1), emerald: (w) => paintedBoard(w, 2),
     cyclone, city, shoe,
     girl: (w) => person(w, 0), girlFarm: (w) => person(w, 0, false), scarecrow: (w) => person(w, 1), woodman: (w) => person(w, 2),
     dog: (w) => animal(w, false), lion: (w) => animal(w, true),
@@ -145,7 +164,7 @@ export function ozTable(world: World): Scenery {
     bumper(w) {
       w.use('stone', FIELD, 4);
       w.lathe(0, 0, 0, [[0.54, 0], [0.41, 0.17], [0.39, 0.63], [0.51, 0.66]], 16);
-      w.use('enamel', CLAY, 5);
+      w.use('enamel', SILVER, 5);
       w.lathe(0, 0, 0, [[0.51, 0.66], [0.56, 0.76], [0.38, 0.91], [0, 0.96]], 16);
       w.use('satin', GOLD, 2);
       w.lathe(0, 0, 0, [[0.15, 0.946], [0.12, 0.981], [0, 0.981]], 12);
@@ -160,6 +179,14 @@ export function ozTable(world: World): Scenery {
       p.draw(w, 'satin');
     },
   });
+  function paintedBoard(w: Pen, palette: number) {
+    const p = new Painter(w.cut);
+    field(p, palette);
+    p.draw(w, 'satin');
+  }
+  const boards = [show.kansas, show.blue, show.emerald];
+  const days = [show.fieldDay, show.roadDay, show.cityDay];
+  const evenings = [show.fieldEvening, show.roadEvening, show.cityEvening];
   function inlays(w: Pen, sign: number) {
     const p = new Painter(w.cut);
     rings(p, sign);
@@ -169,7 +196,7 @@ export function ozTable(world: World): Scenery {
   const shoes = world.byId.shoes.def.p!;
   const dog = world.byId.dog.def.p!;
   return {
-    mood: DAY, colors, lamps: [lamp], trail: GOLD, open: ['road'], floorRGB: [4, 10, 9],
+    mood: DAY, colors, lamps: [lamp], trail: GOLD, open: ['road'], floorRGB: [5, 8, 12],
     moodAt(v, cut) {
       const warm = v.dark && !cut;
       lamp.color[0] = warm ? 1.23 : 0.23;
@@ -178,13 +205,10 @@ export function ozTable(world: World): Scenery {
       return v.dark ? EVENING : v.step === 0 ? STORM : DAY;
     },
     parts: ['shoes', 'dog', ...bumpers, 'road', 'p1', 'p2', 'p3', 'wind1', 'wind2', 'wind3', 'dew1', 'dew2', 'dew3', 'home'],
-    floor(p) {
-      p.fill([...arcOf([0, 5], 5, 180, 0, 40), [5, 21.4], [-5, 21.4]], FIELD, [0, 8]);
-      field(p);
-    },
+    floor() {},
     still(w, room) {
       plainWalls(w, world, { colors });
-      for (const [[a, b], color] of [[shoes, SILVER], [dog, CLAY]] as const) {
+      for (const [[a, b], color] of [[shoes, SILVER], [dog, WHEAT]] as const) {
         w.use('wood', FIELD, 1);
         w.bar(a, b, 0, 0.35, 0.105);
         w.use('enamel', color, 2);
@@ -216,11 +240,12 @@ export function ozTable(world: World): Scenery {
       }
     },
     far: {
-      state: (v) => +!!v.dark + 2 * +(v.step > 0 && arrived(v.told) < 1),
+      state: (v) => +!!v.dark + 2 * country(v),
       draw(r, v) {
         if (v.arcade) return;
-        const green = v.step > 0 && arrived(v.told) < 1;
-        stand(r, green ? v.dark ? show.roadEvening : show.roadDay : v.dark ? show.fieldEvening : show.fieldDay, 0, 0, 0);
+        const land = country(v);
+        stand(r, (v.dark ? evenings : days)[land], 0, 0, 0);
+        stand(r, boards[land], 0, 0, 0);
         if (v.dark) stand(r, show.litWindow, -4.1, 0.18, -2.035, -0.21);
       },
     },
@@ -232,7 +257,7 @@ export function ozTable(world: World): Scenery {
         const back = arrived(v.told);
         const scale = wide ? 1.39 : 1.36;
         const behind = -3.05;
-        if (v.step === 0) stand(r, show.cyclone, wide ? 5.95 : 2.6, -0.75, wide ? -0.98 : -4.25, v.time * 0.83, 0, -0.12, wide ? 0.97 : 1.28);
+        if (v.step === 0) stand(r, show.cyclone, wide ? 6.7 : 2.75, -0.77, wide ? -1.4 : -5.6, v.time * 1.13, 0, -0.15, wide ? 0.93 : 1.2);
         if (v.step === 3 && back < 1) stand(r, show.city, 1.7, -0.78 - 0.45 * back, -7.88 - back * 4, -0.14, 0, 0,
           (wide ? 1.09 : 1.44) * (1 - 0.56 * back));
         const girlX = (wide ? -6.96 : [-2.25, -1.92, -2.83, -1.92][v.step]) - 0.96 * back;
@@ -241,8 +266,9 @@ export function ozTable(world: World): Scenery {
         stand(r, show.dog, girlX + (wide ? 1.34 : 1.14), -0.79 + 0.035 * swing, girlZ + 0.15, 0.63 + 0.18 * swing, 0.025 * swing, 0, 0.7 * scale);
         if (v.step === 1 || (v.told >= 0 && back < 1)) {
           const close = heel(v.told);
-          for (const s of [-1, 1]) stand(r, show.shoe, (wide ? 6.36 : 2.39) + s * (0.56 - 0.225 * close),
-            -0.72 + 0.13 * start, wide ? -0.09 : behind + 0.09, s * (0.36 - 0.15 * close), 0, 0, 1.72);
+          const x = wide ? 7.87 : 1.54;
+          for (const s of [-1, 1]) stand(r, show.shoe, x + s * (1.23 - 0.48 * close),
+            -0.75 + 0.10 * start, wide ? 0.28 : -5.1, 0.32 + s * (0.29 - 0.12 * close), -0.12, 0, wide ? 4.23 : 4.25);
         }
         if (v.step >= 2 && back < 1) {
           const bow = (id: string) => 0.23 * arch(v.reached(id) / 0.67);
@@ -255,6 +281,7 @@ export function ozTable(world: World): Scenery {
             0.92 + 0.13 * swing, 0.4 * bow('p1'), 0.028 * swing, scale);
         }
       }
+      if (v.arcade) stand(r, show.blue, 0, 0, 0);
       const sign = direction(v);
       stand(r, sign > 0 ? show.outward : sign < 0 ? show.inward : show.stillAir, 0, 0.024, 0);
       for (let i = 0; i < wheat(v.told); i++) stand(r, show.strip, 0, 0.013, 9.2 + i * 1.79);

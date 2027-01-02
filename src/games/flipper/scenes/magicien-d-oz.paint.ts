@@ -1,10 +1,16 @@
 import { arcOf, hex, type Painter, type Pen } from '../kit';
 import { EYES } from './magicien-d-oz.journey';
 
-export const FIELD = hex('215448');
+export const FIELD = hex('29475f');
+export const TIMBER = hex('777c7e');
+export const BOARDS = [
+  ['4d514e', '62655e', '555a53'],
+  ['29475f', '355f7a', '30556e'],
+  ['254d40', '346855', '2b594a'],
+].map((tones) => tones.map(hex));
 export const CLAY = hex('b66142');
 export const GOLD = hex('f2d36b');
-export const INK = hex('18392f');
+export const INK = hex('252e39');
 export const MINT = hex('81c8a3');
 export const WHEAT = hex('c8ab6c');
 export const SILVER = hex('c8d6df');
@@ -21,11 +27,14 @@ export function oval(w: Pen, color: string | typeof GOLD, x: number, y: number, 
 export function shoe(w: Pen) {
   w.use('steel', SILVER, 4);
   w.box(0, 0.11, 0.06, 0.31, 0.19, 0.81, 0.07);
-  oval(w, SILVER, 0, 0.23, 0.19, 0.17, 0.12, 0.32);
-  oval(w, SILVER, 0, 0.23, -0.23, 0.148, 0.135, 0.16);
-  oval(w, '758797', 0, 0.326, -0.163, 0.111, 0.025, 0.14);
+  w.use('steel', 'a9b7c4', 2);
+  w.box(0, 0.05, -0.232, 0.23, 0.092, 0.24, 0.034);
+  oval(w, 'c6d6e5', 0, 0.22, 0.205, 0.17, 0.114, 0.314);
+  w.use('steel', SILVER, 2);
+  w.box(0, 0.244, -0.203, 0.295, 0.18, 0.342, 0.067);
+  oval(w, '62788c', 0, 0.335, -0.157, 0.117, 0.023, 0.133);
   w.use('satin', 'ebf4f8', 2);
-  w.rod([-0.115, 0.283, 0.005], [0.115, 0.283, 0.005], 0.031, 8);
+  w.tube([[-0.151, 0.261, 0.04], [-0.083, 0.332, 0.04], [0.083, 0.332, 0.04], [0.151, 0.261, 0.04]], 0.026, 7);
 }
 
 const shirt = [hex('b47642'), hex('648266'), SILVER];
@@ -102,11 +111,13 @@ export function animal(w: Pen, lion: boolean) {
   oval(w, INK, 0, 0.9, 0.805, 0.098, 0.048, 0.04);
 }
 
-export function field(p: Painter) {
+export function field(p: Painter, palette: number) {
+  const [base, light, dark] = BOARDS[palette];
+  p.fill([...arcOf([0, 5], 5, 180, 0, 40), [5, 21.4], [-5, 21.4]], base, [0, 8]);
   for (let i = 0; i < 19; i++) {
     const z = 2.6 + i * 0.93;
     const span = Math.sqrt(25 - Math.max(0, 5.24 - z) ** 2);
-    const color = i % 2 ? hex('2c6250') : hex('285b4e');
+    const color = i % 2 ? light : dark;
     p.fill([[-span, z], [-1.4, z + 0.42], [-1.4, z + 0.76], [-span, z + 0.32]], color);
     p.fill([[-1.4, z + 0.42], [2.6, z + 0.11], [2.6, z + 0.42], [-1.4, z + 0.76]], color);
     p.fill([[2.6, z + 0.11], [span, z - 0.24], [span, z + 0.08], [2.6, z + 0.42]], color);
@@ -116,7 +127,7 @@ export function field(p: Painter) {
 export function rings(p: Painter, sign: number) {
   for (let index = 0; index < EYES.length; index++) {
     const { at: [x, z], r } = EYES[index];
-    const color = sign > 0 ? SILVER : sign < 0 ? MINT : hex('548570');
+    const color = sign > 0 ? SILVER : sign < 0 ? MINT : hex('7a9b9b');
     p.path(arcOf([x, z], r, 0, 345, 23), 0.06, color, true);
     if (!sign) continue;
     p.path(arcOf([x, z], 1.5, 0, 348.75, 31), 0.054, color, true, [1, 3]);

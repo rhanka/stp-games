@@ -35,7 +35,15 @@ function FlatPicture({ id }: { id: string }) {
   const [asked, wasCut] = useCutPicture();
   const address = painted.value?.[`part-${game}-${id}`];
   return <div class="flipper-flat-picture" aria-hidden="true">
-    {address && !failed && <img alt="" key={asked} src={address} onError={() => wasCut() || fail(true)} />}
+    {id === 'magicien-d-oz' ? <svg viewBox="0 0 120 80" width="100%">
+      <rect width="120" height="80" fill="#29475f" />
+      <path fill="#738da0" d="M0 29 19 23 47 27 74 18 120 28V80H0Z" />
+      <path fill="#c8ab6c" d="m53 32 6 0 43 48H25Z" />
+      <path fill="#74879b" d="M27 56Q22 46 36 43L44 40Q53 23 60 28L68 35 61 52 40 63Q31 65 27 56ZM58 58Q54 48 68 45L75 42Q84 25 91 30L99 37 92 54 71 65Q62 67 58 58Z" />
+      <path fill="#e1e9f2" d="M27 52Q22 42 36 39L44 36Q53 19 60 24L68 31 61 48 40 59Q31 61 27 52ZM58 54Q54 44 68 41L75 38Q84 21 91 26L99 33 92 50 71 61Q62 63 58 54Z" />
+      <path fill="#344b63" d="m49 34 7-9 8 6-6 10ZM80 36l7-9 8 6-6 10Z" />
+      <path fill="none" stroke="#fff" stroke-width="2" d="M29 47Q33 43 43 42m17 7q4-4 14-5" />
+    </svg> : address && !failed && <img alt="" key={asked} src={address} onError={() => wasCut() || fail(true)} />}
   </div>;
 }
 
