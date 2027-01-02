@@ -28,9 +28,10 @@ export class RunQuality {
     this.#afterGap = false;
   }
 
-  newRound() {
-    const changed = this.limited;
-    this.limited = this.#retried = false;
+  newRound(startLight = false) {
+    const changed = this.limited !== startLight;
+    this.limited = startLight;
+    this.#retried = false;
     this.warmUp();
     return changed;
   }
@@ -71,9 +72,10 @@ export class RunQuality {
 /** The ski's sampling and pacing policy, around the meter's usual quality steps. */
 export class RunMeter extends FluidMeter {
   #relief = new RunQuality();
+  readonly #software: boolean;
   spacing = MIN_SPACING;
 
-  constructor(init: SceneInit) {
+  constructor(init: SceneInit, software = false) {
     super('par-les-cornes', init.level, init.memory ?? null, [
       { level: 'medium', ratio: 1, cost: 1 },
       { level: 'medium', ratio: 0.84, cost: 0.72 },
@@ -81,6 +83,12 @@ export class RunMeter extends FluidMeter {
       { level: 'low', ratio: 0.8, cost: 0.43 },
       { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
     ]);
+    this.#software = software;
+    this.resetRelief();
+  }
+
+  override get level() {
+    return this.#software && this.atFloor ? 'low' : super.level;
   }
 
   override get ratio() {
@@ -95,8 +103,10 @@ export class RunMeter extends FluidMeter {
   }
 
   resetRelief() {
-    this.spacing = MIN_SPACING;
-    return this.#relief.newRound();
+    // Give the first picture room to finish. Quick work shortens the spacing
+    // and gets the same chance to recover as a mid-race drop.
+    this.spacing = this.#software ? MAX_SPACING : MIN_SPACING;
+    return this.#relief.newRound(this.#software);
   }
 
   rewarm() {

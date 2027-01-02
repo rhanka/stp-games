@@ -1,5 +1,23 @@
 import { expect, it } from 'vitest';
-import { RunQuality } from './runQuality';
+import { testTheme } from '../../../core/testing';
+import { RunMeter, RunQuality } from './runQuality';
+
+it('starts software drawing light, respects belle and retries after quick pictures', () => {
+  const init = { view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: false };
+  const meter = new RunMeter(init, true);
+  meter.image = 'auto';
+  meter.begin();
+  expect([meter.level, meter.ratio, meter.spacing]).toEqual(['low', 0.375, 250]);
+  for (let i = 0; i < 5; i++) meter.add(1500);
+  expect(meter.atFloor).toBe(true);
+  for (let i = 0; i < 91; i++) meter.add(33, 12);
+  expect([meter.level, meter.ratio]).toEqual(['medium', 1]);
+  expect(meter.begin()).toBe(true);
+  expect(meter.atFloor).toBe(true);
+  meter.image = 'belle';
+  expect([meter.level, meter.ratio]).toEqual(['medium', 1]);
+  expect(new RunMeter(init).ratio).toBe(1);
+});
 
 it('ignores startup hitches and hitches after a quality change on a good phone', () => {
   const quality = new RunQuality();

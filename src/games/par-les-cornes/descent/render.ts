@@ -12,7 +12,11 @@ export class RunRenderer extends SteppedRenderer {
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
-    super(gl, own, undefined, undefined, new RunMeter(own));
+    // Three full-size pictures can already be queued before the first timing sample.
+    // Use the backend only as a starting hint for the race, never for the chooser.
+    const info = init.name && gl.getExtension('WEBGL_debug_renderer_info');
+    const software = !!info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    super(gl, own, undefined, undefined, new RunMeter(own, software));
   }
 
   // Each rider has a soft disc that lies on the snow. Shadow maps that move with the eye would draw the whole mountain twice more.
