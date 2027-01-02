@@ -46,6 +46,25 @@ Le tracé suit les rues de Paris sur 2 076 m. Les vues du jeu sont calculées en
 | [C225](<https://panoramax.openstreetmap.fr/#focus=pic&pic=b34c4c3d-1cc2-4a4e-bdcc-cbb74ac821e2&seq=d4bb3ce3-6dc0-499b-88c9-866ae34141a6>) · Cyril5C | CC BY-SA 4.0 | Plantations et grille du pavillon |
 | [M75](<https://commons.wikimedia.org/wiki/File:75_bis_avenue_Marceau,_Paris_16e.jpg>) · Celette | CC BY-SA 4.0 | Toiture et façade du 75 bis avenue Marceau |
 
+## Depuis la chaussée
+
+Les vues prises depuis le même axe aident à situer les changements de matériau, les rangées d’arbres et les vitrines. Depuis l’Arc, les photographies des hôtels donnent le rythme des travées du côté des jardins. Les grilles, les haies et les ombres masquent une partie des entrées. Les positions des tables, vélos et silhouettes sans visage restent approximatives. Les reprises de bitume et les joints sont des motifs de dessin. Aucun signe commercial n’est reproduit.
+
+Sur la gauche de l’avenue Pierre-Iᵉʳ-de-Serbie, les données cartographiques indiquent dix niveaux au [39](https://www.openstreetmap.org/way/69693373) et neuf au [43 bis et 43 ter](https://www.openstreetmap.org/relation/1100868). La bâche et le chantier cachent une partie de ces murs. Les hauteurs de 28,6 et 26,4 m sont estimées, comme les espacements des baies. Les volumes récents gardent des fenêtres génériques. Au [32 avenue George-V](https://www.openstreetmap.org/way/69482637), le modèle répartit les douze niveaux indiqués sur une hauteur estimée de 34,7 m.
+
+| Vue, auteur et date | Licence de la photo | Détail observé |
+| --- | --- | --- |
+| [T7](<https://commons.wikimedia.org/wiki/File:H%C3%B4tel_de_Gunsburg_from_the_Arc_de_Triomphe,_Paris_2_July_2012.jpg>) · FASTILY · 2012-07-02 | CC BY-SA 4.0 | Hôtel de Gunsburg, deux suites de sept baies et deux balcons |
+| [P4r](<https://commons.wikimedia.org/wiki/File:Lovely_old_building,_Place_Charles-de-Gaulle,_Paris_25_September_2016.jpg>) · James Petts from London, England · 2016-09-25 | CC BY-SA 2.0 | 4 rue de Presbourg, fers verticaux et pilastres d’angle |
+| [S642](<https://panoramax.openstreetmap.fr/#focus=pic&pic=2b1a1e63-34ae-423a-9c7c-de8e7bb5ded2&seq=9fa4c120-d507-4faf-873b-35b7d0a4cd8c>) · AlbaireN · 2025-07-17 | CC BY-SA 4.0 | Vers Wagram, lampes à globes devant les jardins |
+| [ChampsMontee](<https://api.panoramax.xyz/api/collections/4fc45956-4347-4e79-aa17-4e998760c044/items/f9b5a190-9421-4a0a-ac95-4341c828f077>) · Immergis pour la Ville de Paris · 2024-06-26 | Licence Ouverte 2.0 | Remontée des Champs, usure des pavés et vitrines sombres |
+| [S1053](<https://panoramax.openstreetmap.fr/#focus=pic&pic=8ad5fdd9-a911-4563-9fa2-ba194ea0f47e&seq=d4bb3ce3-6dc0-499b-88c9-866ae34141a6>) · Cyril5C · 2024-09-16 | CC BY-SA 4.0 | Sortie Marceau, îlot, potelets, vélos et store saumon |
+| [M1226](<https://commons.wikimedia.org/wiki/File:Avenue_Marceau_-_Paris_VIII_(FR75)_-_2026-07-04_-_1.jpg>) · Chabe01 · 2026-07-04 | CC BY-SA 4.0 | Au droit du 70 avenue Marceau, dalles et garde-corps |
+| [MarceauBassano](<https://api.panoramax.xyz/api/collections/4fc45956-4347-4e79-aa17-4e998760c044/items/298e591f-f26d-42c6-8fa3-66dc8343e1b8>) · Immergis pour la Ville de Paris · 2024-06-26 | Licence Ouverte 2.0 | Après Bassano, contre-allée et voitures sous les arbres |
+| [SerbieFin](<https://api.panoramax.xyz/api/collections/6ae00fbf-4ae2-4c90-8455-eee6a8f868d1/items/8b5284c7-e64f-4dbc-95a1-34e0c00ceeed>) · Immergis pour la Ville de Paris · 2024-07-10 | Licence Ouverte 2.0 | Vers George-V, vitrage sombre et façades partiellement masquées |
+| [P193s](<https://panoramax.openstreetmap.fr/#focus=pic&pic=18459dc7-e957-4855-acb2-15ace7b5c413&seq=73daec6e-41cd-4407-a639-554a1f0e52fb>) · benoitdd · 2025-04-12 | CC BY-SA 4.0 | Au 37, soubassement noir, pierre et chantier sur le côté gauche |
+| [G1836](<https://commons.wikimedia.org/wiki/File:Avenue_George_V_-_Paris_VIII_(FR75)_-_2021-05-31_-_3.jpg>) · Chabe01 · 2021-05-31 | CC BY-SA 4.0 | Angle George-V, bandes de fenêtres et jardinières |
+
 ## Données et réutilisation · Data and reuse
 
 [Base adaptée complète · Full adapted database](etoile.json) © les contributeurs d’OpenStreetMap · © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Coordonnées en mètres vers l’est et le sud. Pour convertir en longitude et latitude, ajouter x / 73 356,188787 à 2,295 et retrancher z / 111 207,296093 de 48,874. [Format et reconstruction](README.md#records).

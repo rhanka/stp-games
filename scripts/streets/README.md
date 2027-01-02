@@ -4,9 +4,9 @@
 
 Étoile follows the col in the classic carousel. Street races keep lap times in memory for the current race only.
 
-Étoile uses B by default (`TYPICAL_ETOILE`). B is **typical, not surveyed**. The repeated bays use the mapped span and floor count or a height estimate. There are no invented entrances, shop names or signs. Both treatments preserve documented façades. The Arc uses solid geometry throughout. The game reads no photographic data.
+The Étoile section loads the drawing in `detail/public.ts` from the large game pack before opening the grid. It keeps the course, timekeeping and driving limits of the original public Étoile. Unobserved bays follow mapped spans and known or estimated heights. The Arc uses solid geometry throughout. The game reads no photographic data. The local review still offers the two earlier controls A and B. Its other four Paris circuits have no public entry point.
 
-Map data © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See NOTICE for Copernicus. Keep the complete adapted database with any distribution. To reproduce the plain Étoile database from the shipped sections, run `node scripts/streets/etoile.mjs > scripts/streets/etoile.json`. The arrays in `road` give east, south, width, elevation and distance to the left edge in metres. `objects` lists additional furniture and race spectators. See [Records](#records).
+Map data © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See NOTICE for Copernicus. Keep the complete adapted database with any distribution. To reproduce the plain Étoile database from the sections and drawing, run `node scripts/streets/etoile.mjs > scripts/streets/etoile.json`. The arrays in `road` give east, south, width, elevation and distance to the left edge in metres. `objects` lists additional furniture and race spectators. See [Records](#records).
 
 ## Data pipeline
 
@@ -26,6 +26,10 @@ Run from the game root with Node 24. D is the path to an individual private circ
 See circuits/FORMAT.md in the research folder for full v1 fields and examples. Each spatial file uses the same local frame. The x axis goes east, z south, heights up. Footprint loops include a repeated last point. Clockwise outside loops and counterclockwise courtyards place the visible side to the left when walking the perimeter. Read the elevation from left to right facing the wall. For edge i that means going from vertex i + 1 to i. Doors address shop spans. All indices start at zero.
 
 The compact JSON holds three streams of signed coordinate differences, a material palette, indexed elevations, monument parts, crossings, water and named turns. Closure rails are part of the street object stream. The streams retain all segment starts, shared parcel corners and observed edge endpoints. A scale field selects higher precision where rounding would change topology. A positive floor count is mapped, a negative count is estimated and zero calls for a height estimate. The original numbers and evidence keys live in the audit database. To decode a set of ordered sections, use `unpack(assemble(sections))` from `src/games/degringolade/parts/streets/layout.ts` with Node 24.
+
+The additional `detail` object is indexed by the original building order. Each entry of `rows` contains the front arrays above extended by a detail mask, chimney count and optional pairs of shop and awning colours. `colours` gives sRGB integers for stone, roof, frames and canvas. Where present, `grids` records envelope height, level count, shop height, glazing flag, then edge and bay count pairs. Heights and the spacing of these generic windows are estimates.
+
+`horizon` holds wall endpoints, base, height, treatment flags and a visibility mask for equal sectors of the lap. Bits 0–2 indicate plain walls, continuations and shop bases. Higher bits store the optional level count. `fences`, `hedges` and `islands` use local metre coordinates. The extra `objects` stream uses the same convention as the sites section. The drawing includes estimated placements near the photographed groups. Temporary bystanders, pavement wear and the spacing of furniture are artistic choices.
 
 ## Site data
 
