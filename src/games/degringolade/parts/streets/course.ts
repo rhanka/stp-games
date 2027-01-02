@@ -39,6 +39,7 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
         const load = async () => {
           const drawing = await star(base, read);
           if (!drawing) return;
+          await drawing.prepare?.();
           const view = streets(id, packet, undefined, drawing);
           return ready = { ...view, circuit: plain.circuit };
         };

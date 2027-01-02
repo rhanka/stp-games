@@ -4,7 +4,7 @@ import { frame, row, sides } from '../parts/streets/architecture';
 import { building } from '../parts/streets/building';
 import type { Building, Front, Point } from '../parts/streets/layout';
 import type { Sites } from '../parts/streets/part';
-import { texture } from '../parts/streets/surfaces';
+import { prepareSheet, texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import type { avenues } from './avenues';
 import type { fixtures as cast } from './fixtures';
@@ -432,11 +432,15 @@ function furniture({ m, detail }: Site, kind: number, [x, z]: Point, y: number) 
 }
 
 export function decorate(data: Elevations, sites: Sites,
-  { skyline, junctions, road, garden, square }: typeof avenues,
+  { skyline, junctions, road, garden, square, paving }: typeof avenues,
   fixtures: typeof cast): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length, grids: data.grids,
+    async prepare() {
+      await sites.prepare?.();
+      await prepareSheet(paving);
+    },
     objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
     fixtures: sites.fixtures ?? (data.objects ? fixtures() : undefined),
     banks: data.exits || data.islands || data.stairs || data.fences ? (add,path)=>{
