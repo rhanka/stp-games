@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { isFlipperTwa } from '../../../shell/flipperPurchase';
-import { ENTITLEMENT_KEY } from '../memory';
+import { ENTITLEMENT_KEY, isFlipperTwa } from '../../../shell/flipperPurchase';
 import { READY } from '../tables/ready';
 import { createEntitlement, SKU } from './play';
 

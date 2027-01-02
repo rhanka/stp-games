@@ -167,14 +167,3 @@
 
   .flipper-selection-foot h2 { font-size: clamp(1.15rem, 3.8vw, 1.45rem); }
 }
-
-.flipper-purchase-link {
-  min-height: 44px;
-  border: 0;
-  padding: 0 12px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}

@@ -61,8 +61,15 @@ public final class FlipperBillingService extends DelegationService {
         private void reportOwned(BillingResult result, List<Purchase> purchases, PurchasesResponseListener callback) {
             if (result.getResponseCode() == OK) {
                 for (Purchase purchase : purchases) {
-                    if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED
-                            || !purchase.getProducts().contains(SKU)) continue;
+                    if (!purchase.getProducts().contains(SKU)) continue;
+                    if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                        // Pending is neither a completed purchase nor a conclusive empty result.
+                        callback.onQueryPurchasesResponse(BillingResult.newBuilder()
+                                .setResponseCode(BillingClient.BillingResponseCode.ERROR).build(),
+                                Collections.emptyList());
+                        return;
+                    }
+                    if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
                     if (purchase.isAcknowledged()) {
                         callback.onQueryPurchasesResponse(result, Collections.singletonList(purchase));
                     } else {

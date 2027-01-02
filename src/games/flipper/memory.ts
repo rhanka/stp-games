@@ -1,9 +1,5 @@
 // One versioned offline grant for the Play purchase, independent of saved rounds.
-export const ENTITLEMENT_KEY = 'stp-games.flipper.play-entitlement.v1';
-
-export function readPlayEntitlement(cache: Storage | undefined): boolean {
-  try { return cache?.getItem(ENTITLEMENT_KEY) === 'true'; } catch { return false; }
-}
+import { ENTITLEMENT_KEY } from '../../shell/flipperPurchase';
 
 export function keepPlayEntitlement(cache: Storage | undefined, owned: boolean): void {
   try {

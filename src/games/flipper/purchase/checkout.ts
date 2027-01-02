@@ -1,5 +1,20 @@
+import { signal } from '@preact/signals';
 import { ownsTables, purchaseEnabled } from '../../../shell/flipperPurchase';
 import { ask, METHOD, restoreTables, SKU, withDeadline, type Price } from './play';
+
+export const checkoutNeedsCheck = signal(true);
+let paying = false;
+let paymentAttempt = 0;
+
+export async function recheckCheckout(): Promise<boolean> {
+  if (paying) return false;
+  const attempt = paymentAttempt;
+  checkoutNeedsCheck.value = true;
+  const checked = await restoreTables();
+  if (!checked || paying || attempt !== paymentAttempt) return false;
+  checkoutNeedsCheck.value = false;
+  return true;
+}
 
 export async function playPrice(): Promise<Price | undefined> {
   if (!purchaseEnabled || !navigator.onLine || typeof PaymentRequest !== 'function') return;
@@ -13,7 +28,10 @@ export async function playPrice(): Promise<Price | undefined> {
 }
 
 export async function buyTables(price: Price): Promise<'owned' | 'pending' | 'cancelled' | 'unavailable'> {
-  if (!purchaseEnabled || !navigator.onLine) return 'unavailable';
+  if (!purchaseEnabled || !navigator.onLine || paying || checkoutNeedsCheck.peek() || ownsTables.peek()) return 'unavailable';
+  paying = true;
+  paymentAttempt++;
+  checkoutNeedsCheck.value = true;
   try {
     const request = new PaymentRequest([{ supportedMethods: METHOD, data: { sku: SKU } }],
       { total: { label: 'Storybook Pinball', amount: price } });
@@ -22,9 +40,15 @@ export async function buyTables(price: Price): Promise<'owned' | 'pending' | 'ca
     await response.complete('unknown').catch(() => undefined);
     // A refresh begun before checkout completed may have seen the old ownership.
     await restoreTables();
-    const checked = await restoreTables();
-    return ownsTables.peek() ? 'owned' : checked ? 'pending' : 'unavailable';
+    await restoreTables();
+    return ownsTables.peek() ? 'owned' : 'pending';
   } catch (error) {
-    return error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'unavailable';
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      checkoutNeedsCheck.value = false;
+      return 'cancelled';
+    }
+    return 'unavailable';
+  } finally {
+    paying = false;
   }
 }

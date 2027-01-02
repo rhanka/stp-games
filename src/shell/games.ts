@@ -75,6 +75,7 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
-  const canStart = purchaseEnabled && meta.id === 'flipper' ? canPlayFlipperRound : module.canStart;
+  const canStart = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchaseEnabled && meta.id === 'flipper'
+    ? canPlayFlipperRound : module.canStart;
   return withParts({ ...module, later, selection, canStart, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }

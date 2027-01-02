@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
-import { ownsTables, purchaseEnabled } from '../../../shell/flipperPurchase';
-import { keepPlayEntitlement, readPlayEntitlement } from '../memory';
+import { mayOpenPurchase, ownsTables, purchaseEnabled, readPlayEntitlement } from '../../../shell/flipperPurchase';
+import { learning } from '../../../shell/learning/store';
+import { keepPlayEntitlement } from '../memory';
 
 export const SKU = 'flipper_all_tables';
 export const METHOD = 'https://play.google.com/billing';
@@ -53,6 +54,11 @@ const entitlement = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchas
 export const restoreTables = () => entitlement?.refresh() ?? Promise.resolve(false);
 
 if (entitlement) {
+  const codeAtLaunch = learning.state.peek().settings.code;
+  mayOpenPurchase.value = codeAtLaunch !== null;
+  learning.state.subscribe(({ settings }) => {
+    if (settings.code !== codeAtLaunch) mayOpenPurchase.value = false;
+  });
   void restoreTables();
   window.addEventListener('online', restoreTables);
   window.addEventListener('pageshow', restoreTables);
