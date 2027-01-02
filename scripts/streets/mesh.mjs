@@ -12,7 +12,8 @@ export async function inspector() {
     const {MODEL_FLOATS}=await vite.ssrLoadModule('/src/cities/engine.ts');
     const {building,neighbours}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/building.ts');
     const {piece}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/monument.ts');
-    const {measure}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/line.ts');
+    const {measure,camera}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/line.ts');
+    const {buildTrack}=await vite.ssrLoadModule('/src/games/degringolade/track.ts');
     const {streets}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/part.ts');
     const {createCity,SHARE}=await vite.ssrLoadModule('/src/cities/city.ts');
 
@@ -26,7 +27,7 @@ export async function inspector() {
       const point=i=>[vertices[i*MODEL_FLOATS],vertices[i*MODEL_FLOATS+2]];
       for(let j=0;j<indices.length;j+=3){
         const offset=indices[j]*MODEL_FLOATS*4+20;
-        if(bytes[offset]!==119||bytes[offset+1]!==119||bytes[offset+2]!==128)continue;
+        if(bytes[offset]!==96||bytes[offset+1]!==97||bytes[offset+2]!==100)continue;
         const a=point(indices[j]),b=point(indices[j+1]),c=point(indices[j+2]);
         if(Math.abs(side(a,b,c))>.0001)triangles.push([a,b,c]);
       }
@@ -37,18 +38,31 @@ export async function inspector() {
     function stream(id,payload){
       const {place,theme,circuit}=streets('paris-'+id,payload);
       const path=circuit.path, city=createCity(place,theme,path),peaks={};
+      const track=buildTrack(circuit);
+      const contains=([a,b,c],eye)=>side(a,b,eye)<=.002&&side(b,c,eye)<=.002&&side(c,a,eye)<=.002;
+      // Cover the chase boom, both rails, the grid and podium orbit as well
+      // as the centre line. Use submitted triangles, including corner wedges.
+      const road=Array.from({length:city.count},(_,i)=>asphalt(city.build(i,0).model)).flat();
+      for(let s=0;s<path.length;s++){
+        for(const side of [-1,1]){
+          const d=side*(circuit.streets.edge(s,side)-1.45);
+          for(const angle of [0,Math.PI/2*side,Math.PI]){
+            const [x,z]=camera(track,s,d,d,6.5,angle);
+            assert(road.some(face=>contains(face,[x,z])),'chase camera outside road at '+s+', '+side+', '+angle);
+          }
+        }
+      }
       for(const [level,limit] of Object.entries(SHARE)){
         let triangles=0,calls=0;
         for(let s=0;s<path.length;s+=5)for(const sign of [-1,1]){
           const sight={x:path.x[s],z:path.z[s],lookX:path.wayX[s]*sign,lookZ:path.wayZ[s]*sign,wide:.82};
           const eye=[sight.x,sight.z];
-          let count=0,draws=0,grounded=false;
-          city.draw({level,still(_,get){
+          let count=0,draws=0,grounded=false,halos=0;
+          city.draw({level,push(){},pop(){},translate(){},halo(){if(!halos++)draws++;count+=2},still(_,get){
             const model=get();
             count+=model.indices.length/3;
             draws++;
-            grounded ||= asphalt(model).some(([a,b,c])=>
-              side(a,b,eye)<=.002&&side(b,c,eye)<=.002&&side(c,a,eye)<=.002);
+            grounded ||= asphalt(model).some(face=>contains(face,eye));
           }},sight,s,false);
           assert(grounded,'missing pavement at '+s+' m on '+level+' direction '+sign);
           triangles=Math.max(triangles,count);

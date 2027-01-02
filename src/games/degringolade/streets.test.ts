@@ -8,11 +8,17 @@ import { sceneStats } from '../../gl3d/testing';
 import game from './index';
 import { dial } from './dial';
 import { reviewParts } from './preview';
+import { courses as facadeCourses } from './parts/streets/building';
 import part from './parts/paris-etoile';
+import opera from './parts/paris-opera';
+import iles from './parts/paris-iles';
+import montmartre from './parts/paris-montmartre';
+import invalides from './parts/paris-invalides';
 import { createRace, isOver, step } from './rules';
 import { buildTrack, sideAt } from './track';
 
 const { circuit } = part, track = buildTrack(circuit);
+const courses = [part, opera, iles, montmartre, invalides];
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
   { kart: 'frelon', pilot: 'croc' }, { kart: 'bulldog', pilot: 'bison' },
@@ -22,6 +28,12 @@ const grid = [
 
 it('keeps the review out of ordinary choices and preserves the existing Paris ids', () => {
   const choices = game.meta.options!.find(o => o.id === 'circuit')!.choices.map(c => c.value);
+  for (const id of reviewParts) expect(choices).not.toContain(id);
+  expect(courses.map(p => buildTrack(p.circuit).length)).toEqual([2076, 2260, 2644, 1391, 2789]);
+  for (const { circuit } of courses) {
+    expect(reviewParts).toContain(circuit.id);
+    expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
+  }
   expect(choices).not.toContain(circuit.id);
   expect(choices).toContain('paris');
   const parts = game.meta.parts!;
@@ -64,7 +76,23 @@ it('keeps a distant courtyard from subdividing all the other roof strips', () =>
   expect(m.triangles).toBe(2 + courts.length * 6);
 });
 
-for (const level of ['nuit', 'normal', 'fou'] as const) it(level + ' takes every machine through three laps without a reset', () => {
+it('steers inside the three tight island corners at low speed', () => {
+  const t = buildTrack(iles.circuit);
+  for (const s of [871, 2199, 2630]) {
+    expect(Math.max(...t.bend.slice(s - 5, s + 6))).toBeGreaterThan(1 / 17);
+    expect(Math.min(...t.circuit.streets!.pace.slice(s - 5, s + 6))).toBeLessThanOrEqual(12);
+  }
+});
+
+it('sizes typical windows from the wall span and preserves known or estimated floor counts', () => {
+  const house = { rings: [], wall: 0, roof: 0, height: 20, rise: 3, ordinary: true, floors: 5 };
+  expect(facadeCourses(house, 12)).toEqual({ height: 17, levels: 5, bays: 4 });
+  expect(facadeCourses({ ...house, floors: -6 }, 18)).toEqual({ height: 17, levels: 6, bays: 6 });
+  expect(facadeCourses({ ...house, floors: 0 }, 1)).toEqual({ height: 17, levels: 5, bays: 0 });
+});
+
+for (const { circuit } of courses) for (const level of ['nuit', 'normal', 'fou'] as const) it(circuit.id + ' ' + level + ' takes every machine through three laps without a reset', () => {
+  const track = buildTrack(circuit);
   const race = createRace({ circuit: circuit.id, level, karts: grid, laps: 3, seed: 217 }, track);
   let backs = 0, boxes = 0, laps = 0, excess = -Infinity;
   while (!isOver(race) && race.time < 390) {
@@ -118,8 +146,9 @@ it('warns both inside and outside drivers before Marceau and holds a completed s
   expect(r.texts()).toEqual(['1:04.25']);
 });
 
-for (const vitesse of ['nuit', 'normal', 'fou']) for (const aide of ['oui', 'non']) {
-  it('reaches the finish with the player controls on ' + vitesse + ', aide ' + aide, () => {
+for (const part of courses) for (const vitesse of ['nuit', 'normal', 'fou']) for (const aide of ['oui', 'non']) {
+  const { circuit } = part;
+  it(circuit.id + ' reaches the finish with the player controls on ' + vitesse + ', aide ' + aide, () => {
     const ctx = createTestContext({ seed: 9, meta: game.meta });
     const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '3', vitesse, aide }, part });
     try {
@@ -131,8 +160,9 @@ for (const vitesse of ['nuit', 'normal', 'fou']) for (const aide of ['oui', 'non
   });
 }
 
-for (const level of ['high', 'medium', 'low', 'plain'] as const) {
-  it('keeps the city within its share every five metres in both directions on ' + level, () => {
+for (const part of courses) for (const level of ['high', 'medium', 'low', 'plain'] as const) {
+  const { circuit } = part, track = buildTrack(circuit);
+  it(circuit.id + ' keeps the city within its share every five metres in both directions on ' + level, () => {
     const city = createCity(part.place, part.theme, track);
     const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
     const camera = createPerspectiveCamera(scene, { distance: 9 });
@@ -149,7 +179,7 @@ for (const level of ['high', 'medium', 'low', 'plain'] as const) {
     expect(peak).toBeLessThanOrEqual(SHARE[level]);
     expect(draws).toBeLessThanOrEqual(25);
   });
-  it('plays the review through the actual race with the grid on ' + level, () => {
+  it(circuit.id + ' plays the review through the actual race with the grid on ' + level, () => {
     const ctx = createTestContext({ seed: 2, meta: game.meta });
     const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '1' }, part });
     const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });

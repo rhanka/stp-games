@@ -10,6 +10,10 @@ import { kartModels } from './kartModels';
 import { machineEffects } from './machineEffects';
 import paris from './parts/paris';
 import etoile from './parts/paris-etoile';
+import opera from './parts/paris-opera';
+import iles from './parts/paris-iles';
+import montmartre from './parts/paris-montmartre';
+import invalides from './parts/paris-invalides';
 import plage from './parts/plage';
 import { createRace, step } from './rules';
 import { createShow, drawKart, drawShow } from './show';
@@ -228,14 +232,14 @@ it.each([
   }
 });
 
-it.each([
+for (const part of [etoile, opera, iles, montmartre, invalides]) it.each([
   ['high', 100_000], ['medium', 60_000], ['low', 35_000], ['plain', 35_000],
-] as const)('finishes the private street race on %s with the downloaded grid', (level, limit) => {
+] as const)(part.circuit.id + ' finishes the private street race on %s with the downloaded grid', (level, limit) => {
   const before = KART_MODELS.peek();
   const ctx = createTestContext({ seed: 2, meta: game.meta, options: { bolide: 'lame', pilote: 'nox', tours: '3' } });
   const scene = new Scene({ view: { width: 412, height: 915 }, theme: testTheme, reducedMotion: false, level });
   KART_MODELS.value = kartModels;
-  const race = game.create({ ...ctx, options: { ...ctx.options, circuit: etoile.circuit.id }, part: etoile });
+  const race = game.create({ ...ctx, options: { ...ctx.options, circuit: part.circuit.id }, part });
   try {
     let peak = 0, calls = 0;
     for (let i = 0; i < 360 && !race.outcome.value; i++) {

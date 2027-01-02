@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { check } from './check.mjs';
-import { pack } from './pack.mjs';
+import { pack, sections } from './pack.mjs';
 import { verify } from './verify.mjs';
-import { type Pack, unpack } from '../../src/games/degringolade/parts/streets/layout';
+import { assemble, type Pack, type Sections, unpack } from '../../src/games/degringolade/parts/streets/layout';
 
 const rectangle = (x: number, z: number, w: number, h: number) =>
   [[x, z], [x + w, z], [x + w, z + h], [x, z + h], [x, z]];
@@ -24,6 +24,19 @@ it('round trips party walls and open courts in street format v1', () => {
   const data = sample();
   expect(check(data).partyWalls).toBe(1);
   expect(verify(data, unpack(pack(data) as Pack)).wall).toBeCloseTo(0);
+});
+
+it('keeps mapped and estimated storeys distinct through the road and building sections', () => {
+  const data = sample();
+  Object.assign(data.buildings[0], { storeys: 5 });
+  Object.assign(data.buildings[0].source, { levels: 'mapped' });
+  Object.assign(data.buildings[1], { storeys: 6, plain: 'Recent glass' });
+  Object.assign(data.buildings[1].source, { levels: 'estimated' });
+  const full = pack(data);
+  const packets = sections(data, full) as Sections;
+  expect(packets.length).toBeGreaterThan(1);
+  expect(assemble(packets)).toEqual(full);
+  expect(unpack(assemble(packets)).houses.map(h => [h.floors, h.ordinary])).toEqual([[5, true], [-6, false]]);
 });
 
 it('rejects a shifted road, widened segment, shifted wall and missing house', () => {
