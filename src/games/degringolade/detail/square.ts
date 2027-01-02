@@ -32,7 +32,7 @@ export function garden(add: Parameters<NonNullable<Sites['banks']>>[0], trees: P
 /** Refuge outlines, axes of the stairs and the garden fence are mapped.
  * Step spacing, rail heights and the paving on the islands are estimates. */
 export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands: Point[][],
-  stairs: number[][], fences: Point[][]) {
+  stairs: number[][], fences: Point[][], hedges?: Point[][]) {
   for (const ring of islands) add(ring[0], ({m,detail}) => {
     m.use('stone');
     cap(m,[ring],.152,stone);
@@ -105,6 +105,15 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
     site.m.turn(green,p,[[.16,0],[.075,1.7],[.075,3.07],[.2,3.23]],6);
     site.m.turn(hex(0xe6cb91),p,[[.18,3.21],[.26,3.52],[0,3.67]],7);
   });
+  for (const line of hedges ?? []) for (let i=1;i<line.length;i++) {
+    const [x,z]=line[i-1], [a,b]=line[i], w=Math.hypot(a-x,b-z);
+    add([(x+a)/2,(z+b)/2],site=>{
+      const { box }=frame(site,x,0,z,angle(a-x,b-z));
+      const tint=dim(hex(0x3b5028),.77+chance(x,z)*.29);
+      box(tint,w/2,.81,0,w+.18,1.43,1.1,'lfbru');
+      if (site.detail>1) box(dim(tint,1.45),w/2,1.49,0,w+.1,.23,.98,'fbu');
+    });
+  }
   for (const line of fences) for(let i=1;i<line.length;i++) {
     const [x,z]=line[i-1], [a,b]=line[i], w=Math.hypot(a-x,b-z);
     if (w<.2) continue;
@@ -118,12 +127,12 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
         box(stone,width/2,.2,0,width,.48,.42,'ufb');
         box(pale,width/2,.47,0,width,.09,.56,'ufb');
         for(const v of [.56,1.87]) box(iron,width/2,v,0,width,.075,.08,'ufb');
-        const n=Math.ceil(width/[.63,.54,.3,.17][site.detail]);
+        const n=Math.ceil(width/(hedges ? [.9,.72,.44,.25] : [.63,.54,.3,.17])[site.detail]);
         row(n,width,(t,k)=>{
           box(iron,width/2+t,1.22,0,k%12?.049:.107,1.57,.06,'fb');
-          if (site.detail===3) box(gilt,width/2+t,2.03,0,.071,.13,.071,'fb');
+          if (site.detail===3) box(hedges ? iron : gilt,width/2+t,2.03,0,.071,.13,.071,'fb');
         });
-        if (w>24 && (j===0 || j===count-1)) {
+        if (hedges ? (i===1 && j===0 || i===line.length-1 && j===count-1) : w>24 && (j===0 || j===count-1)) {
           const u=j===0?0:width;
           box(pale,u,1.25,0,.55,2.6,.65);
           box(stone,u,2.5,0,.75,.21,.81);

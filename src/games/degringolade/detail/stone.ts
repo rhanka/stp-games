@@ -24,6 +24,7 @@ export interface Elevations {
   islands?: Point[][];
   stairs?: number[][];
   fences?: Point[][];
+  hedges?: Point[][];
   garden?: Point[];
   colours?: number[][];
   lap?: number;
@@ -435,10 +436,11 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   return { ...sites, houses: data.rows.length, grids: data.grids,
     objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
     fixtures: data.objects ? fixtures(data.id === 'opera') : sites.fixtures,
-    banks: data.exits || data.islands || data.stairs ? (add,path)=>{
+    banks: data.exits || data.islands || data.stairs || data.fences ? (add,path)=>{
       sites.banks?.(add,path);
       if (data.exits) junctions(data.exits)(add,path);
-      if (data.islands || data.stairs) square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? []);
+      if (data.islands || data.stairs || data.fences)
+        square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? [],data.hedges);
       if (data.garden) garden(add,data.garden);
     } : sites.banks,
     surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,

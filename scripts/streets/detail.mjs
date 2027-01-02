@@ -227,16 +227,22 @@ export function compile(dir) {
     assert(refs[k.ref] && k.steps.length===2 && k.width>0);
     return [...k.steps.flat().map(round),k.width,k.mechanical?2:1];
   });
-  const fences=id==='opera'?[...data.street.fenceLines.filter(k=>k.type==='fence'),...edits.fences??[]].map(k=>{
+  const rails=id==='opera'?[...data.street.fenceLines.filter(k=>k.type==='fence'),...edits.fences??[]]:edits.fences;
+  const fences=rails?.map(k=>{
     if(k.ref)assert(refs[k.ref],'Unknown railing reference');
+    assert(k.points.length>1 && k.points.flat().every(Number.isFinite));
     return coords(k.points);
-  }):undefined;
+  });
+  const hedges=edits.hedges?.map(k=>{
+    assert(refs[k.ref] && k.points.length>1 && k.points.flat().every(Number.isFinite));
+    return coords(k.points);
+  });
   const garden=edits.garden?.map(([node,version,x,z])=>{
     assert(node>0 && version>0 && Number.isFinite(x+z));
     return [x,z];
   });
   const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,garden,bases:Object.keys(bases).length?bases:undefined,
-    grids:Object.keys(grids).length?grids:undefined,lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
+    hedges,grids:Object.keys(grids).length?grids:undefined,lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});
