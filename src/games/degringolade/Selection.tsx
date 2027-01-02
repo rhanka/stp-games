@@ -8,7 +8,7 @@ import { partOf } from '../../core/parts';
 import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
-import { ownerOf } from './kartSeats';
+import { ownerOf } from './ways';
 import { circuits, ETOILE, mapCredit, preview, typicalWindows } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';

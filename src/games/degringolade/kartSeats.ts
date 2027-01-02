@@ -2,6 +2,7 @@ import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Vec3 } from '../../gl3d/types';
 import type { ModelPart } from '../../gl3d/wcr1/models';
 import type { KartId, PilotId } from './state';
+import { ownerOf } from './ways';
 
 export type SculptedPilot = 'remi' | 'nox' | 'croc' | 'bison';
 
@@ -10,7 +11,7 @@ export const riderOf: Record<PilotId, SculptedPilot> = {
   vesper: 'nox', moka: 'nox', suie: 'nox',
 };
 
-export const ownerOf: Record<KartId, SculptedPilot> = { comete: 'remi', lame: 'nox', frelon: 'croc', bulldog: 'bison' };
+export { ownerOf };
 export const atlasPage: Record<SculptedPilot, number> = { remi: 0, nox: 1, croc: 2, bison: 3 };
 
 interface Seat {
