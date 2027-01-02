@@ -267,6 +267,63 @@ function equestrian(site: Site, y: number) {
   m.face(gilt, out, at(-.52, 6.27, .29), at(-1.19, 6.02, .74), at(-1.07, 5.16, .74), at(-.46, 5.29, .29));
 }
 
+// Place de l'Opéra, facing south. OSM w54730713 and r547503.
+// Follow the short chords of the mapped rotunda. Heights, grouping of
+// the shop windows and the projection of the galleries are estimates.
+function paix(site: Site) {
+  const { m, detail } = site;
+  const corner = [[12.1,-445.3],[12.8,-446.6],[14.2,-448.2],[15.7,-449.2],[18.2,-449.9],
+    [20.1,-449.8],[22.1,-449.2],[24,-448.1],[25.3,-446.4],[26,-445],[26.5,-443.1]];
+  for (let i=1; i<corner.length; i++) {
+    const [x,z] = corner[i-1], [a,b] = corner[i];
+    const f = frame(site,(x+a)/2,0,(z+b)/2,Math.atan2(z-b,x-a)*180/Math.PI);
+    const w = Math.hypot(x-a,z-b);
+    // A projecting shop surround, balcony line and parapet visible
+    // before the individual bays come into the nearer districts.
+    f.box(iron,0,3.58,.18,w+.08,.42,.32,'uf');
+    f.box(warm,w/2,1.76,.14,.14,3.48,.24,'flr');
+    for (const h of [6.69,18.22]) {
+      f.box(shade,0,h-.14,.23,w+.13,.41,.54,'ufd');
+      f.box(trim,0,h+.04,.32,w+.19,.16,.68,'uf');
+      f.box(iron,0,h+.56,.59,w+.25,.68,.11,'uf');
+      if (detail>1) row(5,w+.22,u=>f.box(ash,u,h+.54,.67,.053,.62,.07,'f'));
+    }
+    f.box(trim,0,21.06,.28,w+.2,.35,.58,'ufd');
+    if (i%2) {
+      f.box(warm,0,21.95,.27,1.32,1.6,.45,'uflr');
+      f.box(glass,0,21.97,.52,.88,1.2,.08,'f');
+      f.peak(slate,0,22.74,.61,.87,.64);
+    }
+  }
+  // Arcades beside the entrance to rue de la Paix. The pale lower
+  // edge and turquoise shade sit under the springing of the vaults.
+  const gallery = (x: number, z: number, a: number, b: number, count: number) => {
+    const f = frame(site,(x+a)/2,0,(z+b)/2,Math.atan2(z-b,x-a)*180/Math.PI);
+    const w = Math.hypot(a-x,b-z), pitch = w/count;
+    m.use('stone');
+    for (const h of [5.59,14.86,19.29]) {
+      f.box(shade,0,h-.15,.34,w+.12,.38,.7,'ufd');
+      f.box(trim,0,h+.08,.38,w+.2,.18,.84,'uf');
+      if (h<19) f.box(iron,0,h+.63,.72,w+.19,.67,.1,'uf');
+    }
+    row(count,w,(u,i)=>{
+      const r=pitch*.4;
+      f.box(limestone,u-pitch/2,1.66,.31,pitch*.2,3.43,.6,'flr');
+      f.box(trim,u-pitch/2,3.3,.35,pitch*.25,.28,.75,'ufd');
+      curve(site,f,u,3.31,.59,r,1.58,.28,.36,detail>1?9:5);
+      if (!i || i===2) {
+        const cloth=hex(0x268d85);
+        m.face(cloth,f.out,f.at(u-r,3.1,.64),f.at(u+r,3.1,.64),f.at(u+r,2.51,2.16),f.at(u-r,2.51,2.16));
+        f.box(cloth,u,2.4,2.16,2*r,.26,.094,'uf');
+        f.box(trim,u,2.29,2.18,2*r,.048,.12,'f');
+      }
+    });
+  };
+  gallery(-37.9,-483.5,-2.1,-492.8,9);
+  gallery(-2.1,-492.8,.6,-483,3);
+  gallery(.6,-483,3,-474.6,2);
+}
+
 const views = [[0,930], [820,1575], [935,1528]];
 const stripes = [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
 
@@ -289,6 +346,12 @@ export default (base: Sites): Sites => ({
       if (eaves < top) m.face(roof,out,[x,eaves,z],[u,eaves,v],[u,top,v],[x,top,z]);
     }
     return true;
+  },
+  banks(add, path) {
+    base.banks?.(add, path);
+    // Keep both returns visible across the square, before the individual
+    // parcels at the start of the next street enter the district cache.
+    add([0,-492.8],paix);
   },
   fixtures: fixtures(({ height, at: [x,z] }) => {
     if (height===6) return [27,-.583];
