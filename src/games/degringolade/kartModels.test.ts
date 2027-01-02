@@ -9,6 +9,7 @@ import game from './index';
 import { kartModels } from './kartModels';
 import { machineEffects } from './machineEffects';
 import paris from './parts/paris';
+import etoile from './parts/paris-etoile';
 import plage from './parts/plage';
 import { createRace, step } from './rules';
 import { createShow, drawKart, drawShow } from './show';
@@ -224,6 +225,35 @@ it.each([
     }
   } finally {
     KART_MODELS.value = last;
+  }
+});
+
+it.each([
+  ['high', 100_000], ['medium', 60_000], ['low', 35_000], ['plain', 35_000],
+] as const)('finishes the private street race on %s with the downloaded grid', (level, limit) => {
+  const before = KART_MODELS.peek();
+  const ctx = createTestContext({ seed: 2, meta: game.meta, options: { bolide: 'lame', pilote: 'nox', tours: '3' } });
+  const scene = new Scene({ view: { width: 412, height: 915 }, theme: testTheme, reducedMotion: false, level });
+  KART_MODELS.value = kartModels;
+  const race = game.create({ ...ctx, options: { ...ctx.options, circuit: etoile.circuit.id }, part: etoile });
+  try {
+    let peak = 0, calls = 0;
+    for (let i = 0; i < 360 && !race.outcome.value; i++) {
+      scene.reset();
+      race.render3d!(scene);
+      if (!i) expect(scene.batches.some(({ model, count }) => count && model?.joints)).toBe(true);
+      const { triangles, drawCalls } = sceneStats(scene);
+      peak = Math.max(peak, triangles);
+      calls = Math.max(calls, drawCalls);
+      advance(race, 1);
+    }
+    console.info('loaded', level, peak, calls);
+    expect(race.outcome.value?.result).toBe('finished');
+    expect(peak).toBeLessThanOrEqual(limit);
+    expect(calls).toBeLessThanOrEqual(40);
+  } finally {
+    race.dispose?.();
+    KART_MODELS.value = before;
   }
 });
 

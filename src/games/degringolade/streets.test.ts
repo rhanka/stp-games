@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { createCity, SHARE } from '../../cities/city';
 import { cap, Mason } from '../../cities/mason';
-import { advance, createTestContext, testTheme } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, testTheme } from '../../core/testing';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
 import { sceneStats } from '../../gl3d/testing';
 import game from './index';
+import { dial } from './dial';
 import part from './parts/paris-etoile';
 import { createRace, isOver, step } from './rules';
 import { buildTrack, sideAt } from './track';
@@ -45,6 +46,16 @@ it('caps concave footprints with an open courtyard, all faces up', () => {
   expect(area).toBe(84);
 });
 
+it('keeps a distant courtyard from subdividing all the other roof strips', () => {
+  const m = new Mason();
+  const courts = Array.from({ length: 20 }, (_, i): [number, number][] => {
+    const x = i + 1, z = i * 4 + 1;
+    return [[x, z], [x, z + 2], [x + 50, z + 2], [x + 50, z]];
+  });
+  cap(m, [[[0, 0], [100, 0], [100, 100], [0, 100]], ...courts], 9, [1, 1, 1]);
+  expect(m.triangles).toBe(2 + courts.length * 6);
+});
+
 for (const level of ['nuit', 'normal', 'fou'] as const) it(level + ' takes every machine through three laps without a reset', () => {
   const race = createRace({ circuit: circuit.id, level, karts: grid, laps: 3, seed: 217 }, track);
   let backs = 0, boxes = 0, laps = 0, excess = -Infinity;
@@ -68,6 +79,50 @@ for (const level of ['nuit', 'normal', 'fou'] as const) it(level + ' takes every
 });
 
 const view = { width: 412, height: 915 };
+it('warns both inside and outside drivers before Marceau and holds a completed split', () => {
+  const race = createRace({ circuit: circuit.id, level: 'normal', karts: grid, laps: 3, seed: 217 }, track);
+  const turns = circuit.streets!.turns;
+  const turn = turns.find(([, , name]) => name === 'Avenue Marceau')!;
+  expect(turn[1]).toBe(1);
+  expect(turn[0]).toBeGreaterThan(950);
+  expect(turn[0]).toBeLessThan(965);
+  const r = createRecordingRenderer(view);
+  const free = { ...view, x: 0, y: 0 };
+  const splits: number[] = [];
+  const draw = dial(track, turns, race, 0, splits);
+  for (const d of [-8, 8]) for (const approach of [68, 22]) {
+    r.reset();
+    Object.assign(race.karts[0], { s: turn[0] - approach, d });
+    race.time = 30;
+    draw(r, free);
+    expect(r.texts()).toContain('Avenue Marceau');
+    expect(r.texts()).toContain('0:30.00');
+  }
+  r.reset();
+  race.time = 59.99999;
+  draw(r, free);
+  expect(r.texts()).toContain('1:00.00');
+  splits.push(64.25);
+  race.time = 65;
+  race.karts[0].s = track.length + 11;
+  r.reset();
+  draw(r, free);
+  expect(r.texts()).toEqual(['1:04.25']);
+});
+
+for (const vitesse of ['nuit', 'normal', 'fou']) for (const aide of ['oui', 'non']) {
+  it('reaches the finish with the player controls on ' + vitesse + ', aide ' + aide, () => {
+    const ctx = createTestContext({ seed: 9, meta: game.meta });
+    const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '3', vitesse, aide }, part });
+    try {
+      advance(race, 360);
+      expect(race.outcome.value?.result).toBe('finished');
+    } finally {
+      race.dispose?.();
+    }
+  });
+}
+
 for (const level of ['high', 'medium', 'low', 'plain'] as const) {
   it('keeps the city within its share every five metres in both directions on ' + level, () => {
     const city = createCity(part.place, part.theme, track);
