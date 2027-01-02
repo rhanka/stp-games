@@ -189,11 +189,12 @@ function sharesPlace(balls: readonly Ball[]): boolean {
   return false;
 }
 
-function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) {
-  const world = compile(TABLES[name]);
+function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number, level: (typeof LEVELS)[number][0] = 'classic', aimForRamp = false) {
+  const world = compile(TABLES[name], level);
   const inputTicks = 60 * 180;
   let ended = 0;
   let multiball = 0;
+  let reachedGate = 0;
   let drainedBeforeGate = 0;
   let toldBeforeGate = 0;
   let early = 0;
@@ -201,7 +202,10 @@ function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) 
   for (let seed = 1; seed <= rounds; seed++) {
     const round = createRound(world, seed);
     const { sim } = round;
-    const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp));
+    const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => {
+      if (aimForRamp && round.aboard) return id === round.ramp;
+      return round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp);
+    });
     let firstMultiball: number | undefined;
     let active = 0;
     let toldEarly = false;
@@ -212,7 +216,10 @@ function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) 
         sim.hold(0, false);
         if (waits(sim)) sim.launch(0.8);
       }
-      if (!waits(sim) && sim.balls.some(({ live }) => live)) active++;
+      if (!waits(sim) && sim.balls.some(({ live }) => live)) {
+        active++;
+        if (active === MULTIBALL_UPDATES && tick <= inputTicks) reachedGate++;
+      }
       round.update();
       if (round.loose && firstMultiball === undefined) {
         firstMultiball = tick;
@@ -226,7 +233,7 @@ function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) 
     else if (active < MULTIBALL_UPDATES) drainedBeforeGate++;
     else if (toldEarly) toldBeforeGate++;
   }
-  return { ended, multiball, early, shared, drainedBeforeGate, toldBeforeGate };
+  return { ended, multiball, early, shared, reachedGate, drainedBeforeGate, toldBeforeGate };
 }
 
 it('keeps no ball waiting in plain mode and on a table without a ramp', () => {
@@ -780,6 +787,16 @@ it.each(['hansel-and-gretel', 'momotaro'] as const)('reaches late multiball in a
   // The robot then needs another ramp shot or story after the final, within its three minutes of input.
   expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
   expect(seen).toMatchObject({ ended: 96, shared: 0, early: 0 });
+}, 60_000);
+
+it.each(LEVELS)('reaches late multiball on Jack at %s', (level, who) => {
+  const rounds = 96;
+  // Play the story until the ramp is ready, then aim for the waiting ball.
+  const seen = playSeries('jack-et-le-haricot', who, rounds, level, true);
+  // A round lost before the gate never had a shot at multiball. Guard both rates.
+  expect(seen.reachedGate, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
+  expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(Math.ceil(seen.reachedGate * 5 / 6));
+  expect(seen).toMatchObject({ ended: rounds, shared: 0, early: 0 });
 }, 60_000);
 
 it('caps final replacements on a same-tick drain, drops expired chain label, and doubles the drain end bonus', () => {
