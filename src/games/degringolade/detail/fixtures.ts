@@ -274,7 +274,7 @@ function casting(kind: number, distant = false) {
 
 type Fit = NonNullable<Sites['fixtures']>;
 export function fixtures(light?: (o: Parameters<Fit>[0][number]) => [kind: number, angle: number] | undefined): Fit {
-  return (objects, locate) => {
+  return (objects, locate, jobs) => {
     const points = objects.flatMap(o => {
       const [x,z] = o.at;
       const override = o.kind===1 ? light?.(o) : undefined;
@@ -287,7 +287,7 @@ export function fixtures(light?: (o: Parameters<Fit>[0][number]) => [kind: numbe
       const turn = override?.[1] ?? -o.angle*Math.PI/180;
       return [{ x,y,z,kind,turn,dist:0, drawn:false }];
     });
-    return batchesFor(objects,points);
+    return batchesFor(objects,points,jobs);
   };
 }
 
@@ -296,15 +296,22 @@ type Fixture = {
   dist: number; drawn: boolean; near?: boolean;
 };
 const reducible = new Set([19,24,25,26,30,31,34,35]);
-function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<NonNullable<Sites['fixtures']>> {
+function batchesFor(objects: { kind: number }[], points: Fixture[], jobs?: (() => void)[]): ReturnType<Fit> {
   // Take these out of the district builder. They live in the instanced
   // draws alone. Never remove any of the ordinary survey records.
   for (let i=objects.length-1; i>=0; i--) if (objects[i].kind>=15) objects.splice(i,1);
   const kinds = new Set(points.map(p => p.kind));
   const batches = new Map([...kinds].map(kind => {
     const batch = (far: boolean) => {
-      const model = casting(kind,far);
-      return { name:'paris-fixture-'+kind+(far?'-far':''), bake:()=>model, cost:model.indices.length/3 };
+      let model: ReturnType<typeof casting>;
+      const item = { name:'paris-fixture-'+kind+(far?'-far':''), bake:()=>model, cost:0 };
+      const cast = () => {
+        model = casting(kind,far);
+        item.cost = model.indices.length/3;
+      };
+      if (jobs) jobs.push(cast);
+      else cast();
+      return item;
     };
     const near = batch(false);
     return [kind,{near, far:reducible.has(kind) ? batch(true) : near}];
