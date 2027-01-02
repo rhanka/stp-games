@@ -24,6 +24,7 @@ it('publishes every Étoile map field, including the sites, as reusable ODbL dat
   const data = source + 'data/etoile';
   expect(geometry).toEqual({
     ...unpack(assemble([json(data + 0), json(data + 1)])), ...json(data + 'Sites'),
+    detail: json('../../src/games/degringolade/detail/data/etoile'),
   });
 });
 

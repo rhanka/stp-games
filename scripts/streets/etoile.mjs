@@ -14,12 +14,18 @@ const database = {
   metresPerDegree: [73356.18878743653, 111207.29609320585],
   ...unpack(assemble([read(0), read(1)])),
   ...read('Sites'),
+  detail: JSON.parse(readFileSync(new URL(
+    '../../src/games/degringolade/detail/data/etoile.json', import.meta.url
+  ))),
 };
 // Keep each feature on its own line so revisions can be reviewed.
-const fields = Object.entries(database).map(([key, value]) => {
-  const items = Array.isArray(value) && value.length
-    ? '[\n    ' + value.map(item => JSON.stringify(item)).join(',\n    ') + '\n  ]'
-    : JSON.stringify(value);
-  return '  ' + JSON.stringify(key) + ': ' + items;
-});
-console.log('{\n' + fields.join(',\n') + '\n}');
+function fields(object, indent='') {
+  const pad = indent+'  ';
+  return '{\n' + Object.entries(object).map(([key, value]) => {
+    const items = key==='detail' ? fields(value,pad) : Array.isArray(value) && value.length
+      ? '[\n'+pad+'  ' + value.map(item => JSON.stringify(item)).join(',\n'+pad+'  ') + '\n'+pad+']'
+      : JSON.stringify(value);
+    return pad + JSON.stringify(key) + ': ' + items;
+  }).join(',\n') + '\n'+indent+'}';
+}
+console.log(fields(database));
