@@ -3,12 +3,13 @@ import { half } from '../../../gl3d/bake';
 import { type Material, materialIndex } from '../../../gl3d/materials';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/renderer';
 import { mix, Sculptor } from './sculptor';
+import { RIDER_PAGE } from './rig';
 
 export { mix };
 export type Vec = readonly [number, number, number];
 export type Tint = number | ((u: number, v: number) => number);
 const tint = (c: Tint, u: number, v: number) => (typeof c === 'number' ? c : c(u, v));
-const RIG = half(-4);
+const RIG = half(RIDER_PAGE);
 /** What a part is made of, as the shader reads it. */
 export const stuffOf = (material: Material) => half(materialIndex(material));
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
