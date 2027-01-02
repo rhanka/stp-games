@@ -1,4 +1,5 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
+import { LIT_VERTEX, PLAIN_VERTEX, PLAIN_FRAGMENT } from '../../../gl3d/shaders';
 import type { Placement, Recorded } from '../../../gl3d/renderer';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
@@ -14,6 +15,8 @@ export class RunRenderer extends SteppedRenderer {
   readonly #opaque: Batch[] = [];
   readonly #blended: Batch[] = [];
   readonly #readout?: ReturnType<typeof gpuReadout>;
+  #drew = false;
+  #retried = false;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
@@ -28,7 +31,22 @@ export class RunRenderer extends SteppedRenderer {
 
   override finish() {
     super.finish();
+    this.#drew = true;
     this.#readout?.frame(this.lastDrawn, this.failure === undefined ? this.level : 'plain');
+  }
+
+  override newRound() {
+    // The first newRound follows construction. A rejected link gets one more
+    // chance after playing a round, never a compile loop in the middle of it.
+    const retry = this.#drew && this.failure !== undefined && !this.#retried;
+    this.#drew = false;
+    const changed = super.newRound();
+    if (!retry || this.gl.isContextLost()) return changed;
+    this.#retried = true;
+    this.releaseSolid();
+    this.setupSolid();
+    this.shown = null;
+    return true;
   }
 
   override dispose() {
@@ -104,10 +122,15 @@ export class RunRenderer extends SteppedRenderer {
   }
 
   protected override link(vertex: string, fragment: string) {
-    return super.link(vertex, fragment, (v, f) => this.runShaders(...atlasShaders(v, f)));
+    return super.link(vertex, fragment, (v, f) => {
+      // Use the compact model interface only for low detail. A real fallback
+      // must keep the unlit program and its own uniforms.
+      const low = v === LIT_VERTEX && this.level === 'low';
+      return this.runShaders(...(low ? atlasShaders(PLAIN_VERTEX, PLAIN_FRAGMENT) : atlasShaders(v, f)), low);
+    });
   }
 
-  protected runShaders(vertex: string, fragment: string): [string, string] {
+  protected runShaders(vertex: string, fragment: string, low: boolean): [string, string] {
     // Replace the adjacent-joint skinning for cars with the studio rig’s two arbitrary joints.
     vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)\s*\{[^}]*\}/, `
   if (vUV.z == float(${RIDER_PAGE})) {
@@ -141,7 +164,7 @@ export class RunRenderer extends SteppedRenderer {
       vertex = vertex.replace('flat out vec4 vColor;', 'out vec4 vColor;');
       fragment = fragment.replace('flat in vec4 vColor;', 'in vec4 vColor;');
     }
-    return snowShaders(vertex, fragment, this.level !== 'low');
+    return snowShaders(vertex, fragment, low);
   }
 }
 

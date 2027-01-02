@@ -4,13 +4,48 @@ import { followSession } from '../../../core/frames';
 import type { SessionState } from '../../../core/session';
 import { testTheme } from '../../../core/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
-import { setup, VIEW } from '../../../gl3d/testContext';
+import { fakeContext, setup, VIEW } from '../../../gl3d/testContext';
 import { RaceRenderer, RunRenderer } from './render';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it.each([true, false])('retries a refused lit program only once, at the next race (recovered %s)', recovered => {
+  let tries = 0;
+  const { gl, sources } = fakeContext(undefined, { call: 'getProgramParameter',
+    when: ([program]) => !!sources.get(program)?.includes('vCrust') && (++tries === 1 || !recovered),
+  });
+  const race = new RaceRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: false });
+  expect(race.failure).toBeDefined();
+  race.newRound(); // the first call precedes even the first picture
+  race.finish();
+  race.setImage('fluide');
+  expect(tries).toBe(1);
+  race.newRound();
+  expect(race.failure === undefined).toBe(recovered);
+  race.finish();
+  race.newRound();
+  expect(tries).toBe(2);
+  race.dispose();
+});
+
+it('keeps canvas antialiasing available on touch, even at reduced medium resolution', () => {
+  expect(RaceRenderer.beside).toBe(false);
+});
+
+it('keeps the low shader small and blends distant snow and objects into the mist', () => {
+  const { gl, sources } = fakeContext();
+  const race = new RaceRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: false, level: 'low' });
+  const vertex = [...sources.values()].find(s => s.includes('out float vCrust;'))!;
+  const fragment = [...sources.values()].find(s => s.includes('in float vCrust;') && !s.includes('gl_Position'))!;
+  expect(vertex).toContain('smoothstep');
+  expect(fragment).toContain('vFog');
+  expect(fragment).not.toMatch(/vWorld|vLocal|vGrain|vSurface/);
+  expect(vertex).not.toMatch(/out vec[34] v(World|Local|Grain|Surface)/);
+  race.dispose();
 });
 
 function atFloor(Renderer: typeof RunRenderer = RaceRenderer) {
