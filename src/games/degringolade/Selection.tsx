@@ -10,8 +10,7 @@ import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
 import { ownerOf } from './kartSeats';
-import type { Course } from './parts/streets/course';
-import { mapCredit, preview } from './preview';
+import { mapCredit, openReview, preview } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
@@ -37,12 +36,7 @@ export async function prepare(options: RoundOptions) {
   const state = openings.part(id, part);
   if (state.peek() !== 'open') await openings.askPart(id, part);
   if (state.peek() !== 'open') return false;
-  if (part !== preview?.value) return true;
-  const course = openedPart(id, part) as Course;
-  return !!await course.prepare(async name => {
-    await openings.askPart(id, name);
-    return openedPart(id, name);
-  });
+  return openReview(id, part, openings, openedPart);
 }
 
 function mapId(circuit: Circuit, options: RoundOptions): MapId {

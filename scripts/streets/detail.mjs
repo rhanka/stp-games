@@ -11,7 +11,8 @@ import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layou
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const round = v => Math.round(v * 100) / 100;
-const fields = ['bays','openings','levels','heads','balconies','shop','door','dormers','shutters','chimneys','arches','cornice','iron','statues','roof','materials'];
+const features = ['upperArch','awning','canopy','medallion','doubleShop','pilasters'];
+const fields = ['bays','openings','levels','heads','balconies','shop','door','dormers','shutters','chimneys','arches','cornice','iron','statues','roof','materials',...features];
 const origin = (source, key) => source?.[key] ?? 'estimated';
 
 function locate(route) {
@@ -46,7 +47,7 @@ function original(ring, a, b) {
 }
 
 export function design(span, b, face={}, additions={}, near={}) {
-  const evidence = additions.evidence ?? face.evidence ?? [];
+  const evidence = [...new Set([...(face.evidence??[]),...(additions.evidence??[])])];
   const count = Math.max(1, Math.round(span / (near.street === 'Place Vendôme' ? 4 : 3.15)));
   const bays = additions.bays ?? face.bays ?? Array(count).fill(1);
   const n = bays.length, sum = bays.reduce((a,b)=>a+b,0);
@@ -65,7 +66,8 @@ export function design(span, b, face={}, additions={}, near={}) {
   const arches = additions.arches ?? (near.facesRoad && /Vendôme|Rivoli|Castiglione/.test(near.street));
   const shutters = additions.shutters ?? false;
   const chimneys = additions.chimneys ?? (span>11 && top>2 ? Math.ceil(span/22) : 0);
-  const values = {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys};
+  const values = {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys,
+    ...Object.fromEntries(features.map(key=>[key,!!additions[key]]))};
   const source = Object.fromEntries(fields.map(k=>[k,additions.observed?.includes(k) ? 'observed' :
     k in additions ? 'estimated' : origin(face.source,k)]));
   const positive = v=>Number.isFinite(v)&&v>0;
@@ -76,7 +78,10 @@ export function design(span, b, face={}, additions={}, near={}) {
   assert(balconies.every(([j,l,r])=>j>=0&&j<=top&&l>=0&&l<=r&&r<n));
   assert(shop.every(positive) && door>=-1 && door<(shop.length||n));
   assert(!Object.values(source).includes('observed') || evidence.length);
-  return {values,source,evidence,notes:face.notes,address:face.address};
+  const attribution = Object.fromEntries(fields.filter(k=>source[k]==='observed').map(k=>
+    [k,additions.observed?.includes(k) ? additions.evidence : face.evidence]));
+  for (const [k,keys] of Object.entries(attribution)) assert(keys?.length,'missing evidence for '+k);
+  return {values,source,evidence,attribution,notes:face.notes,address:additions.address??face.address};
 }
 
 export function compile(dir) {
@@ -86,6 +91,8 @@ export function compile(dir) {
   const refs = Object.fromEntries([...data.refs,...(existsSync(extra) ? read(extra).photos ?? [] : [])].map(
     ({key,address,date,author,licence,buildings,observation})=>[key,{address,date,author,licence,buildings,observation}]));
   Object.assign(refs,edits.refs);
+  const numbers = join(out,'numbers.json');
+  const nodes = existsSync(numbers) ? read(numbers) : [];
   const root = 'src/games/degringolade', sections = [];
   for(let i=0;existsSync(root+'/parts/streets/data/'+id+i+'.json');i++) sections.push(read(root+'/parts/streets/data/'+id+i+'.json'));
   const packet = assemble(sections), {houses} = unpack(packet);
@@ -95,7 +102,10 @@ export function compile(dir) {
   const sheets = [], rows = [];
   for(const record of [...ordered,...data.monuments.filter(b=>b.parts?.length)]) {
     const index = ordered.indexOf(record), b = houses[index], edit = edits.buildings?.[record.id] ?? {};
-    const excluded = !!(edit.plain || record.recent || record.protected || (!record.faces?.length && !ordinary(record,data.monuments) && !record.name));
+    const landmark = data.monuments.includes(record);
+    const excluded = !!(edit.plain || record.recent || record.protected ||
+      (!record.faces?.length && !ordinary(record,data.monuments) && !landmark &&
+        !(edit.faces?.length && /^Only a portal/.test(record.plain??''))));
     const notes = edit.notes ?? [];
     const sheet = {id:record.id,version:record.version,name:record.name,height:record.height,materials:record.materials,
       roof:record.roof,source:record.source,notes,excluded,reason:excluded ? record.plain : undefined,faces:[]};
@@ -116,8 +126,9 @@ export function compile(dir) {
       const sourceEdges = original(record.footprint,a,q);
       const face = record.faces?.find(f=>sourceEdges.includes(f.edge));
       const additions = edit.faces?.find(f=>sourceEdges.includes(f.edge));
-      const header = {edge,sourceEdges,left:q,right:a,span:round(span),...near};
-      if(excluded || (!face && !additions && (span<2.05 || b.height<3.5 || record.name))) {
+      const addresses = nodes.filter(node=>gap([node.x,node.z],a,q)<.6);
+      const header = {edge,sourceEdges,left:q,right:a,span:round(span),...near,addresses};
+      if(excluded || (!face && !additions && (span<2.05 || b.height<3.5 || landmark && near.metres>65))) {
         sheet.faces.push({...header,plain:true});
         continue;
       }
@@ -125,7 +136,8 @@ export function compile(dir) {
       for(const key of result.evidence) assert(refs[key],record.id+' unknown reference '+key);
       sheet.faces.push({...header,...result});
       const {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys}=result.values;
-      const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad);
+      const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad && near.metres<55) +
+        features.reduce((v,key,i)=>v+(result.values[key] ? 16 << i : 0),0);
       drawings.push([edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys]);
     }
     for(const f of edit.faces??[]) assert(sheet.faces.some(s=>s.sourceEdges.includes(f.edge)),record.id+' missing edge '+f.edge);

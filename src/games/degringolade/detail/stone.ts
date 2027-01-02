@@ -27,11 +27,20 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
   const span = Math.hypot(a - x, c - z), angle = Math.atan2(c - z, a - x);
   const { at, box, bar, out } = frame(site, x, y, z, angle * 180 / Math.PI);
   const measured = !!(flags & 4), street = !!(flags & 8);
-  const detail = street || measured ? site.detail : Math.min(site.detail, 1);
+  const detail = street || measured ? site.detail : 0;
   const close = detail === 3, marble = mix(hex(b.wall), white, .1 + .3 * chance(...ring[0]));
   const light = mix(marble, white, .58), shadow = dim(marble, .65), roof = hex(b.roof);
   const h = levels.at(-1)!, rise = b.height - h;
   const axes = divide(span, bays);
+  const twoStoreys = !!(flags & 256) && shop.length && levels.length > 2;
+  const oval = (u: number, v: number, d: number, rx: number, ry: number, paint: Paint) => {
+    const p = (i: number, scale: number) => at(u + rx * scale * Math.cos(i * Math.PI / 6),
+      v + ry * scale * Math.sin(i * Math.PI / 6), d + (1 - scale) * .36);
+    for (let i = 0; i < 12; i++) {
+      m.face(light, out, p(i, 1), p(i + 1, 1), p(i + 1, .76), p(i, .76));
+      m.face(paint, out, p(i, .76), p(i + 1, .76), at(u, v, d + .03));
+    }
+  };
   const pane = (tint: Paint, l: number, r: number, bottom: number, top: number, d: number) => {
     m.face(tint, out, at(l, bottom, d), at(r, bottom, d), at(r, top, d), at(l, top, d));
   };
@@ -61,9 +70,11 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
     }
     if (!detail) return;
   } else for (let j = 0; j < levels.length - 1; j++) {
-    const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[j + 1] - bottom;
+    if (j === 1 && twoStoreys) continue;
+    const next = !j && twoStoreys ? 2 : j + 1;
+    const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[next] - bottom;
     const pieces = retail ? divide(span, shop) : axes;
-    const deep = detail >= 2 && (j < (close ? 6 : 3) || measured);
+    const deep = detail >= 2 && (j < (close ? 4 : 1) || measured);
     const face = deep ? .235 : .063;
     const sill = bottom + tall * (retail ? .035 : .15), top = bottom + tall * .84;
     for (const [i, [l, r, u]] of pieces.entries()) {
@@ -74,7 +85,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
         continue;
       }
       const foot = entrance ? bottom + .03 : sill, lo = u - w / 2, hi = u + w / 2;
-      const arch = deep && (!j && flags & 1 || entrance && heads[i] === 'b');
+      const arch = deep && ((!j && flags & 1) || (j === 1 && flags & 16) || entrance && heads[i] === 'b');
       const bow = arch ? Math.min(w * .5, tall * .32) : 0;
       const colour = entrance ? wood : retail ? dim(glass, .68) : white;
       pane(colour, lo, hi, foot, top, .036);
@@ -105,6 +116,17 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
         const tint = entrance ? brass : iron;
         for (const v of [foot + .21, spring - .44]) box(tint, u, v, .1, w, .085, .09, 'fu');
         box(tint, u, (foot + spring) / 2, .093, .085, spring - foot, .1, 'lrf');
+        if ((retail && (flags & 32)) || (entrance && (flags & 64))) {
+          const canopy = entrance && (flags & 64);
+          for (const v of twoStoreys ? [levels[1] - .31, top] : [top]) {
+            const fall = canopy ? .18 : .68, reach = canopy ? 1.8 : 1.14, half = canopy ? w * .91 : w / 2;
+            m.face(canopy ? hex(0x8c9da3) : light, out, at(u - half, v, face), at(u + half, v, face),
+              at(u + half, v - fall, reach), at(u - half, v - fall, reach));
+            box(canopy ? iron : marble, u, v - fall, reach, half * 2, .13, .09);
+            if (canopy) row(9, half * 2, p => bar(iron, u + p, v, face, u + p, v - fall, reach, .061));
+          }
+        }
+        if (entrance && (flags & 128)) oval(u, top + .35, .32, .48, .5, marble);
         if (entrance && close) for (const side of sides) {
           box(dim(wood, .68), u + side * w * .245, foot + .75, .1, .39 * w, 1.2, .094);
           box(brass, u + side * .14, foot + 1, .18, .05, .34, .09);
@@ -119,12 +141,21 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
         }
       }
     }
-    if (j === 0 || close) ledge(span / 2, span, levels[j + 1] - .12, .35, .098);
+    if (j === 0 || close) ledge(span / 2, span, levels[next] - .12, .35, .098);
   }
   ledge(span / 2, span, h - .14, .49, .17);
   if (close) {
     ledge(span / 2, span, h - .42, .38, .07);
     row(Math.floor(span / .51), span, u => box(light, span / 2 + u, h - .29, .34, .17, .21, .22, 'lrfd'));
+  }
+  if (detail > 1 && (flags & 512) && axes.length >= 3 && levels.length >= 5) {
+    const foot = levels[2], top = levels[4] - .39;
+    for (const u of [.29, axes[0][1], axes.at(-1)![0], span - .29]) {
+      box(light, u, (foot + top) / 2, .34, .52, top - foot, .24, 'lrf');
+      box(marble, u, foot + .26, .4, .76, .47, .34);
+      box(light, u, top, .38, .79, .47, .46);
+      row(5, .47, p => pane(shadow, u + p - .014, u + p + .014, foot + .5, top - .24, .47));
+    }
   }
   for (const [j, start, end] of balconies) {
     const l = axes[start][0], r = axes[end][1], w = r - l, u = (r + l) / 2, v = levels[j];
@@ -147,7 +178,8 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
     if (dormers[i] === '-' || r - l < 1.3) return;
     const w = Math.min(1.32, (r - l) * .72), tall = Math.min(1.85, rise - .46);
     box(marble, u, h + tall / 2, .3, w, tall, .54, 'lrfu');
-    pane(glass, u - w * .37, u + w * .37, h + .17, h + tall - .12, .589);
+    if (dormers[i] === 'o') oval(u, h + tall * .58, .596, w * .43, w * .44, glass);
+    else pane(glass, u - w * .37, u + w * .37, h + .17, h + tall - .12, .589);
     if (dormers[i] === 'p') m.face(light, out, at(u - w * .57, h + tall, .61), at(u + w * .57, h + tall, .61), at(u, h + tall + .39, .61));
     else box(roof, u, h + tall, .31, w + .17, .16, .75);
   });
@@ -172,11 +204,18 @@ function furniture({ m, detail }: Site, kind: number, [x, z]: Point, y: number) 
 }
 
 export function decorate(data: Elevations, sites: Sites): Sites {
+  // Reject distant returns before allocating a local frame. In the cheaper
+  // tiers the existing atlas shares stone, slate and glazing across houses.
+  const nearby = data.rows.map(faces => faces?.filter(f => f[9] & 12));
   return { ...sites, houses: data.rows.length, furniture,
     house(site, index, b, y, tops, ground) {
-      const faces = data.rows[index];
+      const faces = nearby[index];
+      if (faces && site.detail < 2) {
+        building(site, { ...b, ordinary: true, fronts: undefined }, y, tops, ground, 'B');
+        return;
+      }
       building(site, { ...b, fronts: undefined }, y, tops, ground);
-      if (faces) for (const f of faces) facade(site, b, y, f);
+      if (faces) for (const f of site.detail === 3 ? data.rows[index]! : faces) facade(site, b, y, f);
     },
   };
 }

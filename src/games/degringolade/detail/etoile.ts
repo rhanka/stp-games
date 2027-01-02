@@ -1,4 +1,4 @@
-import { dim, hex, type Paint, type V } from '../../../cities/mason';
+import { hex, type Paint, type V } from '../../../cities/mason';
 import type { Site } from '../../../cities/street';
 import { frame, limestone, row, shade, sides, trim } from '../parts/streets/architecture';
 import type { Structure } from '../parts/streets/layout';
@@ -78,7 +78,11 @@ export default (base: Sites): Sites => ({
         const short = wall % 2 !== 0, span = short ? depth : width, d = (short ? width : depth) / 2;
         const f = frame(site, x, y, z, angle + wall * 90);
         const { at, box, out } = f;
-        const course = (paint: Paint, h: number, t: number, reach: number) => box(paint, 0, h, d, span + .52, t, reach * 2, 'flrud');
+        const course = (paint: Paint, h: number, t: number, reach: number) => {
+          if (!short && h < 23) {
+            for (const k of sides) box(paint, k * 14.9, h, d, 15.19, t, reach * 2, 'flrud');
+          } else box(paint, 0, h, d, span + .52, t, reach * 2, 'flrud');
+        };
         course(shade, 20.76, .68, .11);
         course(trim, 21.42, .38, .47);
         course(seam, 22.02, .21, .63);
@@ -93,6 +97,7 @@ export default (base: Sites): Sites => ({
         // Offset notches in the continuous Greek key beneath the cornice.
         const n = Math.floor(span / .83);
         row(n, span, (u, i) => {
+          if (!short && Math.abs(u) < 7.71) return;
           const step = span / n;
           const fillet = (a: number, b: number, y: number, h: number) => {
             const p = u + step * a, q = u + step * b;
