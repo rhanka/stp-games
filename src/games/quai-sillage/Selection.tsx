@@ -19,6 +19,8 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   const sliding = useRef(false);
   const [jump, setJump] = useState({ index: initial, key: 0 });
   const position = useRef(initial);
+  const turns = useRef(0);
+  const [flat, setFlat] = useState(options.vue === "2d");
   const wake = useRef<() => void>(() => {});
   const heading = useRef<HTMLHeadingElement>(null);
   const car = carIds[index];
@@ -40,7 +42,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   }, [onClose]);
 
   const updateMotion = () => {
-    const moving = Math.abs(position.current - settled.current) >= 0.02;
+    const moving = Math.abs(position.current - (settled.current + turns.current * carIds.length)) >= 0.02;
     if (moving === sliding.current) return;
     sliding.current = moving;
     setMoving(moving);
@@ -54,20 +56,20 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
         <h1 id="wake-garage" tabIndex={-1} ref={heading}>{texts.garage}</h1>
       </div>
     </header>
-    <Carousel label={texts.car} labels={texts.carousel} items={items} loop index={jump.index} listKey={String(jump.key)}
+    <Carousel label={texts.car} labels={texts.carousel} items={items} loop instant={flat} index={jump.index} listKey={String(jump.key)}
       onSettle={value => {
         settled.current = value;
-        position.current = value;
         wake.current?.();
         setIndex(value);
         updateMotion();
       }}
-      onPosition={value => {
-        position.current = value;
+      onPosition={(value, wrapped = 0) => {
+        turns.current += wrapped;
+        position.current = value + turns.current * carIds.length;
         updateMotion();
         wake.current?.();
       }}
-      background={<GarageStage index={index} position={position} wake={wake} />}
+      background={<GarageStage index={index} position={position} wake={wake} flat={flat} fallback={() => setFlat(true)} />}
       details={<div class="wake-car-name">
         <h2>{cars[car].name}</h2>
         <p>{roadType(car)}</p>
