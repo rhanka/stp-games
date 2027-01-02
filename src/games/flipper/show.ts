@@ -6,7 +6,8 @@ import type { EyeView, Renderer3D } from '../../gl3d/types';
 import { cutOf, dim, hex } from './kit';
 import { arrowAt, VEILS } from './lamps';
 import { ENDED, left, TIME } from './motion';
-import { AXIS, BALL, type Ball, type Part, PIVOT } from './physics';
+import { CLEAR } from './order3d';
+import { AXIS, BALL, type Ball, type Part, PIVOT, type Rail } from './physics';
 import { ORIGIN, UNIT, VIEW } from './place';
 import { FILM, type Round } from './rules';
 import { texts as SHOW_TEXTS } from './stories/show';
@@ -161,6 +162,21 @@ export function createShow(round: Round) {
   };
 }
 
+const glint: [number, number, number, number] = [0, 0, 0, 0];
+const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
+  for (let i = 0; i < 3; i++) glint[i] = color[i];
+  glint[3] = alpha;
+  r.halo(x, y, z, size, glint, flat, size, flat ? 0 : Math.min(size, CLEAR)); // turned to the eye, at its true depth
+};
+
+/** Three small lamps ahead of a ball travelling up or back down a ramp. */
+export function railLamps(r: Renderer3D, { pts }: Rail, index: number, speed: number) {
+  for (let i = 1; i < 4; i++) {
+    const at = pts[Math.min(pts.length - 1, index + (speed < 0 ? -3 : 3) * i)];
+    if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i, true);
+  }
+}
+
 /** Trail, bubbles and sparks in 3D, created once later.ts has loaded. */
 export function createDust(round: Round, wake: Color, bubbles?: boolean) {
   const { sim } = round;
@@ -268,7 +284,6 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
     },
     solid(
       r: Renderer3D,
-      halo: (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number) => void,
       bead?: Mesh,
       drawBall?: (r: Renderer3D, x: number, y: number, z: number, radius: number, mesh?: Mesh) => void,
       glide?: (q: Ball) => { readonly x: number; readonly y: number; readonly z: number },

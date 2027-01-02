@@ -3,7 +3,7 @@
  * Like the flat view, it reads the round after each update and never changes it. A frame makes no object.
  */
 import type { Rect } from '../../core/contract';
-import type { Color, Theme } from '../../gl/types';
+import type { Theme } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
@@ -16,7 +16,6 @@ import { FLAT } from './part';
 import type { Ball, Rail, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
 import type { Scenery, TableView } from './scenes/types';
-import { CLEAR } from './order3d';
 import { ORIGIN, UNIT, VIEW } from './place';
 import { BALL, steelSeed } from './steel3d';
 
@@ -44,8 +43,8 @@ const ROUND_BALL = 0.9;
 const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 
 const STEEL = hex(BALL);
-const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
+const lightOfBall: [number, number, number, number] = [SHEEN[0], SHEEN[1], SHEEN[2], 0];
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -255,13 +254,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   };
   let made: ReturnType<typeof make> | null = null;
 
-  const glint: [number, number, number, number] = [0, 0, 0, 0];
-  const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
-    for (let i = 0; i < 3; i++) glint[i] = color[i];
-    glint[3] = alpha;
-    r.halo(x, y, z, size, glint, flat, size, flat ? 0 : Math.min(size, CLEAR)); // turned to the eye, at its true depth
-  };
-
   function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, mesh: Mesh = made!.ball) {
     r.push();
     r.translate(x, y, z);
@@ -299,15 +291,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     sphere(r, x, y, z, q.r);
     drawShadow(r, q, x, y, z, foot);
     if (shine) {
-      halo(r, x, rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
+      lightOfBall[3] = 0.7 * shine;
+      const size = q.r * 2.6;
+      r.halo(x, rail ? foot + 0.08 : 0.06, z, size, lightOfBall, true, size, 0); // no wider than its shadow: it must not come out beside what hides the ball
     }
-    if (calm || !rail || rail.ride) return;
-    // Small lamps run along the rail, ahead of the ball.
-    const { pts } = rail;
-    for (let i = 1; i < 4; i++) {
-      const at = pts[Math.min(pts.length - 1, q.i + (q.v < 0 ? -3 : 3) * i)];
-      if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i, true);
-    }
+    if (!calm && rail && !rail.ride) FLAT.railLamps?.(r, rail, q.i, q.v);
   }
 
   /** Drawn once when the renderer keeps a still picture. */
@@ -425,7 +413,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       const bead = live > 2 && !cut ? BEADS[1] : made.bead;
       for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, bead);
       dust ??= FLAT.dust?.(round, wake, bubbles);
-      dust?.solid(r, halo, bead, sphere, glide);
+      dust?.solid(r, bead, sphere, glide);
     },
   };
 }
