@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { settled } from './driver';
+import { downloadGame, settled } from './driver';
 import { playByFrames } from './frameClock';
 import { keepSmallGames } from './kept';
 import { TEST_LIMIT } from './pace';
@@ -37,8 +37,13 @@ for (const language of ['fr', 'en'] as const) {
       const board = page.locator('main.play .stage canvas');
       const bytes = () => page.evaluate((keys) => keys.map(key => localStorage.getItem(key)), Object.keys(previous));
       const original = Object.values(previous);
+      await expect(page.getByRole('button', { name: language === 'fr' ? /^(Télécharger|Reprendre) \(\d/ : /^(Download|Resume) \(\d/ })).toBeVisible();
+      await downloadGame(page, summary);
+      expect(await bytes()).toEqual(original);
       await expect(summary).toBeVisible();
       await expect(summary.getByText(words.beach, { exact: true })).toBeVisible();
+      // Let the summary replace the download screen before holding the clock.
+      await settled(page);
       const box = (await target.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
