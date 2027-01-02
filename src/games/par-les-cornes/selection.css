@@ -37,7 +37,7 @@
 }
 .cornes-rider .carousel__track { block-size: clamp(10rem, 44dvh, 25rem); }
 .cornes-stage { display: block; width: 100%; height: 100%; }
-.cornes-picture { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cornes-picture { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 45%; }
 .cornes-rider-line { text-align: center; padding: .45rem 0 .1rem; }
 .cornes-rider-line h2 { margin: 0; font-size: clamp(1.15rem, 4.5vw, 1.6rem); }
 .cornes-rider-line p { margin: .15rem 0; font-size: .95rem; }
