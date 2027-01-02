@@ -135,9 +135,9 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
   if (crossing) for (let d = left + .55; d < right - .55; d++) strip(cream, d, d + .45, .022, -1.6, 1.6);
 }
 
-function tree({ m, detail }: Site, base: V, h: number, compact: boolean) {
+function tree({ m, detail }: Site, base: V, h: number, compact: boolean, spread: number) {
   const [x, y, z] = base, random = (i: number) => chance(x, z, i);
-  const r = Math.min(4, h * (.25 + random(1) * .09));
+  const r = Math.min(4, h * (.25 + random(1) * .09)) * spread;
   const bark = dim(hex(0x776e5c), .79 + .36 * random(2));
   m.use('wood');
   m.turn(bark, base, detail ? [[.29, 0], [.19, .85], [.14, h * .4]] : [[.22, 0], [.14, h * .52]], 4 + detail);
@@ -146,7 +146,7 @@ function tree({ m, detail }: Site, base: V, h: number, compact: boolean) {
     m.bar(bark, [x, y + h * (.22 + i * .037), z],
       [x + Math.cos(a) * r * .56, y + h * .56, z + Math.sin(a) * r * .56], .16);
   }
-  const shade = mix(hex(0x465630), hex(0x93a656), random(3) * .74);
+  const shade = mix(hex(0x465630), hex(0x93a656), random(3) * (spread > 1 ? .45 : .74));
   m.use('leaf');
   m.round = [x, y + h * .61, z];
   // Spend the distant crown's triangles on cutouts. Even at the lowest
@@ -169,12 +169,12 @@ function tree({ m, detail }: Site, base: V, h: number, compact: boolean) {
   m.round = null;
 }
 
-export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number, compact = false) {
+export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number, compact = false, spread = 1) {
   const { m, detail } = site;
   const base: V = [x, y - .1, z];
   m.base = base;
   const turn = -angle * Math.PI / 180;
-  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)), compact);
+  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)), compact, spread);
   m.use('matte');
   if (kind === 7) {
     for (let i = -2; i <= 2; i++) {

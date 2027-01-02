@@ -385,6 +385,12 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       if (data.islands || data.stairs) square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? []);
     } : sites.banks,
     surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,
+    canopy: data.id==='etoile' ? ([x,z])=>{
+      // Keep surveyed stems and heights. Broader crowns meet above the
+      // double ring of walks, while Marceau has a more open canopy.
+      if (Math.hypot(x-3,z-24)<108) return 1.43;
+      return z>169 && x<z*.7 ? .87 : 1;
+    } : sites.canopy,
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
     paving(station) {
       if (data.id === 'etoile') return 'fan';

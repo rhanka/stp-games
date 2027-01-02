@@ -46,6 +46,7 @@ export interface Sites {
   houses?: number;
   skyline?: Sites['sites'];
   surface?: typeof street;
+  canopy?(at: Point): number;
   fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number]): NonNullable<Theme['air']>;
   paving?(station: number): 'fan' | 'square' | 'plain';
   frontage?(index: number, b: Building): Point | undefined;
@@ -99,7 +100,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   for (const o of objects) {
     const s = nearest(o.at);
     add(s, site => {
-      prop(site, o, high[s], !!sites?.house);
+      prop(site, o, high[s], !!sites?.house, !o.kind ? sites?.canopy?.(o.at) : undefined);
       sites?.furniture?.(site, o.kind, o.at, high[s]);
     });
   }
