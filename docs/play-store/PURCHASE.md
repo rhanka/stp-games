@@ -25,7 +25,8 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   reconnect and manual restore. Use the same Play account after clearing site data or moving
   to another device. A word from the payment sheet alone grants nothing. Keep a local boolean
   record after Play confirms ownership. Keep it on a failed or missing answer. A successful
-  online query with no such purchase clears it. Offline play also requires the existing
+  online query with no such purchase clears it. A round already in play can finish, and
+  the next round checks access again. Offline play also requires the existing
   downloads for the tables. A refund or account change may take time to show in a device
   query. An offline device cannot see either, and clearing the browser’s site data removes
   its offline access until it restores online. [One-time purchase lifecycle, checked 2027-01-01](https://developer.android.com/google/play/billing/lifecycle/one-time) · [Play Billing integration, checked 2027-01-01](https://developer.android.com/google/play/billing/integrate#detect)
