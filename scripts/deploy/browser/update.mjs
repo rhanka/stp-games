@@ -266,6 +266,8 @@ try {
     );
     check(`large game ${id}: offline and not downloaded, its page offers the download`, offered);
     mode = 'on';
+    // A page that has just come ignores a press for a moment (SETTLE_MS), against a second tap.
+    await b.waitForTimeout(900);
     if (offered) await downloadOf(b).tap();
     const came =
       offered &&
