@@ -1,4 +1,6 @@
 import { costOf } from '../../../gl3d/quality';
+import { FluidMeter } from '@sentropic/scene/fluidMeter';
+import type { SceneInit } from '../../../gl3d/scene';
 
 const SLOW = 80;
 const GAP = 500;
@@ -6,6 +8,10 @@ const WARM_FRAMES = 30;
 const WARM_SLOW_MS = 1500;
 const QUICK = 38;
 const RECOVERY_MS = 3000;
+const LEAST_RATIO = 0.375;
+const MIN_SPACING = 33;
+const MAX_SPACING = 250;
+const SPARE_TURN = 16;
 
 /** Temporary resolution relief, independent of the quality the shared meter keeps. */
 export class RunQuality {
@@ -59,5 +65,55 @@ export class RunQuality {
     if (this.#slow < 2) return this.#warm >= WARM_FRAMES ? 'measure' : undefined;
     this.limited = true;
     return 'resize';
+  }
+}
+
+/** The ski's sampling and pacing policy, around the meter's usual quality steps. */
+export class RunMeter extends FluidMeter {
+  #relief = new RunQuality();
+  spacing = MIN_SPACING;
+
+  constructor(init: SceneInit) {
+    super('par-les-cornes', init.level, init.memory ?? null, [
+      { level: 'medium', ratio: 1, cost: 1 },
+      { level: 'medium', ratio: 0.84, cost: 0.72 },
+      { level: 'low', ratio: 0.95, cost: 0.58 },
+      { level: 'low', ratio: 0.8, cost: 0.43 },
+      { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
+    ]);
+  }
+
+  override get ratio() {
+    return this.image !== 'belle' && this.#relief.limited ? LEAST_RATIO : super.ratio;
+  }
+
+  get atFloor() { return this.ratio === LEAST_RATIO; }
+
+  override begin() {
+    const resized = this.resetRelief();
+    return super.begin() || resized;
+  }
+
+  resetRelief() {
+    this.spacing = MIN_SPACING;
+    return this.#relief.newRound();
+  }
+
+  rewarm() {
+    this.spacing = MIN_SPACING;
+    this.#relief.warmUp();
+  }
+
+  override add(interval: number, work?: number) {
+    if (this.image === 'belle') return false;
+    // Without measured work, a turn that we deliberately skipped is not a slower frame.
+    const cost = work ?? (interval > this.spacing + SPARE_TURN && interval < GAP ? interval : undefined);
+    if (cost !== undefined) this.spacing = Math.min(MAX_SPACING, Math.max(MIN_SPACING, cost + SPARE_TURN));
+    if (super.ratio === LEAST_RATIO) return work !== undefined && interval < GAP && super.add(work, work);
+    const action = this.#relief.add(interval, work);
+    if (action === 'resize') return true;
+    if (action !== 'measure' || !super.add(interval, work)) return false;
+    this.rewarm();
+    return true;
   }
 }

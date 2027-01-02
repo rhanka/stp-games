@@ -1,26 +1,18 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
+import type { Placement, Recorded } from '../../../gl3d/renderer';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
 import type { Quality } from '../../../gl3d/quality';
-import { RunQuality } from './runQuality';
-
-const LEAST_RATIO = 0.375;
-const SLOW_FRAME_SPACING = 33; // ms between submissions on the lightest setting
+import { RunMeter } from './runQuality';
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
-  #relief = new RunQuality();
-  #pending: WebGLSync | null = null;
+  declare protected readonly meter: RunMeter;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
-    super(gl, { ...init, level: init.level === 'low' ? 'low' : 'medium', name: 'par-les-cornes' }, undefined, [
-      { level: 'medium', ratio: 1, cost: 1 },
-      { level: 'medium', ratio: 0.84, cost: 0.72 },
-      { level: 'low', ratio: 0.95, cost: 0.58 },
-      { level: 'low', ratio: 0.8, cost: 0.43 },
-      { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
-    ]);
+    const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
+    super(gl, own, undefined, undefined, new RunMeter(own));
   }
 
   // Each rider has a soft disc that lies on the snow. Shadow maps that move with the eye would draw the whole mountain twice more.
@@ -29,71 +21,42 @@ export class RunRenderer extends SteppedRenderer {
   }
 
   override pixelRatioFor(width: number, height: number, device: number) {
-    const ratio = this.#relief.limited && this.meter.image !== 'belle' ? LEAST_RATIO : this.meter.ratio;
-    return super.pixelRatioFor(width, height, device) * ratio;
-  }
-
-  override newRound() {
-    const resized = this.#relief.newRound();
-    return super.newRound() || resized;
+    return super.pixelRatioFor(width, height, device) * this.meter.ratio;
   }
 
   override setImage(image: SceneInit['image']) {
-    const resized = image !== this.meter.image && this.#relief.newRound();
+    const changed = image !== this.meter.image;
+    if (changed) this.interruptTiming();
+    const resized = changed && this.meter.resetRelief();
     return super.setImage(image) || resized;
   }
 
   interruptTiming() {
-    this.resetFrameTiming();
-    this.#relief.warmUp();
+    this.lastDrawn = 0;
+    this.measure(performance.now());
+    this.meter.rewarm();
   }
 
-  protected override sampleQuality(interval: number, work?: number) {
-    if (this.meter.image === 'belle') return false;
-    if (this.meter.ratio === LEAST_RATIO) {
-      // Judge the work of the frame without counting the deliberate spare turn.
-      return work !== undefined && interval < 500 && super.sampleQuality(work, work);
-    }
-    const action = this.#relief.add(interval, work);
-    if (action === 'resize') return true;
-    if (action !== 'measure' || !super.sampleQuality(interval, work)) return false;
-    this.#relief.warmUp();
-    return true;
-  }
-
-  #atFloor() {
-    return this.meter.image !== 'belle' && (this.#relief.limited || this.meter.ratio === LEAST_RATIO);
-  }
-
-  /** Keep one frame in flight at the floor and yield a turn after it completes. */
+  /** Leave a spare turn at the floor, even when the clock cannot measure the work. */
   readyToDraw(now: number) {
+    return !this.meter.atFloor || this.lastDrawn === 0 || now - this.lastDrawn >= this.meter.spacing;
+  }
+
+  protected override paint(width: number, height: number, place: Placement, shot: Recorded = this.scene) {
+    const { camera, batches } = shot;
+    if (this.failure !== undefined || camera?.views.length !== 1) return super.paint(width, height, place, shot);
+    super.paint(width, height, place, { ...shot, camera: null });
+    this.drawBatches(width, height, place, batches.filter(batch => !batch.translucent), camera.views);
+    // The sky triangle fills depth 1 after the opaque shapes and before the powder and tracks blend over it.
     const { gl } = this;
-    if (!this.#atFloor() || gl.isContextLost()) return true;
-    if (this.#pending) {
-      if (gl.isSync(this.#pending) && gl.clientWaitSync(this.#pending, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return false;
-      this.#clearPending();
-      return false;
-    }
-    return now - this.lastDrawn >= SLOW_FRAME_SPACING;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    this.drawBackdrop(width, height);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
+    this.drawBatches(width, height, place, batches.filter(batch => batch.translucent), camera.views);
   }
-
-  override finish() {
-    super.finish();
-    this.#clearPending();
-    if (this.#atFloor()) this.#pending = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-  }
-
-  override dispose() {
-    this.#clearPending();
-    super.dispose();
-  }
-
-  #clearPending() {
-    if (this.#pending && this.gl.isSync(this.#pending)) this.gl.deleteSync(this.#pending);
-    this.#pending = null;
-  }
-
-  protected override get depthTestBackdrop() { return true; }
 
   protected override free(batch: Batch) {
     // The horizon owns its picture. Another race on the same renderer brings a new one.
