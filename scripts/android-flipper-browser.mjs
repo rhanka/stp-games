@@ -6,17 +6,20 @@ import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 import { PHONE } from './android-shots.mjs';
+import { SETTLE_MS } from '../src/shell/settle.ts';
 
 const MODE = process.argv[2] === 'off' ? 'off' : 'on';
 const SKU = 'flipper_all_tables';
 const CACHE = 'stp-games.flipper.play-entitlement.v1';
-const base = 'http://127.0.0.1:4187/';
 const outDir = process.env.FLIPPER_BROWSER_BUILD ?? 'dist';
 const server = await preview({
   configLoader: 'runner',
   build: { outDir },
-  preview: { host: '127.0.0.1', port: 4187, strictPort: true },
+  preview: { host: '127.0.0.1', port: 4187 },
 });
+const address = server.httpServer.address();
+assert(address && typeof address === 'object', 'Preview is not listening on a TCP port');
+const base = `http://127.0.0.1:${address.port}/`;
 let browser;
 try {
   browser = await chromium.launch({
@@ -139,6 +142,7 @@ try {
     const question = settings.locator('.unlock .problem');
     const match = /Multipliez (\d+) par (\d+), puis (ajoutez|retirez) (\d+)/.exec(await question.innerText());
     assert(match, 'Could not read the arithmetic question');
+    await lockedPage.screenshot({ path: 'tmp/android/flipper-parent-settings-fr.png' });
     const answer = Number(match[1]) * Number(match[2]) + (match[3] === 'ajoutez' ? 1 : -1) * Number(match[4]);
     await lockedPage.locator('.unlock input').fill(String(answer));
     await lockedPage.locator('.unlock button[type=submit]').tap();
@@ -174,7 +178,10 @@ try {
         const dialog = page.getByRole('dialog');
         const buy = dialog.getByRole('button', { name: /ouvrir les huit autres tables/i });
         await expect(buy).toHaveCount(0);
-        await dialog.locator('input[type=password]').fill('1357');
+        const code = dialog.locator('input[type=password]');
+        await expect(code).toBeVisible();
+        await page.screenshot({ path: 'tmp/android/flipper-parent-code-fr.png' });
+        await code.fill('1357');
         await dialog.locator('button[type=submit]').tap();
         await expect(buy).toHaveCount(0);
         assert.equal(await page.evaluate(() => window.googlePlayFixture.requests), 0);
@@ -207,9 +214,15 @@ try {
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
         await expect(chooser.getByText(note)).toBeVisible();
         assert.equal(await page.evaluate(key => localStorage.getItem(key), CACHE), null);
+        // The reload leaves the start screen's tap guard active even after the table is relocked.
+        await page.evaluate(delay => new Promise(resolve => {
+          requestAnimationFrame(() => setTimeout(resolve, delay));
+        }), SETTLE_MS + 20);
         await chooser.getByRole('button', { name: label }).tap();
         await dialog.locator('input[type=password]').fill('2468');
         await dialog.locator('button[type=submit]').tap();
+        // Let the check on opening finish before Play makes ownership available to Restore.
+        await expect(buy).toBeEnabled();
         await fixture(page, { owned: true });
         await dialog.getByRole('button', { name: 'Restaurer l’achat' }).tap();
         await expect(dialog).toHaveCount(0);
