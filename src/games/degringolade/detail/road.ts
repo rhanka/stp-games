@@ -34,8 +34,8 @@ export function junctions(exits: number[][]): NonNullable<Sites['banks']> {
   };
 }
 
-/** All offsets start outside the playable band. Segments and kerb cuts
- * come from the same survey as the collision boundary. */
+/** The cuts follow the collision boundary. Paint and repairs use only
+ * the drawing surface and do not change any collision or race data. */
 export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving, walks) => {
   const { m, detail } = site;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
@@ -103,8 +103,8 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
           m.face(stripe,up,point(from,0),point(from,.13),point(to,.13),point(to,0));
         }
       }
-      else if (!paix && !gallery) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
-        if (offCrossing(s,t)) slab(stripe, u-.081, u+.081, .014, s,t);
+      else if (!paix && !gallery && !serbie) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
+        if (offCrossing(s,t)) slab(dim(stripe,.72+.21*chance(offset+s,j)), u-.074, u+.074, .014, s,t);
       });
     }
     if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
@@ -112,18 +112,48 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       slab(dim(asphalt,.918+.058*chance(j,i,Math.floor(station/37))), u-.27, u+.27, .004);
     }
   }
+  // Keep repairs fixed to the link across district rebuilds. Exposed
+  // setts break up the old topping on the Champs. On asphalt a narrow
+  // tar joint follows the line of a trench before bending away.
+  if (detail>1 && !vendome && length>2 && !crossing) {
+    const seed = chance(station,7), worn = chance(station,5);
+    const middle = left + (Math.floor(seed*lanes)+.5)*lane;
+    const u = ring ? (seed-.5)*11 : middle;
+    const s = length*(.08+.17*worn), t = length*(.71+.21*seed);
+    const repair = dim(base,(sets ? .645 : .83)+.085*seed);
+    if (offCrossing(s,t) && worn < (champs ? .8 : sets ? .33 : .56)) {
+      const w = .32+.65*worn, k = s+(t-s)*.24, l = s+(t-s)*.8;
+      const p = (x: number,z: number) => at(x,u+z,.006);
+      m.face(repair,up,p(s,-w*.63),p(k,-w),p(k,w),p(s+.22,w*.8));
+      m.face(repair,up,p(k,-w),p(l,-w*.9),p(l,w*.63),p(k,w));
+      m.face(repair,up,p(l,-w*.9),p(t,-w*.57),p(t-.15,w*.54),p(l,w*.63));
+      if (sets) {
+        // Thin islands of tar and stone along the ragged edge.
+        slab(dim(base,.69),u+w+.09,u+w+.24,.007,k,(k+l)/2);
+        slab(dim(base,.71),u-w-.08,u-w+.17,.008,l-.31,t);
+      }
+    }
+    if (!sets && seed>.26) {
+      const joint = dim(asphalt,.73);
+      const z = u+.45-worn, k = length*.63;
+      const p = (x: number,d: number) => at(x,z+d,.009);
+      m.face(joint,up,p(0,0),p(k,.16),p(k,.21),p(0,.055));
+      m.face(joint,up,p(k,.16),p(t,-.43),p(t,-.36),p(k,.21));
+      m.face(joint,up,p(t,-.43),p(length,-.48),p(length,-.45),p(t,-.36));
+    }
+  }
   // Cast-iron inspection plates and the seam of the reinstated asphalt.
   // Position and intervals are estimates. Keep these out of the islands.
   if (detail>1 && !ring && !vendome && !crossing) {
-    const u=left+lane*.68;
-    periodic(39.7,1.08,0,length,(s,t)=>{
-      slab(dim(base,sets?.57:.88),u-.54,u+.54,.006,s,t);
-      if (t-s<1) return;
+    periodic(34.7,1.08,0,length,(s,t)=>{
+      if (t-s<1 || !offCrossing(s,t)) return;
+      const u=chance(offset+s)<.5 ? left+lane*.66 : right-lane*.62;
+      slab(dim(base,sets?.59:.87),u-.54,u+.54,.01,s,t);
       const centre=at(s+.54,u,.014);
       for(let j=0;j<10;j++){
         const p=(i: number,r: number)=>at(s+.54+r*Math.cos(i*.2*Math.PI),u+r*Math.sin(i*.2*Math.PI),.014);
-        m.face(iron,up,p(j,.39),p(j+1,.39),p(j+1,.33),p(j,.33));
-        m.face(hex(0x49484a),up,p(j,.33),p(j+1,.33),centre);
+        m.face(j<3 ? seam : iron,up,p(j,.39),p(j+1,.39),p(j+1,.33),p(j,.33));
+        m.face(hex(0x545456),up,p(j,.33),p(j+1,.33),centre);
       }
       for(let j=-2;j<3;j++) slab(iron,u-.2,u+.2,.018,s+.52+j*.096,s+.552+j*.096);
     });
@@ -190,13 +220,20 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       line(granite,6,6.26,.037);
     }
     const l = wide, outer = l + .34;
-    line(iron,l-.36,l,.009);
-    line(seam,l-.27,l-.038,.012);
+    // A dark damp strip, then a softer penumbra where the tarmac
+    // meets the gutter. Use the same material as the lane below.
+    const shadow = dim(base,sets ? .57 : .78);
+    if (detail && !cycle) {
+      line(dim(base,sets ? .67 : .9),l-.76,l-.46,.004);
+      line(shadow,l-.46,l-.29,.007);
+    }
+    line(iron,l-.29,l,.009);
+    line(dim(seam,.76),l-.26,l-.078,.012);
     if (!parking && !ring && !champs && a[2] >= 8) line(stripe,l-.52,l-.4,.015);
     const wall = (p: Paint, s: number, t: number, u: number) => m.face(p,[sign*vz,0,-sign*vx],
       at(s,edgeAt(u),-.04),at(t,edgeAt(u),-.04),at(t,edgeAt(u),.131),at(s,edgeAt(u),.131));
     m.use('stone');
-    wall(dim(granite,.67),from,to,l);
+    wall(dim(granite,.56),from,to,l);
     line(granite,l,outer,.131);
     m.use('felt');
     // A strip of concrete falls to the asphalt walk. The two edging
@@ -239,6 +276,6 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     if (hi<=lo) continue;
     const extra = echelle ? 2.45 : 0;
     for (let u=left-extra+.31;u<right+(rivoli ? 11.5 : extra)-.52;u++)
-      slab(stripe,u,u+.47,.026,lo,hi);
+      slab(dim(stripe,.73+.24*chance(s,u)),u,u+.47,.026,lo,hi);
   }
 };
