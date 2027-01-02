@@ -119,15 +119,23 @@ const palace: Draw = (site, y) => {
   });
   for (const [x, z, r, top] of [[-436, -311, 4.3, 30.5], [-399.8, -298.7, 4.85, 32], [-387.9, -292.4, 4.67, 31.68]]) {
     const n = detail > 1 ? 16 : 9;
-    m.turn(limestone, [x, y, z], [[r, -.2], [r, 20.69], [r + .2, 21.48], [0, 21.48]], n);
-    m.turn(slate, [x, y, z], [[r + .39, 21.38], [.27, top], [0, top + 2.19]], n);
-    for (const h of detail > 1 ? [6, 11, 16, 21] : [11, 21]) m.turn(trim, [x, y, z], [[r, h - .35], [r + .26, h], [r, h + .29]], n);
+    // These cylinders follow the round ends of the mapped wall, including
+    // the section above the adjacent gutter. Hide the flat roof behind them.
+    m.turn(limestone, [x, y, z], [[r + .22, -.2], [r + .23, 24.91], [r + .43, 26.13], [0, 26.13]], n);
+    m.turn(slate, [x, y, z], [[r + .62, 26.05], [.27, top + 2], [0, top + 4.19]], n);
+    for (const h of detail > 1 ? [6, 11, 16, 21, 25] : [11, 25]) m.turn(trim, [x, y, z], [[r + .22, h - .35], [r + .53, h], [r + .22, h + .29]], n);
     for (const a of [-206, -155, -104]) {
       const g = frame(site, x, y, z, a);
-      for (const h of [6.6, 11.96, 16.98]) g.box(recess, 0, h + 1, r, .71, 2.52, .21, 'f');
+      for (const h of [6.6, 11.96, 16.98, 22]) g.box(recess, 0, h + 1, r + .26, .71, 2.52, .21, 'f');
     }
   }
   const clock = frame(site, -339.8, y, -267.5, -153.72);
+  const east = frame(site, -341.58, y, -252.42, -64.97);
+  row(8, 22.66, u => {
+    for (const h of [1.17, 6.28, 10.96, 16.12]) east.panel(1, u, h, .14, 1.97, 3.89);
+    east.panel(0, u, 21.5, .28, 2.22, 3.23);
+  });
+  for (const h of [5.4, 10.2, 15.4, 21]) east.box(trim, 0, h, .29, 22.66, .34, .58, 'fud');
   clock.box(limestone, 0, 15, 0, 9.12, 30, 9.12);
   clock.roof(slate, 0, 30, 0, 10.37, 10.37, 7, .34, .34);
   clock.box(recess, 0, 38.7, 0, 2.74, 3.51, 2.74);
