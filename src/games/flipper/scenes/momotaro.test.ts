@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { sideWatch } from '../../../../docs/design/pinball/sides.mjs';
+import { ENDED } from '../motion';
 import { compile } from '../physics';
 import { createRound } from '../rules';
 import table from '../tables/momotaro';
 import { play } from '../testing/check';
 import { lostOn, seats, UNDER } from '../testing/steel';
 import { createView3D } from '../view3d';
-import { CUPS, RELEASES } from './momotaro.journey';
+import { CUPS, friendPose, type FriendPose, PARTY, RELEASES, treasureX } from './momotaro.journey';
 import { momotaroTable } from './momotaro';
 
 const LEVELS = ['calm', 'classic', 'quick'] as const;
@@ -121,4 +122,49 @@ it('keeps the steel visible against the river and its banks from every seat', ()
   const scenery = momotaroTable(world);
   const view = createView3D(createRound(world, 1), () => scenery);
   expect(lostOn(scenery.mood, table.id, UNDER.momotaro, seats(view), undefined, scenery.floorRGB)).toEqual([]);
+});
+
+it('stages each arrival, the whole crossing and a return outside the playfield', () => {
+  const pose: FriendPose = { x: 0, z: 0, direction: 0, gait: 0 };
+  const served = new Set<string>();
+  const view = { step: 0, since: 0, told: -1, left: (id: string) => +!served.has(id), reached: () => 0.4 };
+  const where = (index: number) => {
+    expect(friendPose(view, index, pose)).toBe(true);
+    expect(pose.z).toBeLessThan(-1.2);
+    return { ...pose };
+  };
+  expect(friendPose(view, 0, pose)).toBe(false);
+  view.step = 1;
+  where(0);
+  expect(friendPose(view, 1, pose)).toBe(false);
+  served.add('dog');
+  expect(where(1).gait).not.toBe(0);
+  expect(friendPose(view, 2, pose)).toBe(false);
+  served.add('monkey');
+  expect(where(2).gait).not.toBe(0);
+  expect(friendPose(view, 3, pose)).toBe(false);
+
+  view.step = 2;
+  const arrived = where(3);
+  view.since = 1.35;
+  const near = PARTY.map((_, i) => where(i));
+  expect(near[3].x).toBeGreaterThan(arrived.x);
+  view.since = 2.4;
+  for (let i = 0; i < PARTY.length; i++) {
+    const walking = where(i);
+    expect(walking.x).toBeGreaterThan(near[i].x);
+    expect(walking.gait).not.toBe(0);
+  }
+  view.since = ENDED;
+  const far = PARTY.map((_, i) => where(i));
+  expect(far.every((p) => p.gait === 0)).toBe(true);
+  const treasure = treasureX(view);
+  view.step = 3;
+  view.told = 1.2;
+  expect(treasureX(view)).toBeLessThan(treasure);
+  expect(where(0).x).toBeLessThan(far[0].x);
+  view.told = ENDED;
+  expect(PARTY.map((_, i) => where(i)).map(({ x, z, gait }) => ({ x, z, gait }))).toEqual(
+    near.map(({ x, z, gait }) => ({ x, z, gait })),
+  );
 });
