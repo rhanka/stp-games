@@ -25,6 +25,12 @@ const MARKS = 46, BAND = MARKS * 2;
 /** One sheet, one call: the tracks of all the riders in the snow (page 3 of the shader). It is long, and sent only when a track has grown. */
 function sheetFor(riders: number): Model & { revision: number } {
   const vertices = new Float32Array(riders * BAND * MODEL_FLOATS), indices: number[] = [];
+  const words = new Uint16Array(vertices.buffer);
+  for (let i = 0; i < riders * BAND; i++) {
+    const at = i * MODEL_FLOATS * 2;
+    words[at + 16] = half(i % 2 ? 1 : -1);
+    words[at + 19] = half(3);
+  }
   for (let r = 0; r < riders; r++) {
     const first = r * BAND, last = first + BAND;
     for (let i = first; i + 3 < last; i += 2) indices.push(i, i + 1, i + 3, i, i + 3, i + 2);
@@ -47,6 +53,7 @@ interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: n
 
 export function createPlay(race: Race, seat: number, clothes = wardrobe) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
+  const trackWords = new Uint16Array(sheet.vertices.buffer);
   let slow = false;
   const figures = race.riders.map((): Figure => ({ weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
   const wanted = raceOutfits(race.riders.map((r) => r.id), race.riders[seat].id);
@@ -103,8 +110,22 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
       }
       race.riders.forEach((r, i) => {
         const fig = figures[i], ground = r.air ? null : floor(r), tick = Math.round(race.time * 60);
-        if (ground && tick % 2 === 0 && r.fall <= 0) { fig.trail.push([...ground.p, ...ground.b, r.edge, ground.n[0], ground.n[1], ground.n[2]]); fig.grown = true; } else if (r.air && fig.trail.length && fig.trail.at(-1)!.length) { fig.trail.push([]); fig.grown = true; }
-        while (fig.trail.length > MARKS) fig.trail.shift();
+        const { trail } = fig;
+        if (ground && tick % 2 === 0 && r.fall <= 0) {
+          const point = trail.length === MARKS ? trail.shift()! : [];
+          for (let j = 0; j < 3; j++) {
+            point[j] = ground.p[j];
+            point[3 + j] = ground.b[j];
+            point[7 + j] = ground.n[j];
+          }
+          point[6] = r.edge;
+          trail.push(point);
+          fig.grown = true;
+        } else if (r.air && trail.at(-1)?.length) {
+          if (trail.length === MARKS) trail.shift();
+          trail.push([]);
+          fig.grown = true;
+        }
         if (calm || Math.hypot(r.x - race.riders[seat].x, r.z - race.riders[seat].z) > 60) return;
         const v = speedOf(r), own = CREW[r.id].glow;
         if (ground && v > 6) {
@@ -179,6 +200,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
       view.set([ri[0], u[0], -fo[0], 0, ri[1], u[1], -fo[1], 0, ri[2], u[2], -fo[2], 0, -(ri[0] * eye[0] + ri[1] * eye[1] + ri[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), fo[0] * eye[0] + fo[1] * eye[1] + fo[2] * eye[2], 1]);
 
       const low = slow = r3.level === 'low' || r3.level === 'plain';
+      r3.busy = me.air || race.track.length - me.s <= 5 * v;
       r3.begin(camera, look);
       if (far) { r3.push(); r3.translate(...eye); r3.still('far', () => far, () => {}, far); r3.pop(); }
       // A lesson begins anywhere: there the snow comes strip by strip, as before the start.
@@ -206,7 +228,13 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
         const t = q.age / q.life, d = (q.x - eye[0]) * fo[0] + (q.y - eye[1]) * fo[1] + (q.z - eye[2]) * fo[2];
         if (d < .9) continue;
         if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
-        else if (q.kind === 1) { const s = q.size * (.8 + 1.9 * t); r3.halo(q.x, q.y, q.z, s, [1, .95, .97, .62 * (1 - t) * clamp((d - 1.4) / 2, 0, 1)], 'mist', s, q.seed, q.age); } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
+        else if (q.kind === 1) {
+          // Powder near the eye can cover the whole screen even when fully faded.
+          if (d <= 1.4) continue;
+          const size = q.size * (.8 + 1.9 * t), fade = (1 - t) * clamp((d - 1.4) / 2, 0, 1);
+          if (low) r3.halo(q.x, q.y, q.z, min(size, .2 * d), [1, .95, .97, .45 * fade]);
+          else r3.halo(q.x, q.y, q.z, size, [1, .95, .97, .62 * fade], 'mist', size, q.seed, q.age);
+        } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
       }
       // What falls from the sky goes by faster and faster.
       const waiting = race.time < 0 || dressed < figures.length;
@@ -232,18 +260,22 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
   }
 
   function marks(i: number, eye: V) {
-    const { trail } = figures[i], s = new Uint16Array(sheet.vertices.buffer), n = trail.length, from = i * BAND;
+    const { trail } = figures[i], n = trail.length, from = i * BAND;
     if (n < 3) return;
+    // A jump leaves an empty point. Put its transparent vertices at the last contact.
+    let on = trail.find(point => point.length);
+    if (!on) return;
     marked = true;
     const wide = crafts[i] === 'board' ? .17 : .27;
     for (let k = 0; k < MARKS; k++) {
-      const q = trail[min(k, n - 1)], on = q.length ? q : trail.slice(0, min(k, n - 1)).reverse().find((x) => x.length) ?? trail.find((x) => x.length);
-      if (!on) return;
+      const q = trail[min(k, n - 1)];
+      if (q.length) on = q;
       const alpha = q.length && k < n ? min(1, k / 12) * (.75 + .25 * abs(on[6])) * clamp(hypot(on[0] - eye[0], on[1] - eye[1], on[2] - eye[2]) / 3 - .5, 0, 1) : 0;
-      for (const e of [0, 1]) {
+      const opacity = half(alpha);
+      for (let e = 0; e < 2; e++) {
         const at = (from + k * 2 + e) * MODEL_FLOATS, d = (e * 2 - 1) * wide;
-        sheet.vertices.set([on[0] + on[3] * d + on[7] * .022, on[1] + on[4] * d + on[8] * .022, on[2] + on[5] * d + on[9] * .022], at);
-        s[at * 2 + 16] = half(e * 2 - 1); s[at * 2 + 17] = half(alpha); s[at * 2 + 19] = half(3);
+        for (let j = 0; j < 3; j++) sheet.vertices[at + j] = on[j] + on[3 + j] * d + on[7 + j] * .022;
+        trackWords[at * 2 + 17] = opacity;
       }
     }
   }

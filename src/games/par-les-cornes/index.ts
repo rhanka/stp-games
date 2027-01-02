@@ -5,7 +5,7 @@ import { box } from './box';
 import { coverPicture } from './picture';
 import { CORNE_BLEUE, MARKS } from './corneBleue';
 import { createPlay } from './descent/play';
-import { RunRenderer } from './descent/render';
+import { RaceRenderer, RunRenderer } from './descent/render';
 import { createHorizon, retainRigs, rigLoadFailed } from './descent/rigs';
 import { createHand } from './hand';
 import { drawHud } from './hud';
@@ -170,6 +170,7 @@ function create(ctx: GameContext): GameInstance {
       if (cloud > 0) r.rect(-shape.width, -shape.height, shape.width * 3, shape.height * 3, [...CLOUD.color, Math.min(1, cloud)]);
       drawHud(r, race, { seat: 0, note, tip: tip && worded(texts.tips[tip]), best: memory.best[level], record, done: shape.wide && outcome.value ? null : done, lesson: !!lesson }, shape, shape.wide ? 0 : 6, clock);
     },
+    sceneRenderer: RaceRenderer,
     render3d: flat ? undefined : (r3) => {
       calm = r3.reducedMotion;
       if (!scene) { scene = createPlay(race, 0); scene.prime(r3.level === 'low' || r3.level === 'plain'); }

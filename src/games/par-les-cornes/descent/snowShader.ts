@@ -8,12 +8,10 @@ const snow = `
     vec3 drift = snowGrain(p * vec2(.31, .125) + broad.rg * .28);
     float cover = vUV.x, ice = smoothstep(.12, .82, cover + (broad.r - .5) * .34), powder = clamp(-cover, 0.0, 1.0), deep = clamp(vOwn.z, 0.0, 1.0);
     vec3 crystal = vec3(.5);
-    #if DESCENT_DETAIL
-      highp vec2 crystalUV = p * 2.5;
-      // Gradients need neighbouring fragments even where the sample itself is skipped.
-      highp vec2 cx = dFdx(crystalUV), cy = dFdy(crystalUV);
-      if (close > 0.0 || deep > 0.0) crystal = textureGrad(grain, fract(crystalUV), cx, cy).rgb;
-    #endif
+    highp vec2 crystalUV = p * 2.5;
+    // Gradients need neighbouring fragments even where the sample itself is skipped.
+    highp vec2 cx = dFdx(crystalUV), cy = dFdy(crystalUV);
+    if (close > 0.0 || deep > 0.0) crystal = textureGrad(grain, fract(crystalUV), cx, cy).rgb;
     // The two ways along the surface, from the screen.
     highp vec3 dx = dFdx(vWorld), dy = dFdy(vWorld);
     highp vec2 ux = dFdx(p), uy = dFdy(p);
@@ -47,12 +45,10 @@ const snow = `
     }
     // A wall of ice has the grey blue of the snow in the shade, darker and darker far down: it is no water.
     if (deep > 0.0) lit = mix(lit, mix(vec3(.50, .56, .84), vec3(.07, .08, .25), smoothstep(.02, .75, deep)) * (.78 + .34 * broad.g + .22 * crystal.r + .6 * sun), smoothstep(0.0, .12, deep));
-    #if DESCENT_DETAIL
-      if (close > 0.0 && crystal.b > .6) {
-        float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, crystal.b - .5, crystal.g - .5) * 1.1), normalize(keyDir + v)), 1e-4), 46.0) * smoothstep(.6, .85, crystal.b) * close * (1.0 - vSpruceShadow);
-        lit += glint * vec3(1.5, 1.15, .85);
-      }
-    #endif
+    if (close > 0.0 && crystal.b > .6) {
+      float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, crystal.b - .5, crystal.g - .5) * 1.1), normalize(keyDir + v)), 1e-4), 46.0) * smoothstep(.6, .85, crystal.b) * close * (1.0 - vSpruceShadow);
+      lit += glint * vec3(1.5, 1.15, .85);
+    }
     vec3 solid = base * ((shade * .8 + keyColor * .52 * sun) * (.82 + .36 * drift.g));
     lit = mix(lit, solid, vStone * (1.0 - .35 * smoothstep(.55, .8, drift.b) * step(vStone, .9)));
     if (away > 52.0) {
@@ -65,7 +61,55 @@ const snow = `
   }
 `;
 
-export function snowShaders(vertex: string, fragment: string, detail: boolean): [string, string] {
+// Fade contrast after the first bend. The last low-detail strip can end as
+// close as 224 m. Let its grain and the objects on it disappear together.
+const shade = `
+  float away = max(-eP.z, 0.0);
+  float mist = 1.0 - exp(-max(away - 46.0, 0.0) * .0034);
+  vFog = min(.58, mist * .72);
+  if (vUV.z == 6.0) {
+    vFog = mix(mist, .72, smoothstep(128.0, 216.0, away));
+    float sun = max(dot(vNormal, keyDir), 0.0) * (1.0 - own.y);
+    vec3 white = mix(vec3(.53,.56,.83), vec3(1.0,.88,.91), smoothstep(-.12,.68,sun));
+    vec3 ice = vec3(.52,.73,.94) * (.75 + .4 * sun);
+    vec3 lit = mix(white, ice, smoothstep(.12,.82,vUV.x));
+    lit = mix(lit, vColor.rgb * (.67 + .54 * sun), own.w);
+    lit = mix(lit, vec3(.23,.28,.54), smoothstep(.0,.75,own.z));
+    vColor.rgb = lit;
+  }`;
+
+// The horizon, tracks and discs have already returned. Remaining models use
+// vertex colours. Keep a cool fill and a warm edge without the general material shader.
+const light = `
+  vec3 mist = vec3(.75,.67,.87);
+  if (page == 6.0) {
+    vec3 g = texture(grain, vec2(vCrust * .31, vUV.y * .125)).rgb;
+    vec3 crust = vColor.rgb * (1.0 + dot(g - .5, vec3(.15,.17,.08)));
+    res = vec4(mix(crust, mist, vFog), 1.0);
+    return;
+  }
+  vec3 n = vNormal;
+  n *= inversesqrt(max(dot(n, n), 1e-6));
+  vec3 fill = vec3(.60,.62,.74) + .11 * n.y;
+  vec3 rgb = vColor.rgb * (fill + .5 * keyColor * max(dot(n, keyDir), 0.0));
+  rgb += vec3(.11,.08,.12) * max(dot(n, rimDir), 0.0);
+  rgb = mix(rgb, mist, vFog);
+  res = vec4(rgb * vColor.a, vColor.a);
+}`;
+
+export function snowShaders(vertex: string, fragment: string, low: boolean): [string, string] {
+  if (low) {
+    vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout float vCrust;\nuniform vec3 keyDir;')
+      .replace(/vFog\s*=\s*fgA\(eP\);/, '')
+      .replace(/gl_Position\s*=/, 'vCrust = within.z;' + shade + '\n  gl_Position =');
+    fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin float vCrust;')
+      .replace('uniform vec3 light;', `uniform vec3 keyDir;
+uniform vec3 keyColor;
+uniform vec3 rimDir;
+uniform sampler2D grain;`)
+      .replace(/vec3 texel\s*=[\s\S]*$/, light);
+    return [vertex, fragment];
+  }
   if (!fragment.includes('vec3 base')) return [vertex, fragment];
   vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout float vCrust;\nout float vSpruceShadow;\nout float vStone;')
     .replace(/vUV\s*=\s*within\.xyw;/, 'vUV = within.xyw; vCrust = within.z; vSpruceShadow = own.y; vStone = own.w;');
@@ -76,8 +120,6 @@ in float vStone;
 highp float snowPhase(highp float phase) { return mod(phase, 6.2831853); }
 float snowSin(highp float phase) { return sin(snowPhase(phase)); }
 vec3 snowGrain(highp vec2 uv) { return textureGrad(grain, fract(uv), dFdx(uv), dFdy(uv)).rgb; }`)
-    .replace(/float gls\s*=/, `
-#define DESCENT_DETAIL ${Number(detail)}
-` + snow + '  float gls =');
+    .replace(/float gls\s*=/, snow + '  float gls =');
   return [vertex, fragment];
 }

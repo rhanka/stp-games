@@ -97,8 +97,10 @@ function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine
     const [bx, by, bz] = [(e1.x - e2.x) * c.side, (e1.y - e2.y) * c.side, (e1.z - e2.z) * c.side];
     return [by * tz - bz * ty, bz * tx - bx * tz, bx * ty - by * tx] as const;
   };
+  // Keep the horizon distance and the lip of each jump even with fewer distant rows.
+  const spacing = few && net === NETS.far.columns ? 8 : step;
   for (let part = 0; part + 1 < ends.length; part++) {
-    const [a, b] = [ends[part], ends[part + 1]], rows = Math.max(1, Math.round((b - a) / step)), first = o.vertices;
+    const [a, b] = [ends[part], ends[part + 1]], rows = Math.max(1, Math.round((b - a) / spacing)), first = o.vertices;
     for (let row = 0; row <= rows; row++) {
       yield;
       const s = a + (b - a) * row / rows, after = row < rows || part + 2 === ends.length && !breaks.includes(b);

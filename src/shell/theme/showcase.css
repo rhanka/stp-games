@@ -1,12 +1,12 @@
-/* The settings stay below the fold. The shell's sticky dock covers the space reserved at the foot. */
+/* The settings stay below the fold. The scene reserves space for the dock. */
 .g-display {
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr;
-  min-height: 100svh;
+  min-height: var(--g-room-height);
   box-sizing: border-box;
-  padding: env(safe-area-inset-top) 0 max(82px, 72px + env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 0 calc(var(--g-dock-height) + var(--g-dock-lift, 0px) + 4px);
   color: var(--st-semantic-game-room-text);
 }
 
@@ -215,7 +215,7 @@
 }
 
 .g-exhibit .g-dock {
-  padding-inline: 16px;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
 }
 
 .g-exhibit .g-play svg {
@@ -260,7 +260,7 @@
     align-content: center;
     grid-template-rows: clamp(68px, 20svh, 120px) clamp(48px, 10svh, 64px);
     gap: clamp(14px, 5svh, 38px);
-    padding-bottom: 78px;
+    padding-bottom: calc(78px + var(--g-dock-lift, 0px));
   }
 
   .g-exhibit .g-dock {
@@ -282,8 +282,8 @@
     padding-block: 10px 26px;
   }
 
-  .g-exhibit .g-dock {
-    bottom: 24px;
+  .g-exhibit {
+    --g-dock-height: calc(4.5rem + var(--g-dock-inset));
   }
 
   .g-exhibit .g-play {
