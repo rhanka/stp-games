@@ -1,8 +1,8 @@
-import type { Renderer } from '../../gl/types';
-import type { Area } from '../../gl3d/types';
-import type { Race } from './state';
-import type { Circuit, Line } from './track';
-import { hex } from './solid';
+import type { Renderer } from '../../../../gl/types';
+import type { Area } from '../../../../gl3d/types';
+import type { Race } from '../../state';
+import type { Circuit, Line } from '../../track';
+import { hex } from '../../solid';
 
 /** Per-round only. Never use a saved ghost to time a new route. */
 export function dial({ x, z, length }: Line, turns: NonNullable<Circuit['streets']>['turns'], race: Race, seat: number, splits: number[]) {

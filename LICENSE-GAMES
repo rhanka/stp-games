@@ -10,14 +10,13 @@ using the Games in a way that needs permission, you accept these terms. They
 are both obligations and conditions of every permission. This licence grants
 nothing else, expressly or by implication.
 
-16987231 Canada Inc. licenses the games’ sound effects and music under
-Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
-4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
-rendered audio and the notes and parameters that define how they sound,
-wherever they are defined. Implementation code that defines a sound in a
-file reserved under the games licence stays under the games licence. The
-reusable sound engine code is under Apache 2.0.
-See “Sound and music inventory” in SPLIT.md.
+16987231 Canada Inc. licenses its sound effects, music, Paris street models
+and map-based scenery under Creative Commons Attribution-NonCommercial
+4.0 International (CC BY-NC 4.0, text in LICENSE-SOUNDS). This covers
+rendered audio, notes and sound parameters, model shapes and appearance,
+including in mixed files. The modeling and sound engine code is under
+Apache 2.0. The adapted OpenStreetMap database remains under ODbL 1.0.
+See SPLIT.md for the inventory and exceptions.
 
 2. Play. You may read, copy, run and adapt the Games to play in private, study
 or test them without commercial purpose, to contribute to the Company, or to
@@ -39,9 +38,9 @@ other place that does not principally offer games may run its own free
 station, provided that it is open equally to people who buy nothing.
 
 The Company expressly grants you and your players permission to copy,
-deliver, play and otherwise use its sound effects and music as part of the
-play authorized by clauses 2 and 3, subject to the notice requirements in
-clause 5. This includes a café’s own free station open equally to people
+deliver, play and otherwise use the company’s sounds, music, Paris models
+and scenery as part of the play authorized by clauses 2 and 3, subject to
+the notice requirements in clause 5. This includes a café’s own free station open equally to people
 who buy nothing. This grant is independent of CC BY-NC 4.0.
 
 4. Reserved uses. Beyond clauses 2 and 3, the Company reserves redistribution,

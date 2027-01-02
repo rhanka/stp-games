@@ -3,11 +3,10 @@ import type { GameSelection } from '../../core/contract';
 import { language } from '../../core/i18n';
 import { views } from '../../shell/viewStore';
 import { prepare, Selection } from './Selection';
-import { preview } from './preview';
+import { circuits, preview } from './preview';
 import { sprintVisits, startSprint } from './sprint';
 import { texts } from './texts';
 
-const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
 const french = language === 'fr';
 
 export default {

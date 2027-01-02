@@ -3,7 +3,9 @@ import { piecesOf, type Place } from '../../../../cities/place';
 import type { Site } from '../../../../cities/street';
 import type { Theme } from '../../../../cities/theme';
 import { DAY } from '../../../../gl3d/moods';
-import { mapCredit, typical } from '../../preview';
+import { dial } from './dial';
+import { ETOILE, mapCredit, typicalWindows } from '../../preview';
+import { texts } from '../../texts';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
@@ -14,6 +16,7 @@ import { kerbEnds, prop, street } from './street';
 
 const stone = hex(0xaaa499), dark = hex(0x354157);
 const empty = () => {};
+const noSigns: readonly string[] = [];
 const daylight: Theme = {
   id: 'streets', year: 2027, night: false,
   mood: {
@@ -35,7 +38,7 @@ const daylight: Theme = {
   real: true, extras: [], walls: [stone], wall: 'stone', glass: [dark], frame: stone, trim: stone, rail: dark,
   house: { storey: 3, ground: 4, window: [1, 2], bay: 3, deep: 0, added: 0 },
   roof: { paints: [dark], high: 3, inset: 1, material: 'stone' }, lit: { share: 0, glow: 0, paints: [], shops: 0 },
-  shops: { paints: [], awnings: 0, stripes: [] }, signs: { paints: [], glow: 0, hanging: false, words: { en: [], fr: [] } },
+  shops: { paints: [], awnings: 0, stripes: [] }, signs: { paints: [], glow: 0, hanging: false, words: { en: noSigns, fr: noSigns } },
   lamp: empty, barrier: empty, person: empty, crowd: { density: 0, paints: [] },
 };
 
@@ -59,7 +62,7 @@ export interface Sites {
 
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
-export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typical ? 'B' : 'A', sites?: Sites): Part {
+export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typicalWindows(id) ? 'B' : 'A', sites?: Sites): Part {
   const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges, returns } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
   const { x, z, high, length, half, wayX, wayZ } = path;
@@ -138,7 +141,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const horizon = marks.some(mark => mark.spans?.length);
   const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
   const place: Place = {
-    id, credit: mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - marks.length)),
+    id, credit: id === ETOILE ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - marks.length)),
     sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
@@ -190,7 +193,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       river?.surface(r, eye);
     } }, mood,
     circuit: {
-      id, line: 0, knots: [], path, streets: { edge, pace, turns, camera },
+      id, line: 0, knots: [], path, streets: { edge, pace, turns, camera, dial },
       ramps: [], cuts: [], danger: rows[0] ?? 0,
       boxes,
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),

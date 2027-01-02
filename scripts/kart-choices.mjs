@@ -2,7 +2,7 @@
 const choices = {
   vehicle: ['lame', 'frelon', 'bulldog', 'comete'],
   driver: ['nox', 'vesper', 'bison', 'moka', 'suie', 'remi', 'croc'],
-  race: ['paris', 'plage', 'jungle', 'col'],
+  race: ['paris', 'plage', 'jungle', 'col', 'paris-etoile'],
 };
 
 export async function showKartChoice(page, step, value) {

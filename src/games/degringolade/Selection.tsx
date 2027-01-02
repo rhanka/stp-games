@@ -10,7 +10,7 @@ import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
 import { ownerOf } from './kartSeats';
-import { mapCredit, openReview, preview } from './preview';
+import { circuits, ETOILE, mapCredit, openReview, preview, typicalWindows } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
@@ -21,7 +21,6 @@ import './selection.css';
 
 const karts = Object.keys(texts.karts) as KartId[];
 const pilots = Object.keys(texts.pilots) as PilotId[];
-const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
 const words = texts.chooser;
 const motion = '(prefers-reduced-motion: reduce)';
 // Snap positions can land a fraction of a pixel from the center.
@@ -45,6 +44,7 @@ function mapId(circuit: Circuit, options: RoundOptions): MapId {
 
 // Miniatures of the circuit scenery, using its road and terrain palette.
 const scenery: Record<MapId, [sky: string, horizon: string, ground: string, road: string]> = {
+  'paris-etoile': ['#70b7e8', '#e8f4ef', '#e2c7a5', '#646471'],
   paris: ['#70b7e8', '#e8f4ef', '#e2c7a5', '#646471'],
   paris1900: ['#e8bc75', '#fff0c1', '#d9ba8d', '#705c50'],
   plage: ['#3eb4e4', '#c2f6f6', '#f6dda6', '#646b78'],
@@ -54,6 +54,14 @@ const scenery: Record<MapId, [sky: string, horizon: string, ground: string, road
 
 function Landmarks({ id }: { id: MapId }) {
   switch (id) {
+    case ETOILE:
+      return <>
+        <path fill="#97a6af" d="M0 130V78h21V67h26v17h123V70h22v13h17V65h21v12h10v53z" />
+        <path fill="#ad8261" d="M43 119V43h66l15 8v68H89V95a13 13 0 0 0-26 0v24z" />
+        <path fill="#ffe5ba" d="M43 119V43h66v76H89V83a13 13 0 0 0-26 0v36z" />
+        <path stroke="#c2926c" stroke-width="5" d="M40 57h72M51 79v26m50-26v26" />
+        <path fill="#347565" d="M0 119V93q15-27 36 0v26zm130 0V98q18-30 42-11 20-22 37 2 14-27 31-4v34z" />
+      </>;
     case 'paris':
     case 'paris1900':
       return <>
@@ -103,69 +111,29 @@ function Landmarks({ id }: { id: MapId }) {
   }
 }
 
-function lapFrames(line: string) {
-  const points = line.split(' ').map(point => point.split(',').map(Number));
-  let distance = 0;
-  const frames = points.flatMap(([x, y], i) => {
-    const [nextX, nextY] = points[(i + 1) % points.length];
-    const turn = Math.atan2(nextY - y, nextX - x);
-    const start = distance;
-    distance += Math.hypot(nextX - x, nextY - y);
-    return [
-      { offset: start, transform: `translate(${x}px, ${y}px) rotate(${turn}rad)` },
-      { offset: distance, transform: `translate(${nextX}px, ${nextY}px) rotate(${turn}rad)` },
-    ];
-  });
-  for (const frame of frames) frame.offset /= distance;
-  return frames;
-}
-
 function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean }) {
   const { line, start } = maps[id];
   const [sky, horizon, ground, road] = scenery[id];
   const path = `M${line.replaceAll(' ', 'L')}Z`;
   const paris = id === 'paris' || id === 'paris1900';
   const picture = useRef<HTMLDivElement>(null);
-  const route = useRef<SVGGElement>(null);
-  const plane = useRef<HTMLDivElement>(null);
-  const kart = useRef<HTMLDivElement>(null);
+  const viewBox = paris ? '24 7 192 146' : '0 0 240 160';
+  const transform = paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined;
+  const [active, animate] = useState(false);
   useLayoutEffect(() => {
     if (!moving) return;
-    const map = picture.current!, overlay = plane.current!, marker = kart.current!;
-    const reduced = matchMedia(motion);
+    const map = picture.current!, reduced = matchMedia(motion);
     let front = false;
-    let lap: Animation | undefined;
-    let frames: Keyframe[] | undefined;
-    const fit = () => {
-      const matrix = route.current?.getCTM();
-      if (matrix) overlay.style.transform = matrix.toString();
-    };
-    const sync = () => {
-      if (front && !reduced.matches) {
-        if (lap) return;
-        fit();
-        lap = marker.animate(frames ??= lapFrames(line), { duration: paris ? 9000 : 13000, iterations: Infinity });
-        map.setAttribute('data-moving', '');
-      } else {
-        lap?.cancel();
-        lap = undefined;
-        map.removeAttribute('data-moving');
-      }
-    };
+    const sync = () => animate(front && !reduced.matches);
     const intersection = new IntersectionObserver(([entry]) => {
       front = entry.intersectionRatio >= frontShare;
       sync();
     }, { root: map.closest('.kart-map-stage'), threshold: frontShare });
-    const resize = new ResizeObserver(() => { if (lap) fit(); });
     intersection.observe(map);
-    resize.observe(map);
     reduced.addEventListener('change', sync);
     return () => {
       intersection.disconnect();
-      resize.disconnect();
       reduced.removeEventListener('change', sync);
-      front = false;
-      sync();
     };
   }, [id, moving]);
   const marker = <g stroke="#342732" stroke-width="1.1">
@@ -179,20 +147,22 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
       <path fill="#fff9e5" fill-opacity=".76" d="M106 47q2-10 15-8 6-14 18-6 12-1 17 14zm69 7q2-7 11-6 5-9 13-4 9-1 13 10z" />
       <Landmarks id={id} />
     </svg>
-    <svg class="kart-route" viewBox={paris ? '24 7 192 146' : '0 0 240 160'}>
-      <g ref={route} transform={paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined}>
+    <svg class="kart-route" viewBox={viewBox}>
+      <g transform={transform}>
         <path d={path} fill="none" stroke="#3c3032" stroke-opacity=".24" stroke-width="10" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-width="7.6" stroke-linejoin="round" />
         <path d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-opacity=".82" stroke-width=".75" stroke-dasharray="3 4" />
-        <g class="kart-marker-rest" transform={`translate(${start})`}>{marker}</g>
+        {!active && <g transform={`translate(${start})`}>{marker}</g>}
       </g>
     </svg>
-    {moving && <div ref={plane} class="kart-marker-plane">
-      <div ref={kart} class="kart-marker-moving">
-        <svg viewBox="-7 -7 14 14">{marker}</svg>
-      </div>
-    </div>}
+    {/* A separate composited layer follows the same path at any orientation. */}
+    {active && <svg class="kart-route kart-marker" viewBox={viewBox}>
+      <g transform={transform}><g>
+        <animateMotion {...{ path }} dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto" />
+        {marker}
+      </g></g>
+    </svg>}
   </div>;
 }
 
@@ -231,7 +201,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const current = labels[index];
   const circuit = (step === 'race' ? circuits[index] : draft.circuit) as Circuit;
   const map = mapId(circuit, draft);
-  const best = !young && circuit && bestOf(map, draft.vitesse as Level, Number(draft.tours) || LAPS, draft.aide !== 'non' && draft.vitesse !== 'fou' ? 'helped' : 'alone');
+  const best = !young && circuit && circuit !== ETOILE && bestOf(map, draft.vitesse as Level, Number(draft.tours) || LAPS, draft.aide !== 'non' && draft.vitesse !== 'fou' ? 'helped' : 'alone');
 
   const pronounce = (name: string) => {
     if (!hearsVoice(settings.state.peek()) || !window.speechSynthesis || !name) return;
@@ -342,6 +312,9 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
           best && texts.best(texts.seconds(best.time), draft.aide !== 'non' && draft.vitesse !== 'fou')].filter(Boolean).join(' · ')}</p>
         : <p>{step === 'vehicle' ? texts.handling[karts[index]] : texts.powers[pilots[index]]}</p>}
       {race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
+      {(race || summary) && circuit === ETOILE && <small>{texts.streets.timing}
+        {typicalWindows(circuit) && <><br />{texts.streets.windows}</>}
+      </small>}
     </div>
   );
   return <main class="g-theme kart-selection" data-step={step}>
