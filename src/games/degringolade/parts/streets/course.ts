@@ -13,13 +13,14 @@ export interface Course {
   prepare(read: (name: string) => Promise<unknown>): Promise<Part | undefined>;
 }
 
-/** One hint per open course. Only a subsequent simple run can earn a
- * retry, over two seconds of driving at 60 Hz with room below 19 ms. */
+/** One hint per open course. A simple run earns a retry after 120
+ * intervals on one sharp step, with the meter's 60 Hz margin. */
 function sharpness(): NonNullable<Part['watch']> {
   let protect = false;
   return () => {
     const simple = protect;
     let first = 0, last = 0, count = 0;
+    let step = '';
     return {
       allow: !simple,
       sample(r, driving) {
@@ -29,10 +30,12 @@ function sharpness(): NonNullable<Part['watch']> {
           count = 0;
         } else if (simple && protect && driving && r.settled !== false) {
           const now = performance.now();
-          if (!count || now - last > 34) {
+          const current = r.level + String(r.resolution);
+          if (!count || step !== current || now - last > 34) {
+            step = current;
             first = now;
             count = 0;
-          }
+          } else if (now - last < 4) return; // A second record of the same frame.
           last = now;
           if (++count === 121) {
             protect = now - first > 120 * 17.2;

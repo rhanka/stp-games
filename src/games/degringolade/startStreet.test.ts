@@ -39,7 +39,7 @@ it.each([['low', .6], ['plain', .72]] as const)('protects the next grid after %s
     expect(frame()).toEqual(new Set(['streetsDetail']));
     scene.level = 'low';
     scene.resolution = .72;
-    for (const [frames, duration] of [[10, 16], [150, 23], [150, 16.7]]) {
+    for (const [frames, duration, change] of [[10, 16], [150, 23], [150, 16.7, 75], [150, 16.7]]) {
       race.dispose?.();
       race = start(choice);
       await Promise.resolve();
@@ -50,6 +50,7 @@ it.each([['low', .6], ['plain', .72]] as const)('protects the next grid after %s
       const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
       try {
         for (let i = 0; i < frames; i++) {
+          if (i === change) scene.level = 'medium';
           now += duration;
           race.update(1 / 60);
           expect(frame()).toEqual(new Set(['streetsB']));
