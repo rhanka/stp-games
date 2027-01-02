@@ -34,8 +34,13 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 24 to 35 kB.
 
 The square box of [Par les cornes](PAR_LES_CORNES.md#before-the-race) also serves as its first picture during download.
-To fit it in the shelf budget, the three soft shadows by day and the garden shadow in the evening use one ink and a small palette
+It counts towards the 8 kB box limit and the 280 kB shelf total in each light.
+To fit the box in the shelf budget, the three soft shadows by day and the garden shadow in the evening use one ink and a small palette
 of opacities, encoded as lossless WebP. They keep the same proportions at 168 × 392 and 150 × 350 respectively.
+
+The four `art/place-*.webp` prints arrive only with the race. Both orientations in both lights count together
+towards the 8 MB large game limit. `checkBudgets` in `src/pwa/packs.ts` also checks each print against the same
+18 kB limit as a shelf place. The 280 kB check covers pictures delivered by the shell.
 
 ## 3. Nothing of this in the core
 

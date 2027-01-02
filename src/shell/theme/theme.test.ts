@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import icons from './icons.svg?raw';
 import css from './games.css?raw';
+import posters from './posters.css?raw';
 import scenery from './scenery.css?raw';
 
 const code = import.meta.glob<string>('../**/*.tsx', { query: '?raw', import: 'default', eager: true });
@@ -105,6 +106,12 @@ it.each(Object.entries(LIGHTS))('keeps the contrasts of the links, the signs and
 /** What is seen of a colour laid over another one. */
 const over = (top: string, alpha: number, ground: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(top.slice(at, at + 2), 16) * alpha + parseInt(ground.slice(at, at + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
 const DRESSED = Object.entries(LIGHTS).filter(([name]) => name.includes('years'));
+
+it.each(Object.entries(LIGHTS))('keeps captions readable even over pure white snow, %s', (_, value) => {
+  const [, colour, alpha] = /--cornes-caption: (#[a-f0-9]{6})([a-f0-9]{2});/.exec(posters)!;
+  const snow = over(colour, parseInt(alpha, 16) / 255, '#ffffff');
+  expect(contrast(value('game-room-text'), snow)).toBeGreaterThanOrEqual(4.5);
+});
 
 it.each(DRESSED)('can still be read when a button waits, %s', (_, value) => {
   const opacity = Number(/\.g-choice :disabled [^{]*\{[^}]*?opacity: ([\d.]+);/.exec(css)![1]);

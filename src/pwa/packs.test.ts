@@ -300,6 +300,17 @@ it('counts the painted pictures light by light, each one within the limit of its
   expect(() => check(many)).toThrow(/^Too large to download:\npainted, in the evening: 291000 bytes, over the limit of 280000$/);
 });
 
+it('charges every light and crop of a game place to its game and checks each print', () => {
+  const files = ['descent-light', 'descent-dark', 'turn-light', 'turn-dark'].map(name => 'assets/place-' + name + '-aB_-1234.webp');
+  const box = 'assets/box-a-aB_-1234.webp';
+  const sizes = new Map<string, number>(files.map(path => [path, PAINTED.place])).set(box, 4000);
+  const check = () => checkBudgets(1, [{ id: 'a', weight: 'large' }], new Map([['a', files]]), sizes, [box]).replace(/ +/g, ' ');
+  expect(check()).toContain('painted, by day 4.0 / 280 kB\n painted, in the evening 4.0 / 280 kB');
+  expect(check()).toContain('a (large) 72.0 / 8000 kB');
+  sizes.set(files[3], PAINTED.place + 1);
+  expect(check).toThrow('place-turn-dark-aB_-1234.webp: 18001 bytes, over the limit of 18000');
+});
+
 it('counts the boxes that the games draw apart from the painted pictures, file by file', () => {
   const check = (shelf = 9000, painter = 5000) => {
     const sizes = new Map([['assets/_virtual_shelf-cartes-2-fr-aB_-1234.js', shelf], ['assets/_virtual_shelf-calcul-aB_-1234.js', 700], ['assets/solidPainter-aB_-1234.js', painter], ['assets/box-a-aB_-1234.webp', 4000]]);

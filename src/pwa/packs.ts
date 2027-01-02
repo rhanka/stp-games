@@ -398,7 +398,10 @@ export function checkBudgets(
     const without = (light: string) => images.filter((path) => !new RegExp(`-${light}-[\\w-]{8}\\.\\w+$`).test(path));
     table.push(line('  painted, by day', sum(without('dark')), PAINTED.all), line('  painted, in the evening', sum(without('light')), PAINTED.all));
   }
-  for (const path of images) {
+  // A place delivered with a game still has the same per-picture limit.
+  // Its bytes (all lights and crops) are already in that game's total below.
+  const gamePlaces = all.filter((path) => path.startsWith('assets/place-') && path.endsWith('.webp'));
+  for (const path of new Set([...images, ...gamePlaces])) {
     const kind = /^assets\/([a-z]+)-/.exec(path)?.[1] ?? '';
     const limit = Object.hasOwn(PAINTED, kind) && kind !== 'all' ? PAINTED[kind as keyof typeof PAINTED] : 0;
     if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);

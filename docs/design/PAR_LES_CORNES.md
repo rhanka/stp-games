@@ -80,8 +80,9 @@ The race can begin before the models: simple riders in two colours stand in.
 ### Before the race
 
 The shelf and the download page share a square print. `shell/theme/posters.css` keeps it behind the larger picture while the game opens.
-The four larger WebPs travel with the game for offline play. Only the print matching the screen and light is shown. No rider model, animation
-or drawing loop is needed to show the start.
+The four larger WebPs travel with the game for offline play under the [picture budgets](PICTURES.md#2-files).
+The portrait composition (832 × 1280) keeps the skis and wings near the centre for narrow phones and the extra snow at the sides
+for tablets. Only the print matching the screen and light is shown. No rider model, animation or drawing loop is needed to show the start.
 
 The riders were posed with the near board and ski rigs, the colours and accessories from `crew.ts` and the scarf from `play.ts`.
 Blender rendered the group for a painted slope with the two inward peaks, a gate, pennants, tracks and powder.
