@@ -8,7 +8,7 @@ import {load} from './check.mjs';
 import {fittings} from './fittings.mjs';
 import {finish,rhythm} from './tones.mjs';
 import {buildingsOf, ordinary} from './pack.mjs';
-import {distance, edges, gap, mix, project, side} from './geometry.mjs';
+import {distance, edges, gap, mix, overlaps, paved, project, side} from './geometry.mjs';
 import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layout.ts';
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -194,8 +194,15 @@ export function compile(dir) {
     return [...data.route.points[end.at].slice(0,2),...end.heading,width,length].map(round);
   });
   const coords=points=>points.map(point=>point.map(round));
-  const islands=id==='opera'?data.route.kerbs.filter(k=>k.type==='refugeIsland').map(k=>coords(k.points)):undefined;
-  const stairs=id==='opera'?data.street.stairs.map(k=>[...k.points.flat().map(round),k.widthM]):edits.stairs?.map(k=>{
+  const islands=id==='opera'?data.route.kerbs.filter(k=>k.type==='refugeIsland').map(k=>coords(k.points)):
+    edits.islands?.map(k=>{
+      const footprint=coords(k.points);
+      assert(refs[k.ref] && footprint.length>=4);
+      assert.deepEqual(footprint[0],footprint.at(-1));
+      for(const road of paved(data.route.points)) assert(!overlaps({footprint},{footprint:road}), 'Refuge in race lane');
+      return footprint;
+    });
+  const stairs=id==='opera'?data.street.stairs.map(k=>[...k.points.flat().map(round),k.widthM,3]):edits.stairs?.map(k=>{
     assert(refs[k.ref] && k.steps.length===2 && k.width>0);
     return [...k.steps.flat().map(round),k.width,k.mechanical?2:1];
   });

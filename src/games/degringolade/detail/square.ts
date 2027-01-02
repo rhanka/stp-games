@@ -53,7 +53,8 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
     box(iron,L/2,.026,0,L,.052,width);
     for (let j=0;j<6;j++) box(dim(pale,1-j*.13),.16+j*.32,.16-.019*j,0,.319,.12,width-.25);
     if (style) {
-      // Stone parapets on the Champs. The escalator has solid cheeks.
+      // Stone parapets on the Champs and the Opéra refuges. The
+      // escalator has solid cheeks and the wider stairs extra spindles.
       const glass = hex(0xf0d499), full = style===2 || site.detail===0;
       const baluster = (u: number,d: number) => {
         if (site.detail<2) return box(pale,u,.61,d,.17,.83,.19);
@@ -77,9 +78,9 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
       box(stone,L,.23,0,.42,.46,width);
       if (full) box(stone,L,.67,0,.41,.63,width);
       else {
-        for (const k of sides) for (const s of [.44,.86]) baluster(L,k*s);
+        for (const k of sides) for (let s=.43;s<width/2-.15;s+=.43) baluster(L,k*s);
         box(pale,L,.66,0,.42,.83,.43);
-        for (const d of [-.78,0,.78]) {
+        if (style===1) for (const d of [-.78,0,.78]) {
           box(green,L-.26,.35,d,.14,.27,.27);
           site.m.turn(glass,at(L-.35,.34,d),[[0,-.11],[.12,0],[0,.12]],6);
         }
