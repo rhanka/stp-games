@@ -420,6 +420,13 @@ function grid(site: Site, b: Building, y: number, [height, levels, base, glazed,
 }
 
 function furniture({ m, detail }: Site, kind: number, [x, z]: Point, y: number) {
+  if (kind === 4 && detail && x > 88 && x < 118 && z > 178 && z < 210) {
+    // The stepped foot stands on the side refuge, outside the driving line.
+    m.use('stone');
+    const foot: V = [x,y,z];
+    m.turn(iron,foot,[[.48,.08],[.46,.21],[.31,.25],[.28,.32]],8);
+    m.turn(hex(0xddd9ca),foot,[[.27,.32],[.16,.46],[.12,1.08],[.074,1.13]],8);
+  }
   if (detail < 2 || kind !== 0) return;
   m.use('matte');
   const at = (r: number, a: number): V => [x + Math.cos(a) * r, y + .03, z + Math.sin(a) * r];
@@ -454,7 +461,13 @@ export function decorate(data: Elevations, sites: Sites,
     canopy: data.id==='etoile' ? ([x,z])=>{
       // Keep surveyed stems and heights. Broader crowns meet above the
       // double ring of walks, while Marceau has a more open canopy.
-      if (Math.hypot(x-3,z-24)<108) return 1.43;
+      if (Math.hypot(x-3,z-24)<108) {
+        // Wagram has gaps between short, uneven runs of crowns. Toward
+        // the mouth of Marceau, several trees overlap the far kerb.
+        if (z < -52) return 1.15 + .77 * chance(Math.floor(x/12), Math.floor(z/9));
+        if (x > 60 && z > 29) return 1.45 + .31 * chance(x,z);
+        return 1.43;
+      }
       return z>169 && x<z*.7 ? .87 : 1;
     } : sites.canopy,
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
