@@ -42,7 +42,7 @@ export function kerbEnds(road: Axis[], i: number, a: Axis, b: Axis) {
 }
 
 /** Draw the mapped segment, including the outer wedge at a change of bearing. */
-export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][], paving = false) {
+export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][], paving?: string) {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const [vx, vz] = [dx / length, dz / length];
   const at = (s: number, d: number, h: number): V =>
@@ -53,13 +53,22 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
   m.base = at(0, 0, 0);
   // World-space felt grain has fine aggregate, unaffected by the link length.
   m.use('felt');
-  strip(road, left, right, 0);
+  const fan = paving === 'paris-etoile' && station > 145 && station < 1005;
+  const square = paving === 'paris-opera' && station > 1155 && station < 1345;
+  if (detail > 1 && (fan || square)) {
+    const n = Math.ceil(length / 3.9);
+    for (let i = 0; i < n; i++) for (let p = left; p < right; p += 6.4) {
+      const end = Math.min(right, p + 6.4);
+      strip(dim(road, 1.1), p, end, 0, i * length / n, (i + 1) * length / n);
+      texture(m, 899, fan ? 166 : 461, Math.min(121, length * 33 / n), (end - p) * 38);
+    }
+  } else strip(road, left, right, 0);
   const next = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const lanes = Math.max(1, Math.round(a[2] / 3.55));
   const lane = a[2] / lanes;
   for (let i = 0; i < lanes && detail; i++) {
     const x = left + lane * i;
-    for (const side of [-.78, .78]) {
+    if (!fan && !square) for (const side of [-.78, .78]) {
       const d = x + lane / 2 + side;
       strip(dim(road, .975), d - .22, d + .22, .004);
     }

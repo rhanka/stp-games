@@ -93,8 +93,10 @@ export function compile(dir) {
   const path = join(out,'observations.json'), edits = existsSync(path) ? read(path) : {};
   const extra = join(dir,'refs/third/REGISTER.json');
   const refs = Object.fromEntries([...data.refs,...(existsSync(extra) ? read(extra).photos ?? [] : [])].map(
-    ({key,address,date,author,licence,buildings,observation})=>[key,{address,date,author,licence,buildings,observation}]));
+    ({key,address,date,author,licence,buildings,observation,place,angle})=>[key,{address,date,author,licence,buildings,observation,place,angle}]));
   Object.assign(refs,edits.refs);
+  const street = edits.street ?? [];
+  for(const [key] of street) assert(key==='estimated'||key==='mapped'||refs[key],id+' missing street reference '+key);
   const numbers = join(out,'numbers.json');
   const nodes = existsSync(numbers) ? read(numbers) : [];
   const root = 'src/games/degringolade', sections = [];
@@ -163,7 +165,7 @@ export function compile(dir) {
     raw:Buffer.byteLength(payload),gzip:gzipSync(payload).length};
   writeFileSync(join(out,'sheets.json'),JSON.stringify({id,credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
     method:'Exterior edges only. Nearest street by projection. Unknown attributes and all dimensions without an explicit source are estimates. Hidden returns and short piers may be plain.',
-    counts,refs,sheets},null,2)+'\n');
+    counts,refs,street,sheets},null,2)+'\n');
   writeFileSync(join(dest,id+'.json'),payload);
   console.log(id,counts);
 }

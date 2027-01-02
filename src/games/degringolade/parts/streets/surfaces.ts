@@ -73,6 +73,29 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
       }
     }
   }
+  // The unused strip below the zinc. Two small courses of paving, drawn
+  // independently of the architecture. Keep this after the seeded foliage.
+  for (const fan of [true, false]) {
+    const top = fan ? 160 : 455;
+    g.save();
+    g.beginPath();
+    g.rect(896, top, 128, 256);
+    g.clip();
+    fill('#b4b6ba', 896, top, 128, 256);
+    for (let i = -1; i < 38; i++) for (let j = 0; j < 15; j++) {
+      const x = 895 + j * 10 - (i & 1) * 5;
+      const arc = fan ? Math.sin((x - 896) * Math.PI / 64) : 0;
+      const y = top + i * 7 + arc * 3.6;
+      const c = 218 + Math.floor(random() * 33);
+      g.save();
+      g.translate(x, y);
+      g.rotate(fan ? .17 * Math.cos((x - 896) * Math.PI / 64) : 0);
+      fill('rgb(' + c + ',' + c + ',' + (c + 3) + ')', 0, 0, 9.3, 6.3);
+      fill('#fff8', .7, .4, 8.1, .7);
+      g.restore();
+    }
+    g.restore();
+  }
 }
 
 // Older WebGL2 browsers have an ordinary canvas but no offscreen canvas.
