@@ -219,6 +219,7 @@ function gale(w: Pen) {
 
 // ---------------------------------------------------------------------------------------------------------------- the ship, the ram
 
+const MAST = 0.44;
 /** Bow at +x, the deck at 0. The ball stands on the planks, before the sail. */
 function ship(w: Pen) {
   hull(w, 1.65, 0.6, [[-0.66, -0.12, 0.62, 0.96, BLACK], [-0.12, -0.01, 0.96, 1, CLAY], [-0.01, 0.025, 1, 1.03, BLACK]], hex('c08a55'));
@@ -229,11 +230,12 @@ function ship(w: Pen) {
   w.tube([[1.5, 0.1, 0], [1.72, 0.5, 0], [1.66, 0.85, 0]], (t) => 0.12 - 0.05 * t, 7);
   w.use('brass', BRONZE, 1);
   w.at(1.6, -0.3, 0, () => w.cone(0, 0.2, 0, 0.13, 0.5), 0, 0, -Math.PI / 2);
+  // The mast stands before the ball, which rolls in from the plank.
   w.use('wood', '5a3420', 1);
-  w.rod([0, 0, -0.42], [0, 2.75, -0.42], 0.05, 7);
-  w.rod([-1.05, 2.55, -0.4], [1.05, 2.55, -0.4], 0.045, 6);
+  w.rod([MAST, 0, -0.42], [MAST, 2.75, -0.42], 0.05, 7);
+  w.rod([MAST - 1.05, 2.55, -0.4], [MAST + 1.05, 2.55, -0.4], 0.045, 6);
   w.use('satin', CREAM, 1);
-  for (const s of [-1, 1]) w.rod([s * 0.98, 2.5, -0.42], [s * 1.5, 0.3, 0], 0.016, 4);
+  for (const s of [-1, 1]) w.rod([MAST + s * 0.98, 2.5, -0.42], [s * 1.5, 0.3, 0], 0.016, 4);
   // An eye to find the way.
   w.at(1.16, -0.16, 0.42, () => upright(w, (p) => {
     p.circle(0, 0, 0.21, CREAM, 18);
@@ -374,7 +376,7 @@ const nightOf = (now: number) => 1 - Math.min(1, Math.abs(now - 1) / 0.8);
 /** How rough the sea is: the most in the strait. */
 const roughOf = (now: number) => 1 + 0.8 * Math.max(0, 1 - Math.abs(now - 2));
 /** The legs of the ram: where, and which ones go together. Wide enough for the ball to come in between them. */
-const FEET = [[-0.38, -0.44, 0], [-0.38, 0.44, Math.PI], [0.4, -0.44, Math.PI], [0.4, 0.44, 0]] as const;
+const FEET = [[-0.36, -0.47, 0], [-0.36, 0.47, Math.PI], [0.36, -0.47, Math.PI], [0.36, 0.47, 0]] as const;
 const BOTH = [-1, 1] as const;
 /** Where the dolphins leap: across, along, and to which side. */
 const LEAPS = [[-6.7, 9.6, 1], [6.5, 13, -1], [-5.6, 0.2, 1]] as const;
@@ -471,7 +473,13 @@ export function odyssey(world: World): Scenery {
       w.use('wood', '5a3420', 1);
       for (const x of [-4.7, -4.6, -4.5]) w.rod([x, 0.66, 14.9], [x, 0.66, 14.1], 0.018, 4);
     },
-    still(w) {
+    still(w, room = true) {
+      if (!room) {
+        // Display shelf at the ship's resting berth.
+        const [[x, y, z]] = CROSSING.points;
+        w.use('wood', colors.wood);
+        w.box(x, (y - 1.02) / 2, z + 0.35, 2.6, y + 0.16, 1.55, 0.06);
+      }
       // The key around the frame.
       const strip = (at2: (s: number, t: number) => readonly [number, number], count: number) => {
         const p = new Painter(w.cut);
@@ -541,25 +549,27 @@ export function odyssey(world: World): Scenery {
         looks(view, gaze);
         onCup(r, flip(now), () => stand(r, show.iris, gaze[0] * CUP.r, -gaze[1] * CUP.r, 0.06, 0, 0, 0, CUP.r * 1.03, 0.12));
       }
-      // On a sea that stays still, foam goes by.
-      if (r.keeps) for (let i = 0; i < 12; i++) {
-        const u = (time * 0.08 + i * 0.29) % 1;
-        stand(r, show.gust, (i % 2 ? 7.4 : -8.2) + 3 * Math.sin(i * 2.6) + u * 1.6, -0.35, 1.5 + ((i * 7) % 12) * 1.5, 0, 0, 0, 1.3 * arch(u));
-      }
-      if (setting === 2) for (let i = 0; i < 6; i++) {
-        const sway = Math.sin(time * 1.3 + i * 1.1);
-        stand(r, show.neck, -6.35 - 0.5 * (i % 2), -0.5 + 3.2 * (up - 1) + 0.1 * sway, 2 + 1.5 * i, 0.7 + 0.25 * sway, 0.15, -0.16 + 0.1 * sway, 1.25);
-      }
-      if (now > 0.3 && now < 1.8) for (const s of BOTH) {
-        const mine = Math.max(0, blows * -s);
-        stand(r, show.gale, s * 6.2, 1.5 - 3.6 * (1 - smooth(1.3 - 1.8 * Math.abs(now - 1))) + 0.12 * Math.sin(time * 1.4 + s), 0.7, s > 0 ? Math.PI : 0, s * 0.3, 0, 0.72 + 0.16 * mine, 0.15 * mine);
-      }
-      if (!view.arcade) for (let i = 0; i < LEAPS.length; i++) {
-        const t = (time * 0.32 + i * 0.37) % 1;
-        if (t > 0.6 || now > (i > 1 ? 0.3 : 1.6) && now < 2.6) continue; // not before the cheeks of a wind, nor among the rocks
-        const k = t / 0.6;
-        const leap = LEAPS[i];
-        stand(r, show.dolphin, leap[0] + leap[2] * (k - 0.5), -0.7 + 1.9 * arch(k), leap[1], leap[2] < 0 ? Math.PI : 0, -0.35 * leap[2], 0.9 - 1.8 * k, 0.62);
+      if (!view.arcade) {
+        // On a sea that stays still, foam goes by.
+        if (r.keeps) for (let i = 0; i < 12; i++) {
+          const u = (time * 0.08 + i * 0.29) % 1;
+          stand(r, show.gust, (i % 2 ? 7.4 : -8.2) + 3 * Math.sin(i * 2.6) + u * 1.6, -0.35, 1.5 + ((i * 7) % 12) * 1.5, 0, 0, 0, 1.3 * arch(u));
+        }
+        if (setting === 2) for (let i = 0; i < 6; i++) {
+          const sway = Math.sin(time * 1.3 + i * 1.1);
+          stand(r, show.neck, -6.35 - 0.5 * (i % 2), -0.5 + 3.2 * (up - 1) + 0.1 * sway, 2 + 1.5 * i, 0.7 + 0.25 * sway, 0.15, -0.16 + 0.1 * sway, 1.25);
+        }
+        if (now > 0.3 && now < 1.8) for (const s of BOTH) {
+          const mine = Math.max(0, blows * -s);
+          stand(r, show.gale, s * 6.2, 1.5 - 3.6 * (1 - smooth(1.3 - 1.8 * Math.abs(now - 1))) + 0.12 * Math.sin(time * 1.4 + s), 0.7, s > 0 ? Math.PI : 0, s * 0.3, 0, 0.72 + 0.16 * mine, 0.15 * mine);
+        }
+        for (let i = 0; i < LEAPS.length; i++) {
+          const t = (time * 0.32 + i * 0.37) % 1;
+          if (t > 0.6 || now > (i > 1 ? 0.3 : 1.6) && now < 2.6) continue; // not before the cheeks of a wind, nor among the rocks
+          const k = t / 0.6;
+          const leap = LEAPS[i];
+          stand(r, show.dolphin, leap[0] + leap[2] * (k - 0.5), -0.7 + 1.9 * arch(k), leap[1], leap[2] < 0 ? Math.PI : 0, -0.35 * leap[2], 0.9 - 1.8 * k, 0.62);
+        }
       }
 
       // The ship, its sail swollen by the wind, its oars.
@@ -571,7 +581,7 @@ export function odyssey(world: World): Scenery {
       r.rotateZ(2.5 * RAD * rough * Math.sin(time * 1.5));
       show.ship(r);
       r.push();
-      r.translate(0, 2.55, -0.36);
+      r.translate(MAST, 2.55, -0.36);
       r.scale(1, 1, 0.5 + 0.25 * Math.sin(time * 1.1) + 0.45 * sails);
       show.sail(r);
       r.pop();
@@ -588,8 +598,11 @@ export function odyssey(world: World): Scenery {
       const went = walked(view);
       along(WALK, went, at);
       const steps = view.riding('ram') || (went > 0.05 && went < WALK.long) ? went * 5 : 0;
+      // It leaps over a ball that rolls in, and stands over it once it lies in the hole.
+      let hop = smooth(left(view.age('cave'), 0.3));
+      for (const { x, z, rail, hole } of view.balls) if (!rail && !hole) hop = Math.max(hop, smooth(2.6 - 1.6 * Math.hypot(x - 0.05, z - 4.9)));
       r.push();
-      r.translate(at[0], at[1] - 0.1 + 0.05 * Math.abs(Math.sin(steps)), at[2]);
+      r.translate(at[0], at[1] - 0.1 + 0.05 * Math.abs(Math.sin(steps)) + 0.75 * hop, at[2]);
       r.rotateY(at[3]);
       show.ram(r);
       for (const foot of FEET) stand(r, show.leg, foot[0], 1.04, foot[1], 0, 0, 0.45 * Math.sin(steps + foot[2]));

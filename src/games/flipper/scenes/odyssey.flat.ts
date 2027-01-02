@@ -213,9 +213,10 @@ export function odysseyFlat({ placing, traced }: FlatTools): Partial<FlatTable> 
       const x = spot[0];
       const z = spot[2];
       const swing = Math.sin(time * 3) * (view.riding('ship') ? 0.3 : 0.1);
-      b.line(x, z, x, z - 2, 0.08, WOOD);
-      for (let i = 0; i < 8; i++) b.line(x - 0.7 + i * 0.2, z - 1.9, x - 0.7 + i * 0.2 + 0.08, z - 0.65, 0.2, i % 2 ? CREAM : WINE);
-      b.line(x - 0.85, z - 1.92, x + 0.85, z - 1.92, 0.08, WOOD);
+      const mast = x + 0.44;
+      b.line(mast, z, mast, z - 2, 0.08, WOOD);
+      for (let i = 0; i < 8; i++) b.line(mast - 0.7 + i * 0.2, z - 1.9, mast - 0.62 + i * 0.2, z - 0.65, 0.2, i % 2 ? CREAM : WINE);
+      b.line(mast - 0.85, z - 1.92, mast + 0.85, z - 1.92, 0.08, WOOD);
       for (let i = 0; i < 6; i++) b.line(x - 0.8 + i * 0.3, z + 0.35, x - 0.95 + i * 0.3 + swing, z + 0.85, 0.05, WOOD);
       hull(move(b, x, z + 0.42, 0.78));
       b.disc(x + 1.35, z + 0.4, 0.1, CREAM);

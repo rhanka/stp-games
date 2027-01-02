@@ -7,22 +7,23 @@
 import type { Color } from '../../../gl/types';
 import type { Mood } from '../../../gl3d/moods';
 import { plate } from '../../../gl3d/shapes';
-import type { Vec3 } from '../../../gl3d/types';
+import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { models, plainWalls } from '../cabinet';
 import {
   clamp, cutOf, dice, eyes, hex, hourOf, lerp, moodsOf, Painter, palm, type Pen, sideAt, skyOf, stand, TURN, wireRail,
 } from '../kit';
 import { arch, hour, left, smooth, squash, tilt } from '../motion';
-import { curve, LANE, type World } from '../physics';
+import { type Ball, curve, LANE, type World } from '../physics';
 import {
-  BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerHits, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer, WOLVES,
+  ACROSS, BEAR, type Hands, hands, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, POT, pressed, SHOULDER,
+  SKIES, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerHop, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES,
+  wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
   MOSS, NIGHT, pawprint, STONE, STRIPE, TEAK, TIGER_FUR, earth,
 } from './jungle-book.paint';
-import type { Scenery } from './types';
+import type { Scenery, TableView } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------- light
 
@@ -41,6 +42,8 @@ const EVENING: Mood = {
   rim: { direction: [-0.7, 0.35, -0.5], color: [2.2, 1.08, 0.34] },
 };
 
+const moodAt = (view: TableView) => (view.dark ? EVENING : MOODS[Math.round(STEPS * hour(view))]);
+
 const colors = {
   body: 'wood', wood: TEAK, brass: BAMBOO, shoulder: hex('745232'), wall: hex('6c5337'), sling: MOSS, rope: hex('c9b27a'),
   flipper: hex('c85a24'), band: CREAM, apron: hex('664528'), quiet: hex('7f8675'),
@@ -49,6 +52,7 @@ const colors = {
 const BOTH = [-1, 1] as const;
 const FERNS = [-4.6, 3.74] as const;
 const WOLF_FURS = ['7a8088', '9a8a78', '5f6470'].map(hex);
+const FACE = hex('e6c79c');
 
 // ---------------------------------------------------------------------------------------------------------------- ruins, canopy & shoulders
 
@@ -77,11 +81,10 @@ function ruinsBackdrop(w: Pen) {
   for (const [x, z, wide, tall] of [[-7.6, -4.4, 3.4, 2.9], [-2.5, -5.2, 3.8, 3.6], [2.8, -5.1, 3.8, 3.5], [7.8, -4.5, 3.4, 2.8]] as const) {
     w.box(x, tall / 2 - 0.3, z, wide, tall, 1.4, 0);
   }
-  // Perched stone pedestals supporting the four tossing monkeys outside the frame rim.
+  // The broken columns of the four monkeys, round: they stand clear of the frame rim.
   w.use('stone', STONE, 4);
-  for (const m of MONKEYS) {
-    w.box(m.x, m.y / 2 - 0.15, m.z, 0.72, m.y + 0.3, 0.72, 0);
-    w.box(m.x, m.y - 0.02, m.z, 0.88, 0.14, 0.88, 0);
+  for (const { x, y, z } of MONKEYS) {
+    w.lathe(x, -0.6, z, [[0.36, 0], [0.34, y + 0.38], [0.44, y + 0.44], [0.44, y + 0.6], [0, y + 0.6]], 12);
   }
   // Distant rainforest canopy domes behind the ruins.
   const chance = dice(11);
@@ -220,23 +223,42 @@ function wolfModel(w: Pen, fur: Color) {
   for (const s of BOTH) w.lump(s * 0.065, 0.57, 0.12, 0.035, 1, 6, 0);
 }
 
-/** One wild jungle monkey perched on a ruined stone arch (0.7 high, no crown or costume). */
+/** One wild jungle monkey that sits on its column (1.33 high, no crown or costume), without its arms. */
 function monkeyBody(w: Pen) {
   w.use('fur', MONKEY_FUR, 2);
-  w.scaled(0.84, 1.05, 0.84, () => w.lump(0, 0.3, 0, 0.26, 2, 10, 0.04));
-  w.lump(0, 0.62, 0.03, 0.19, 3, 10, 0);
-  for (const s of BOTH) w.lump(s * 0.2, 0.64, 0.02, 0.07, 4, 7, 0);
-  w.tube([[0, 0.16, -0.22], [0, 0.38, -0.44], [0.16, 0.68, -0.38]], 0.04, 5);
-  w.use('fur', hex('c9b092'), 1);
-  w.scaled(1, 0.82, 0.7, () => w.lump(0, 0.58, 0.18, 0.12, 1, 8, 0));
-  eyes(w, 0.07, 0.64, 0.18, 0.035, CREAM, NIGHT);
+  w.scaled(0.92, 1.12, 0.86, () => w.lump(0, 0.4, 0, 0.4, 2, 12, 0.04));
+  w.lump(0, 1.02, 0.04, 0.31, 3, 12, 0);
+  for (const s of BOTH) {
+    w.lump(s * 0.31, 1.06, 0, 0.11, 4, 8, 0);
+    w.tube([[s * 0.2, 0.26, 0.1], [s * 0.36, 0.36, 0.36], [s * 0.27, 0.05, 0.42]], 0.09, 6);
+  }
+  w.tube([[0, 0.22, -0.3], [0.08, 0.5, -0.66], [0.28, 1, -0.6], [0.14, 1.2, -0.42]], 0.055, 6);
+  w.use('fur', FACE, 1);
+  w.scaled(1, 0.9, 0.62, () => w.lump(0, 1.06, 0.34, 0.22, 1, 10, 0));
+  w.scaled(1, 1.1, 0.6, () => w.lump(0, 0.4, 0.34, 0.26, 2, 10, 0));
+  for (const s of BOTH) w.lump(s * 0.27, 0.05, 0.47, 0.1, 5, 7, 0);
+  eyes(w, 0.1, 1.06, 0.29, 0.055, CREAM, NIGHT);
 }
 
-/** One long swinging monkey arm pivoting from the shoulder to toss the ball along `toss`. */
-function monkeyArm(w: Pen) {
+/** One piece of an arm, along z: one model for the upper arm, and for the forearm that hides the end of the other one and ends in a hand. */
+const ARM = 0.62;
+function monkeyLimb(w: Pen) {
   w.use('fur', MONKEY_FUR, 3);
-  w.tube([[0, 0, 0], [0, 0.18, 0.26], [0, 0.42, 0.44]], 0.052, 5);
-  w.lump(0, 0.44, 0.46, 0.068, 2, 6, 0);
+  w.tube([[0, 0, 0], [0, 0, 1]], 0.07, 7);
+  w.scaled(1, 1, 1 / ARM, () => w.lump(0, 0, 0, 0.085, 2, 8, 0));
+  w.use('fur', FACE, 2);
+  w.scaled(1, 1, 1 / ARM, () => w.lump(0, 0, ARM, 0.08, 3, 8, 0));
+}
+/** Puts a piece of an arm between two places. */
+function limb(r: Renderer3D, show: (r: Renderer3D) => void, x: number, y: number, z: number, dx: number, dy: number, dz: number) {
+  const flat = Math.hypot(dx, dz);
+  r.push();
+  r.translate(x, y, z);
+  r.rotateY(Math.atan2(dx, dz));
+  r.rotateX(-Math.atan2(dy, flat));
+  r.scale(1, 1, Math.hypot(flat, dy));
+  show(r);
+  r.pop();
 }
 
 /** Green lily pad & golden stamen heart of a lotus bumper (`r = 0.62`). */
@@ -342,6 +364,22 @@ const AMBER_HALO: [number, number, number, number] = [1, 0.8, 0.3, 0];
 const SMOKE_HALO: [number, number, number, number] = [0.76, 0.78, 0.74, 0];
 const [POT_DAY, POT_NIGHT]: readonly Vec3[] = [[0.85, 0.42, 0.14], [2.35, 1.12, 0.34]];
 const TORCH_LIGHT: Vec3 = [1.4, 0.65, 0.18];
+const SHADE: [number, number, number, number] = [0.02, 0.02, 0, 0];
+
+/** What can catch the shadow of the ball in the air, by the distance from the middle line of the arch: the floor, the frame, the clearing. */
+const BELOW = [[0.05, 0, 5.02], [0.88, 5.02, 5.6], [-0.56, 5.6, 99]] as const;
+/** The shadow of the ball that flies, along the light and on what is really there: smaller and darker as the ball comes down. */
+function shade(r: Renderer3D, { x, y, z, r: radius }: Ball, [kx, ky, kz]: Vec3) {
+  for (const [ground, near, far] of BELOW) {
+    const high = y + radius - ground;
+    const [sx, sz] = [x - (kx / ky) * high, z - (kz / ky) * high];
+    const out = Math.hypot(sx, Math.min(0, sz - 5));
+    if (out < near || out >= far) continue;
+    // Near the floor, the view gives the ball the shadow of every ball.
+    SHADE[3] = clamp((y - ground) / 0.5) * 1.8 / (0.8 + 0.5 * high);
+    return r.halo(sx, ground, sz, 1 + 0.16 * high, SHADE, true);
+  }
+}
 
 export function jungleBook(world: World): Scenery {
   const { byId } = world;
@@ -356,6 +394,7 @@ export function jungleBook(world: World): Scenery {
   const potLamp = { at: [-4.2, 0.85, 12.2] as Vec3, color: [...POT_DAY] as [number, number, number], reach: 1.6 };
   const fireLamp = { at: [0.35, 0.95, 9.2] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.5 };
 
+  const grip: Hands = { turn: 0, bent: 0, x: 0, y: 0, z: 0, wide: 0 };
   let flyGlow = 0.85;
   const skies = Object.values(models(Object.fromEntries(SKIES.map((tones, n) => [`sky ${n}`, skyOf(tones)]))));
   const show = models({
@@ -367,7 +406,7 @@ export function jungleBook(world: World): Scenery {
     wolf1: (w) => wolfModel(w, WOLF_FURS[1]),
     wolf2: (w) => wolfModel(w, WOLF_FURS[2]),
     monkey: monkeyBody,
-    monkeyArm,
+    monkeyLimb,
     lotusBase,
     lotusPetals,
     pot: firePot,
@@ -381,11 +420,12 @@ export function jungleBook(world: World): Scenery {
 
   return {
     mood: MOODS[0],
-    moodAt: (view) => (view.dark ? EVENING : MOODS[Math.round(STEPS * hour(view))]),
+    moodAt,
     lamps: [potLamp, fireLamp],
     trail: hex('ff9a3a'),
     colors,
     parts: Object.keys(world.table.parts).concat('pot', 'bear'),
+    open: ['toss'],
     floor: earth,
     shoulders(w) {
       shoulderFern(w, FERNS[0], 14.1, -1);
@@ -410,7 +450,7 @@ export function jungleBook(world: World): Scenery {
       // Kaa's climbing python ramp along the four common WAY_IN points + both left & right return wires from the fork.
       kaaRamp(w, climb);
       wireRail(w, byId.kaaL.def.path!.slice(3), BAMBOO, [0.34, 0.62, 0.87], { x: -5, height: 0.85 }, undefined, 8);
-      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.48, 0.7, 0.88], { x: LANE, height: 0.55 }, undefined, 8);
+      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.58, 0.74, 0.88], { x: LANE, height: 0.55 }, undefined, 8); // where the lane has its wall
     },
     // Five rainforest trunks with creepers and canopy leaves kept strictly outside |x| > 5.6.
     around(w) {
@@ -479,25 +519,45 @@ export function jungleBook(world: World): Scenery {
         r.halo(bx, by + 0.45 + bob, bz, boost ? 2.2 : 1.45, AMBER_HALO);
       }
 
-      // 3. Council Rock wolves: bow and lie down when struck, eyes staying lit; lift heads when told.
+      // 3. Council Rock wolves: bow and lie flat when struck, half in the ground, eyes staying lit, so low that a ball rolls over them; lift heads when told.
       const cheer = wolfCheer(view);
       for (const { id, i, x, z, turn } of wolves) {
         const up = view.up(id);
-        const bow = -1.32 * (1 - up) + 0.32 * cheer;
-        stand(r, wolfModels[i], x, 0.02, z, turn, bow, 0, 1, 0.25 * left(view.age(id), 0.3));
+        const bow = -1.57 * (1 - up) + 0.32 * cheer;
+        stand(r, wolfModels[i], x, 0.02 - 0.05 * (1 - up), z, turn, bow, 0, 1, 0.25 * left(view.age(id), 0.3));
       }
 
-      // 4. Four wild monkeys perched along the ruins, swinging their long arms as the ball arcs along `toss`.
-      for (let i = 0; i < MONKEYS.length; i++) {
+      // 4. Four wild monkeys on their columns: both hands of each one reach the ball, give with its weight and throw it on.
+      if (!view.arcade) for (let i = 0; i < MONKEYS.length; i++) {
         const m = MONKEYS[i];
-        const swing = monkeySwing(view, i);
+        const { turn, bent, x, y, z, wide } = hands(view, i, grip);
+        const tall = 1 - 0.14 * bent;
         r.push();
         r.translate(m.x, m.y, m.z);
-        r.rotateY(m.turn);
+        r.rotateY(turn);
+        r.scale(1 + 0.05 * bent, tall, 1 + 0.05 * bent);
         show.monkey(r);
-        for (const s of BOTH) stand(r, show.monkeyArm, s * 0.2, 0.44, 0.05, 0, -0.75 * swing + s * 0.15 * swing);
         r.pop();
+        const [rx, rz] = [Math.cos(turn), -Math.sin(turn)];
+        for (const s of BOTH) {
+          const [sx, sy, sz] = [m.x + s * ACROSS * rx, m.y + SHOULDER * tall, m.z + s * ACROSS * rz];
+          let [dx, dy, dz] = [x + s * wide * rx - sx, y - sy, z + s * wide * rz - sz];
+          const far = Math.hypot(dx, dy, dz);
+          const reach = Math.min(1, (2 * ARM) / far);
+          dx *= reach;
+          dy *= reach;
+          dz *= reach;
+          // The elbow goes down and out, across the arm, as far as the two pieces need.
+          const side = (s * (rx * dx + rz * dz) - dy) / (dx * dx + dy * dy + dz * dz);
+          const [ox, oy, oz] = [s * rx - side * dx, -1 - side * dy, s * rz - side * dz];
+          const fold = Math.sqrt(Math.max(0, ARM * ARM - (far * far * reach * reach) / 4)) / Math.hypot(ox, oy, oz);
+          const [ex, ey, ez] = [dx / 2 + fold * ox, dy / 2 + fold * oy, dz / 2 + fold * oz];
+          limb(r, show.monkeyLimb, sx, sy, sz, ex, ey, ez);
+          limb(r, show.monkeyLimb, sx + ex, sy + ey, sz + ez, dx - ex, dy - ey, dz - ez);
+        }
       }
+      const thrown = view.riding('toss');
+      if (thrown) shade(r, thrown, moodAt(view).key.direction);
 
       // 5. Three pink lotus bumpers: squash and close petals inward when struck.
       for (const { id, x, z, scale } of lotuses) {
@@ -538,11 +598,12 @@ export function jungleBook(world: World): Scenery {
         if (lit > 0.02) {
           litCount++;
           const dance = time > 0 ? 1 + 0.12 * Math.sin(time * 11 + i * 2.1) : 1;
-          const size = lit * (1 + 0.45 * flare) * dance;
+          const low = pressed(view, i); // a ball rolls over it
+          const size = lit * (1 + 0.45 * flare) * dance * (1 - 0.95 * low);
           stand(r, show.flame, tx, 0.08, tz, time * 1.2 + i, 0, 0, size);
-          FIRE_HALO[3] = (0.5 + 0.3 * flare) * lit;
+          FIRE_HALO[3] = (0.5 + 0.3 * flare) * lit * (1 - 0.6 * low);
           r.halo(tx, 0.14, tz, (1.1 + 0.45 * flare) * lit, FIRE_HALO, true);
-          r.halo(tx, 0.48, tz, (1.15 + 0.45 * flare) * lit, FIRE_HALO);
+          r.halo(tx, 0.48 - 0.34 * low, tz, (1.15 + 0.45 * flare) * lit, FIRE_HALO);
         } else if (view.step === 2 && view.told < 0) {
           // Unlit torches gently smoke right at their spots during step 3.
           for (let k = 0; k < 2; k++) {
@@ -557,14 +618,14 @@ export function jungleBook(world: World): Scenery {
       const swat = left(view.age('bear'), 0.4);
       stand(r, show.baloo, BEAR[0] - 0.16 * arch(swat), 0.14, BEAR[1], -0.72, 0.22 * arch(swat), 0, 0.86);
 
-      // 9. Step 4: Shere Khan emerges in 500 ms, steps back while staying close behind his fixed flame-barrier plate, and leaps over the far wall in 700 ms when told.
+      // 9. Step 4: Shere Khan emerges in 500 ms, steps back while staying close behind his fixed flame-barrier plate, leaps over a ball that rolls where he stands, and over the far wall in 700 ms when told.
       const up = view.up('tiger');
       if (up > 0 || view.told >= 0) {
         if (up > 0) {
           stand(r, show.tigerBarrier, TIGER[0], 0.01 - 0.35 * (1 - up), TIGER[1], tigerAngle, 0, 0, 1, 0.35 * flare);
           if (view.told < 0) {
             FIRE_HALO[3] = (0.42 + 0.3 * flare) * up;
-            r.halo(TIGER[0], 0.32, TIGER[1], 1.15 + 0.35 * flare, FIRE_HALO, true);
+            r.halo(TIGER[0], 0.14, TIGER[1], 1.15 + 0.35 * flare, FIRE_HALO, true);
           }
         }
         const emerge = tigerEmerge(view);
@@ -575,11 +636,12 @@ export function jungleBook(world: World): Scenery {
         const baseZ = TIGER[1] + TIGER_BACK[1] * (0.58 + back);
         const px = lerp(baseX, 0.1, leap);
         const pz = lerp(baseZ, -2.6, leap);
-        const py = lerp(-0.55, 0.02, emerge) + 3.2 * arch(leap);
+        const hop = tigerHop(view);
+        const py = lerp(lerp(-0.55, 0.02, emerge), 0.8, hop) + 3.2 * arch(leap);
         const turn = tigerAngle + Math.PI * smooth(leap * 2.2);
         const visible = leap < 0.99;
         if (visible) {
-          stand(r, show.tiger, px, py, pz, turn, -0.35 * arch(leap), growl, 0.85 + 0.15 * emerge, 0.25 * flare);
+          stand(r, show.tiger, px, py, pz, turn, -0.35 * arch(leap) - 0.12 * hop, growl, 0.85 + 0.15 * emerge, 0.25 * flare);
         }
       }
 

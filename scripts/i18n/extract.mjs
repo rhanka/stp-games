@@ -1027,22 +1027,6 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
     for (const m of selTsSrc.matchAll(/label:\s*french\s*\?\s*'([^']+)'\s*:\s*'([^']+)'/g)) {
       entries.push(makeEntry({ group: gameId, file: selTsRel, key: `endActions[${actIdx++}]`, fr: m[1], en: m[2], slot: 'button', inlineCode: true, glossary }));
     }
-
-    const selTsxRel = 'src/games/degringolade/Selection.tsx';
-    visitedFiles.add(selTsxRel);
-    const selTsxSrc = readFileSync(join(root, selTsxRel), 'utf8');
-    const wordsMatch = selTsxSrc.match(/const words = fr \? \{([\s\S]*?)\} : \{([\s\S]*?)\};/);
-    if (wordsMatch) {
-      const parseObj = (body) => Object.fromEntries([...body.matchAll(/(\w+)\s*:\s*'([^']+)'/g)].map(([, k, v]) => [k, v]));
-      const frW = parseObj(wordsMatch[1]);
-      const enW = parseObj(wordsMatch[2]);
-      for (const k of Object.keys(frW)) {
-        if (k in enW) {
-          const slot = ['choose', 'go', 'change', 'back', 'lap'].includes(k) ? 'button' : 'status';
-          entries.push(makeEntry({ group: gameId, file: selTsxRel, key: `words.${k}`, fr: frW[k], en: enW[k], slot, inlineCode: true, glossary }));
-        }
-      }
-    }
   }
 }
 
@@ -1228,14 +1212,13 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
       sharedEntries.push(makeEntry({ group: 'shared', file: rel, key: `words.${p.key}`, fr: p.fr, en: p.en, glossary }));
     }
   }
-  // Carousel.tsx default French labels paired with Selection.tsx English carousel labels
+  // Carousel defaults paired with the English chooser labels used by Burnt Rubber
   {
     const rel = 'src/carousel/Carousel.tsx';
     visitedFiles.add(rel);
     const frSrc = readFileSync(join(root, rel), 'utf8');
-    const enSrc = readFileSync(join(root, 'src/games/degringolade/Selection.tsx'), 'utf8');
+    const { mod: { en: { chooser: enObj } } } = await runner.load('src/games/degringolade/texts.ts');
     const frObj = Object.fromEntries([...(frSrc.match(/const french = \{([\s\S]*?)\};/)?.[1] ?? '').matchAll(/(\w+):\s*'([^']+)'/g)].map(([, k, v]) => [k, v]));
-    const enObj = Object.fromEntries([...(enSrc.match(/const english = \{([\s\S]*?)\};/)?.[1] ?? '').matchAll(/(\w+):\s*'([^']+)'/g)].map(([, k, v]) => [k, v]));
     for (const k of Object.keys(frObj)) {
       if (k in enObj) {
         sharedEntries.push(makeEntry({ group: 'shared', file: rel, key: `labels.${k}`, fr: frObj[k], en: enObj[k], slot: 'button', inlineCode: true, glossary }));

@@ -5,6 +5,7 @@
  */
 import { lerp } from '../kit';
 import { arch, left, smooth } from '../motion';
+import type { Ball } from '../physics';
 import table from '../tables/hansel-and-gretel';
 import type { Place } from '../tables/types';
 import type { TableView } from './types';
@@ -55,6 +56,29 @@ export function cageLift(view: Hansel): number {
   if (view.step < 2 && view.told < 0) return 0;
   if (view.on('bolt')) return 0;
   return smooth(view.age('bolt') / 0.35);
+}
+
+/**
+ * How far a one-way door stands open, from 0 to 1, for a ball that comes from behind: it opens before the ball is there, and closes once it is out. A ball from
+ * the front finds it closed.
+ */
+export function wayOut([x0, z0]: Place, angle: number, long: number) {
+  let out: Ball | null = null;
+  let open = 0;
+  let last = 0;
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  /** How far before the door, towards the player. */
+  const beyond = ({ x, z }: Ball) => (x - x0) * sin + (z - z0) * cos;
+  return ({ balls, time }: Pick<TableView, 'balls' | 'time'>): number => {
+    if (out && (!out.live || out.rail || out.hole || Math.abs(beyond(out)) > 1.3)) out = null;
+    for (const b of balls) {
+      const far = beyond(b);
+      if (!b.rail && !b.hole && far < 0 && far > -1.3 && Math.abs((b.x - x0) * cos - (b.z - z0) * sin) < long / 2) out = b;
+    }
+    open = out ? Math.max(open, smooth((beyond(out) + 1.3) / 0.7)) : Math.max(0, open - (time > last ? (time - last) * 5 : 1));
+    last = time;
+    return open;
+  };
 }
 
 /** How many of the two children have crossed the stream in step 4 (0, 1, or 2; 2 once told). */

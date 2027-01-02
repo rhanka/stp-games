@@ -17,7 +17,7 @@ import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
 import {
   BIRD, birdFlutter, BOLT_ANGLE, BOLT_LEN, BOLT_MID, cageLift, childCrossed, CRUMB, CRUST_ANGLE, CRUST_LEN, CRUST_MID, CUES, duckPose,
-  FATHER_AT, GABLE_AT, homeSettle, HOUSE, MARK_INDICES, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue,
+  FATHER_AT, GABLE_AT, homeSettle, HOUSE, MARK_INDICES, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, wayOut,
 } from './hansel-and-gretel.journey';
 import {
   BARK, BEAK, BERRY, BIRD_WING, CRUST, DUCK_WHITE, FLOOR, forestFloor, GINGER, HONEY, ICING, IRON, IRON_LIGHT,
@@ -332,7 +332,7 @@ function boltCageGate(w: Pen) {
   w.use('matte', HONEY, 0, 0.9);
   w.box(0, 0.4, 0.085, BOLT_LEN * 0.72, 0.14, 0.05, 0.01);
   w.use('brass', HONEY, 3);
-  w.lump(0.55, 0.4, 0.12, 0.09, 2, 7, 0);
+  w.lump(0.55, 0.4, 0.06, 0.09, 2, 7, 0);
 }
 
 /** Dark-ringed cup collar around `house` or `stall` (flat `y <= 0.07` so rolling balls never clip it). */
@@ -448,6 +448,8 @@ export function hanselAndGretel(world: World): Scenery {
   const climb = curve(byId.duck.def.path!.slice(0, 6), 0.3);
   const nuts = NUTS.map((id, i) => ({ id, x: NUT_PLACES[i][0], z: NUT_PLACES[i][1] }));
   const duckAt: [number, number, number] = [0, 0, 0];
+  const crustOut = wayOut(CRUST_MID, CRUST_ANGLE, CRUST_LEN);
+  const boltOut = wayOut(BOLT_MID, BOLT_ANGLE, BOLT_LEN);
 
   // Two point lamps: gingerbread sugar-pane lamp (boosted in evening at high/medium) + Father's homecoming lantern.
   const houseLamp = { at: [-1.97, 0.9, 8.2] as Vec3, color: [...HOUSE_DAY] as [number, number, number], reach: 1.55 };
@@ -552,26 +554,27 @@ export function hanselAndGretel(world: World): Scenery {
     },
     draw(r, view) {
       const { time } = view;
-      const open = roofOpen(view);
       const lift = cageLift(view);
-      const home = homeSettle(view);
 
-      // 1. Hero gingerbread house wafer roof leaves behind the arch: swing outward 70° (1.22 rad) in 0.35 s when `crust` opens!
-      const swing = 1.22 * open;
-      stand(r, show.roofL, GABLE_AT[0] - 2.12, 1.72, GABLE_AT[1], 0, 0, swing);
-      stand(r, show.roofR, GABLE_AT[0] + 2.12, 1.72, GABLE_AT[1], 0, 0, -swing);
+      if (!view.arcade) {
+        // 1. Hero gingerbread house wafer roof leaves behind the arch: swing outward 70° (1.22 rad) in 0.35 s when `crust` opens!
+        const swing = 1.22 * roofOpen(view);
+        stand(r, show.roofL, GABLE_AT[0] - 2.12, 1.72, GABLE_AT[1], 0, 0, swing);
+        stand(r, show.roofR, GABLE_AT[0] + 2.12, 1.72, GABLE_AT[1], 0, 0, -swing);
 
-      // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
-      duckPose(view, duckAt);
-      const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
-      const crossing = view.step === 3 && view.told < 0;
-      const rideGlow = crossing && view.left('duck') > 0 && view.riding('duck') ? 0.45 : crossing ? 0.2 : 0;
-      stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
+        // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
+        duckPose(view, duckAt);
+        const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
+        const crossing = view.step === 3 && view.told < 0;
+        const rideGlow = crossing && view.left('duck') > 0 && view.riding('duck') ? 0.45 : crossing ? 0.2 : 0;
+        stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
 
-      // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
-      if (home > 0.02) {
-        stand(r, show.stepPrint, FATHER_AT[0] - 0.14, 0.04, FATHER_AT[1] + 0.95, 0.26);
-        stand(r, show.stepPrint, FATHER_AT[0] + 0.18, lerp(0.55, 0.04, home), FATHER_AT[1] + 0.95, 0.26, 0, 0, 0.5 + 0.5 * home);
+        // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
+        const home = homeSettle(view);
+        if (home > 0.02) {
+          stand(r, show.stepPrint, FATHER_AT[0] - 0.14, 0.04, FATHER_AT[1] + 0.95, 0.26);
+          stand(r, show.stepPrint, FATHER_AT[0] + 0.18, lerp(0.55, 0.04, home), FATHER_AT[1] + 0.95, 0.26, 0, 0, 0.5 + 0.5 * home);
+        }
       }
 
       // 4. Lock 1 on the playfield: `crust` wafer-roof gate (two leaves open 70° and fold away when solid disappears) + dark-ringed `house` cup.
@@ -583,11 +586,12 @@ export function hanselAndGretel(world: World): Scenery {
       if (view.on('crust')) {
         const shake = tremble(view.age('crust'));
         const half = CRUST_LEN / 2;
+        const yields = 1.6 * crustOut(view);
         const ca = Math.cos(CRUST_ANGLE);
         const sa = Math.sin(CRUST_ANGLE);
         const glow = 0.35 * left(view.age('crust'), 0.3);
-        stand(r, show.crustL, CRUST_MID[0] - ca * half, 0, CRUST_MID[1] + sa * half, CRUST_ANGLE, shake, 0, 1, glow);
-        stand(r, show.crustR, CRUST_MID[0] + ca * half, 0, CRUST_MID[1] - sa * half, CRUST_ANGLE, shake, 0, 1, glow);
+        stand(r, show.crustL, CRUST_MID[0] - ca * half, 0, CRUST_MID[1] + sa * half, CRUST_ANGLE - yields, shake, 0, 1, glow);
+        stand(r, show.crustR, CRUST_MID[0] + ca * half, 0, CRUST_MID[1] - sa * half, CRUST_ANGLE + yields, shake, 0, 1, glow);
       }
 
       // 5. Lock 2 on the playfield: `bolt` iron cage gate (lifts 0.85 and folds away when solid disappears) + dark-ringed `stall` cup.
@@ -598,7 +602,7 @@ export function hanselAndGretel(world: World): Scenery {
       }
       if (view.on('bolt') || (view.step >= 2 && lift < 1)) {
         const shake = tremble(view.age('bolt'));
-        stand(r, show.boltGate, BOLT_MID[0], 0.85 * lift, BOLT_MID[1], BOLT_ANGLE, shake, 0, 1, 0.35 * left(view.age('bolt'), 0.3));
+        stand(r, show.boltGate, BOLT_MID[0], 0.85 * Math.max(lift, boltOut(view)), BOLT_MID[1], BOLT_ANGLE, shake, 0, 1, 0.35 * left(view.age('bolt'), 0.3));
       }
 
       // 6. Three hazelnut bumpers (`a`, `b`, `c`) squashing briskly on hit.

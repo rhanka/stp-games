@@ -58,6 +58,8 @@ export interface RailDef extends Common {
   readonly spread?: number;
   /** Seconds of a ride: the rail carries the ball, whatever its speed. */
   readonly ride?: number;
+  /** The points of the path are the places of a ride at equal times: they give its speed, and no line is drawn through them. */
+  readonly beats?: true;
   /** Next rail or hole; or three of them, chosen by the flipper held at the end: left, none, right. */
   readonly to?: string;
   readonly fork?: readonly [string, string, string];

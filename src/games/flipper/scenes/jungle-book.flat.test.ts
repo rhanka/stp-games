@@ -99,8 +99,10 @@ it('draws large wanted-target beacons inside the 2D viewport for wolves, lairs, 
       mix: (from) => from,
       withAlpha: (color) => color,
     };
-    look.roofs!(brush, moment({ step, wide, on: (id) => (id === 'kaaL' ? kaaLeftOn : !kaaLeftOn), left: (id) => (id === wanted ? 1 : 0) }));
-    return { discs, polys };
+    // Over a wire, or under the ball on the floor. It is the last thing of its layer: three discs and two shapes.
+    const layer = wanted === 'kaaL' ? look.carriers! : look.things!;
+    layer(brush, moment({ step, wide, on: (id) => (id === 'kaaL' ? kaaLeftOn : !kaaLeftOn), left: (id) => (id === wanted ? 1 : 0) }));
+    return { discs: discs.slice(-3), polys: polys.slice(-2) };
   };
   for (const wide of [false, true]) {
     const wolfCue = measure(0, 'wolf2', true, wide);

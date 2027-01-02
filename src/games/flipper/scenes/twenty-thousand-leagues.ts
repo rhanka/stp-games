@@ -304,18 +304,19 @@ function door(w: Pen, [x, y, z]: Vec3, next: Vec3, shut = false) {
 
 /** The ramp to the hatch: treads of steel with the sea between them, brass rails, small lights. The ball that passes under it is seen through. */
 function ramp(w: Pen, path: Vec3[]) {
-  const half = 0.55;
+  /** From its middle to its side: as wide as its mouth, then narrower. */
+  const half = (i: number) => 0.55 + Math.max(0, 0.17 - i * 0.06);
   for (let i = 0; i + 1 < path.length; i++) {
     const [p, q] = [path[i], path[i + 1]];
     const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const flat = Math.hypot(dx, dz);
     w.use('steel', dim(hex('86b0bb'), i % 2 ? 0.5 : 0.8), i);
-    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half * 2 + (i < 3 ? 0.34 - i * 0.12 : 0), 0.08, Math.hypot(flat, dy) * 0.5, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
+    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half(i) * 2, 0.08, Math.hypot(flat, dy) * 0.5, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
   }
   for (const s of [-1, 1]) {
     const edge = path.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(path, i);
-      return [Math.min(4.12, place[0] + nx * s * half), place[1], place[2] + nz * s * half];
+      return [Math.min(4.12, place[0] + nx * s * half(i)), place[1], place[2] + nz * s * half(i)];
     }).slice(1, -4);
     w.use('brass', BRASS, 2);
     for (const y of [0, 0.36]) w.tube(w.thin(edge).map(([x, up, z]) => [x, up + y, z]), 0.05, 6);
@@ -494,14 +495,14 @@ export function twentyThousandLeagues(world: World): Scenery {
     shell: (w) => shell(w, 1),
     coral(w) {
       const chance = dice(8);
-      for (let i = 0; i < 5; i++) coral(w, chance, -0.56 + i * 0.28, 0, -0.16 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
+      for (let i = 0; i < 5; i++) coral(w, chance, -0.46 + i * 0.23, 0, -0.2 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
       w.use('stone', STONE, 3);
       for (let i = 0; i < 5; i++) w.at(-0.56 + i * 0.28, 0, -0.14, () => w.scaled(0.2, 0.16, 0.2, () => w.lump(0, 0, 0, 1, i, 8, 0.2)));
       w.use('brass', BRASS, 1);
       w.rod([-0.74, 0.3, 0.03], [0.74, 0.3, 0.03], 0.045);
     },
     anemone,
-    arm: (w) => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16),
+    arm: (w) => w.scaled(1, 1, 0.7, () => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16)), // a ball comes against it
     limb: (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, [0.45, 0.72, 0.8][w.cut]),
     squid, fish: fishOf, kelp,
     clear: skyOf(['d9f5e6', '2f97a2']), dark: skyOf(['3f9fae', '0b3a56']),
@@ -525,7 +526,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let arm = 0; arm < 3; arm++) w.tube(times(15, (i): Vec3 => {
         const [a, d] = [arm * (TURN / 3) + i * 0.13, 1.92 - i * 0.05];
         return [cos(a) * d, 0.02, sin(a) * d];
-      }), (t) => 0.02 + 0.075 * sin(Math.PI * t), 6);
+      }), (t) => 0.02 + 0.07 * sin(Math.PI * t), 6);
     },
   });
 
@@ -585,6 +586,11 @@ export function twentyThousandLeagues(world: World): Scenery {
       w.at(SHIP.x, SHIP.y, SHIP.z, () => {
         hull(w);
         salon(w);
+        if (!room) {
+          // Two stands connect the hull to the cabinet behind the ramp.
+          w.use('steel', STEEL);
+          for (const x of [-1.45, 1.45]) w.box(x, -1.54, 0.42, 0.42, 1.65, 1.25, 0.05);
+        }
       }, SHIP.turn);
       ramp(w, up);
       door(w, up[up.length - 1], up[up.length - 3]);
@@ -680,7 +686,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       // Far away at first: 1 in the second step, then it comes.
       const away = view.step === 1 && told < 0 ? 1 : 1 - near;
       const risen = view.step === 1 && told < 0 ? smooth(view.since / 3) : near;
-      if (risen > 0) {
+      if (!view.arcade && risen > 0) {
         r.push();
         r.translate(0.8 * away, -6.5 * (1 - risen) - 2.4 * away, -7 * away * risen);
         stand(r, show.squid, -1.5 + 0.1 * sin(time * 0.4), 2.1 + 0.12 * sin(time * 0.7), -3.2, 0, 0, 0, 1.05);
@@ -702,7 +708,7 @@ export function twentyThousandLeagues(world: World): Scenery {
         }
       }
       const rush = inside && knocked && view.step === 0 ? 1 : told >= 0 ? 1 - smooth((told - 1.6) / 1.5) : 0;
-      for (let i = 0; i < 16 + 30 * rush; i++) {
+      if (!view.arcade) for (let i = 0; i < 16 + 30 * rush; i++) {
         const [x, z] = i < 16 ? [((i * 37) % 13) - 6.5, -1.8 + ((i * 17) % 40) / 10 - 1.2] : [((i * 29) % 97) / 9 - 5.4, ((i * 13) % 60) / 10 - 1];
         const up = (((i * 0.618) % 1) + time * (i < 16 ? 0.07 + (i % 4) * 0.02 : 0.5)) % 1;
         r.halo(x + 0.12 * sin(time * 2 + i), 0.4 + 5.6 * up, z, 0.14 + 0.05 * (i % 3), BUBBLE);
@@ -749,7 +755,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.scale(...VALVE);
       stand(r, show.shell, 0, 0.1, 0, 0, -wide);
       if (glow > 0) { // nothing of it is seen in a shut shell, as in the flat view
-        r.translate(0, 0.14, 0.56);
+        r.translate(-0.117, 0.04, 0.515);
         r.glow(0.15 + 0.4 * glow);
         r.material('ceramic', 1);
         r.scale(0.26);
@@ -806,8 +812,8 @@ export function twentyThousandLeagues(world: World): Scenery {
         const points: number[] = [];
         const normals: number[] = [];
         const indices: number[] = [];
-        const sides = plain ? 6 : 10;
-        const line = tube.slice(3).filter((_, i, a) => i % (plain ? 4 : 2) === 0 || i === a.length - 1);
+        const sides = plain ? 8 : 10;
+        const line = tube.slice(3).filter((_, i, a) => i % (plain ? 3 : 2) === 0 || i === a.length - 1);
         line.forEach(([x, y, z], i) => {
           const [nx, nz] = sideAt(line, i);
           for (let k = 0; k < sides; k++) {

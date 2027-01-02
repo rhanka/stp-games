@@ -1,9 +1,11 @@
 /** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
 import type { Color } from '../../gl/types';
-import { type Mesh, plate } from '../../gl3d/shapes';
+import { INSTANCE_FLOATS as FLOATS, type Scene } from '../../gl3d/scene';
+import { plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
+import { CLEAR } from './order3d';
 import { AXIS, PIVOT, type World } from './physics';
 import { chainId, isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
@@ -41,20 +43,36 @@ const SIZE = 0.34;
 const GLASS = topOf(plate(ARROW.map(([x, z]) => [x * SIZE * 0.84, z * SIZE * 0.84]), 0.02, 0));
 const EDGE = 1.2 / 0.84;
 
-/** Top face alone: a flat socket of 0.02 units is half a pixel thick on a phone. */
-const faceOf = (mesh: Mesh): Mesh => {
-  const { vertices: v, indices } = mesh;
-  const kept: number[] = [];
-  for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
-    if (v[a * 6 + 5] > 0.5 && v[b * 6 + 5] > 0.5 && v[c * 6 + 5] > 0.5) kept.push(a, b, c);
-  }
-  return { ...mesh, indices: new Uint16Array(kept) };
-};
-
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
 const HALO = 3.1;
+
+/**
+ * A lamp may stand where balls roll: its light would come before a ball that hides it. So the light of a lamp behind a ball comes to the middle of the ball at
+ * most, that of a lamp in the ball stays in its place, and only in front of the ball does it come out again. What it leaves out of `CLEAR` is its `phase`,
+ * read by order3d.ts. All that a frame has drawn is there: a ball is what has the seed of `steelSeed`.
+ */
+export function hold({ batches, camera }: Pick<Scene, 'batches' | 'camera'>) {
+  if (!camera) return;
+  const { view } = camera.views[0];
+  const { data: lights, count } = batches.find(({ shape }) => shape === 'shadow')!;
+  for (const { mesh, data, count: balls } of batches) for (let b = 0; mesh && b < balls * FLOATS; b += FLOATS) for (let i = 0; i < count * FLOATS; i += FLOATS) {
+    if (data[b + 21] < 32768 || lights[i + 23] !== 2) continue;
+    let x = 0;
+    let y = 0;
+    let nearer = 0;
+    for (let k = 0; k < 12; k += 4) {
+      const way = data[b + k + 3] - lights[i + k + 3];
+      x += view[k] * way;
+      y += view[k + 1] * way;
+      nearer += view[k + 2] * way;
+    }
+    const size = lights[i + 12];
+    // Beside the ball the light has its whole way again. `data[b]` is the radius.
+    const way = Math.max(0, nearer, -nearer - data[b]) + Math.max(0, Math.hypot(x, y) - size / 2 - data[b]);
+    lights[i + 21] = Math.max(lights[i + 21], Math.min(size, CLEAR) - way);
+  }
+}
 
 export type ArrowKind = 'goal' | 'treasure' | 'blue';
 
@@ -136,11 +154,8 @@ export function createLamps(world: World, round: Round, { brass, quiet, arrowGlo
     /** Rings of brass, dark rings and dark glasses. */
     still(w: Pen) {
       const DISC = disc(w.few(20));
-      const slab = (outline: readonly Place[], y: number, height: number, bevel: number) => {
-        if (w.cut < 2) return w.slab(outline, y, height, bevel);
-        const made = faceOf(plate(outline.map(([a, b]) => [a, -b]), height, 0));
-        w.at(0, y, 0, () => w.mesh(made), 0, -Math.PI / 2);
-      };
+      // In the simplest drawing the upper side alone: a flat socket of 0.02 units is half a pixel thick on a phone.
+      const slab = (outline: readonly Place[], y: number, height: number, bevel: number) => w.slab(outline, y, height, bevel, w.cut > 1 ? 0.5 : undefined);
       const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color, high = 0) => {
         const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
         w.at(x, high, z, () => {

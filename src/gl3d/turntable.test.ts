@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
-import { TurntableRig } from './turntable';
+import { expect, it, vi } from 'vitest';
+import { RecordingRenderer3D } from './testing';
+import { stand, TurntableRig } from './turntable';
 
 it('turns at the chosen speed, pauses under a finger and leaves manual inspection still with reduced motion', () => {
   const rig = new TurntableRig({ option: 'piece' });
@@ -81,4 +82,21 @@ it('waits out initial shake but sticks with a vertical scroll even if it bends s
   rig.move(5, 220, 30);
   expect(rig.release(80, 300, 35)).toBe(0);
   expect(rig.angle).toBe(start);
+});
+
+it('moves only the model while keeping the Showcase camera and plinth still', () => {
+  const renderer = new RecordingRenderer3D();
+  const draw = stand({ option: 'piece' }, 1, 1);
+  const rotate = vi.spyOn(renderer, 'rotateY');
+  const box = () => renderer.box(0, 0.25, 0, 1, 0.5, 1, renderer.theme.accent);
+  draw(renderer, { angle: 0.6, place: 0, size: 1 }, box);
+  const camera = renderer.camera;
+  const plinth = renderer.shapes('cylinder');
+  draw(renderer, { angle: 0.7, place: 0.4, size: 0.9 }, box);
+  expect(renderer.camera).toBe(camera);
+  expect(renderer.shapes('cylinder')).toEqual(plinth);
+  const [model] = renderer.shapes('box');
+  expect(model.position[0]).toBeGreaterThan(0);
+  expect(model.scale[0]).toBeCloseTo(0.9);
+  expect(rotate).toHaveBeenLastCalledWith(0.7);
 });
