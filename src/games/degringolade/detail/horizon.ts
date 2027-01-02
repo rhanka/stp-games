@@ -36,6 +36,18 @@ function draw({ m }: Site, rows: number[][]) {
     const windows = !(flags & 1) && (floors || w > 1.48) && height > 5;
     const shop = windows && !!(flags & 4), foot = shop ? Math.min(eaves * .3, 4.15) : 0;
     const bays = Math.max(1, Math.round(w / 3.3)), n = Math.ceil(bays / 3);
+    // On the far side of George V a whole bay can cover one pixel.
+    // Downsampling in both axes then loses the floor lines as well.
+    // Keep the glazing in horizontal strips around the rounded corner.
+    if (floors && w < 2.5) {
+      const stone = hex(0xddd2be), glass = hex(0x364c60);
+      m.face(stone, out, at(0,-.1), at(1,-.1), at(1,top), at(0,top));
+      for (let i = 0; i < floors; i++) {
+        const lo = eaves * (i + .13) / floors, hi = eaves * (i + .84) / floors;
+        m.face(glass, out, at(.07,lo,.12), at(.93,lo,.12), at(.93,hi,.12), at(.07,hi,.12));
+      }
+      continue;
+    }
     if (shop) {
       for (const h of [foot, eaves-3.4]) {
         m.face(dim(tint,.51),out,at(0,h,.16),at(1,h,.16),at(1,h+.46,.16),at(0,h+.46,.16));
@@ -48,8 +60,7 @@ function draw({ m }: Site, rows: number[][]) {
         m.face(hex(0xe9e2db),out,at(lo,-.1),at(hi,-.1),at(hi,foot),at(lo,foot));
         texture(m,897,722,Math.round(bays/n)*42,43);
       }
-      // The George V corner is split into sub-metre chords. Continue
-      // every course around them, in groups fitting the six-row atlas.
+      // Continue tall elevations in groups fitting the six-row atlas.
       const rows = floors || Math.max(1, Math.min(6, Math.round((eaves-foot) / 3.2)));
       for (let k=0;k<rows;k+=6) {
         const count = Math.min(rows-k,6);
