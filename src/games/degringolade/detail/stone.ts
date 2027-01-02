@@ -76,6 +76,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
     const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[next] - bottom;
     const pieces = retail ? divide(span, shop) : axes;
     const deep = detail >= 2 && (j < (close ? 4 : 1) || measured && (close || j < 2));
+    const darkShop = retail && !!(flags & 65536);
     const gallery = !j && deep && !!(flags & 1024) && !!(flags & 1);
     const face = gallery ? 1.24 : deep ? .235 : .063;
     const sill = bottom + tall * (retail ? .035 : .15), top = bottom + tall * .84;
@@ -143,6 +144,19 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
       }
       if (retail || entrance) {
         const tint = entrance ? brass : iron;
+        // Dark stone and low brass rails under the windows on rue de la Paix.
+        if (darkShop) {
+          const black = hex(0x27262a);
+          pane(black, l, lo, bottom, top, .25);
+          pane(black, hi, r, bottom, top, .25);
+          box(black, u, top + .15, .2, r - l, .33, .3, 'fud');
+          box(brass, l + .11, top, .32, .23, .25, .21, 'lrf');
+          if (!entrance) {
+            box(black, u, .39, .2, w, .78, .29, 'fu');
+            for (const h of [.16, .68]) pane(brass, lo, hi, h, h + .033, .36);
+            if (close) row(8, w, p => pane(brass, u + p - .016, u + p + .016, .16, .69, .36));
+          }
+        }
         for (const v of [foot + .21, spring - .44]) box(tint, u, v, .1, w, .085, .09, 'fu');
         box(tint, u, (foot + spring) / 2, .093, .085, spring - foot, .1, 'lrf');
         if ((retail && (flags & 32)) || (entrance && (flags & 64))) {
@@ -196,6 +210,12 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
         }
       } else {
         ledge(u, w + .24, foot, .37, .075);
+        if (flags & 131072) {
+          box(iron, u, foot + .11, .43, w, .24, .32, 'flrd');
+          box(hex(0x465037), u, foot + .29, .44, w + .02, .23, .39, 'flru');
+          if (close) row(6, w, (p, k) => box(k % 2 ? hex(0xbb4949) : hex(0x9b3336),
+            u + p, foot + .33 + Math.sin(k + i) * .07, .63, .21, .13, .16, 'fud'));
+        }
         if (close && j < 4) {
           box(light, u, (foot + top) / 2, .088, .063, top - foot, .08, 'lrf');
           box(light, u, top - .56, .09, w, .071, .08, 'fud');
