@@ -316,7 +316,7 @@ export function GameCanvas({ meta, session, label, children, controls, filled = 
     const stopFrames = followSession(session, draw, () => shown.renderer.ready());
     const stopFocus = effect(() => {
       const phase = session.state.value.phase;
-      if (renderer instanceof GLRenderer) renderer.interruptTiming();
+      if (renderer instanceof GLRenderer) renderer.interruptTiming?.();
       if (phase !== 'playing') return;
       // On the next frame, once the pause panel is gone and the canvas can take the focus.
       requestAnimationFrame(() => element.focus({ preventScroll: true }));

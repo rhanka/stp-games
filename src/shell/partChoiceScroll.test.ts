@@ -54,6 +54,10 @@ it('lets a resize overtake a slide and centers the latest choice after layout', 
   flush();
   expect(scrollTo).toHaveBeenCalledTimes(3);
   expect(scrollTo).toHaveBeenLastCalledWith({ behavior: 'instant', left: 226 });
+  Reflect.deleteProperty(row, 'scrollTo');
+  follow.choose();
+  flush();
+  expect(row.scrollLeft).toBe(226);
   follow.choose();
   follow.dispose();
   expect(cancel).toHaveBeenCalledWith(1);

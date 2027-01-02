@@ -14,7 +14,8 @@ export function followPartChoice(row: HTMLFieldSetElement, selected: () => numbe
       const all = row.getBoundingClientRect();
       const one = card.getBoundingClientRect();
       const left = row.scrollLeft + (one.left - all.left) + (one.width - all.width) / 2;
-      row.scrollTo({ left, behavior });
+      if (typeof row.scrollTo === 'function') row.scrollTo({ left, behavior });
+      else row.scrollLeft = left;
     });
   };
 
