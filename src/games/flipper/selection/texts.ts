@@ -29,6 +29,7 @@ export const fr: ChooserTexts = {
     'hansel-et-gretel': 'Ouvre le verrou et traverse sur le canard.',
     'belle-au-bois-dormant': 'Passe entre les roses et rejoins la tour.',
     'thesee-et-le-minotaure': 'Suis le fil pour sortir du labyrinthe.',
+    momotaro: 'Partage le millet avec trois compagnons.',
   },
 };
 
@@ -47,6 +48,7 @@ export const en: ChooserTexts = {
     'hansel-et-gretel': 'Free Hansel and cross on the duck.',
     'belle-au-bois-dormant': 'Slip through the roses and reach the tower.',
     'thesee-et-le-minotaure': 'Follow the thread out of the maze.',
+    momotaro: 'Share the millet with three friends.',
   },
 };
 

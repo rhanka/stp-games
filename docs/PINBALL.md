@@ -410,6 +410,7 @@ stopped; median scores from 448 to 826.
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
 | Theseus & the Minotaur, as built | 100 %, 74 s | 100 %, 60 s | 79 %, 92 s (96 rounds: 61 %) | 96 %, 86 s | 79 %, 85 s | 83 %, 70 s | 183, 83 ms |
+| Momotarō, as built (96 rounds per player) | 100 %, 95 s | 100 %, 65 s | 64 %, 115 s | 97 %, 100 s | 58 %, 105 s | 89 %, 90 s | 183, 67 ms |
 
 **After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
 Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
@@ -1320,6 +1321,33 @@ A bright harbour of Crete: behind the arch the maze rises in three terraces of w
 | 4 `sail` | **Le navire.** Abaisse les trois rames à gauche, gravis la rampe à droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the oars on the left and climb the ramp on the right. *Theseus leaves Crete with Ariadne.* |
 
 **Traps.** After Ovid, *Metamorphoses* VIII, in Latin: no modern translation, film, game or brand. In Ovid the Minotaur is killed; here he falls asleep, without a fight or a weapon, because children play from seven years on. The story stops at the departure: nothing is said of Naxos. Marks count uphill only and in order, so one fast shot can pass several of them, and a ball that rolls back gives nothing.
+
+### 10.14 Momotarō
+
+<img src="design/pinball/plans/momotaro.svg" width="270" align="right" alt="Plan of the Momotarō pinball table">
+
+The painted river winds beneath a wooden return ramp. Beyond the arch, the peach opens above the riverbank to reveal a small child emblem. The bowls on the playfield have a paw, a curled monkey tail and a long barred pheasant feather. The same emblems gather by the chest when the story is told.
+
+| Step | Shots |
+| --- | --- |
+| 1 · `river` | Hit the piece of bamboo at the left and the peach set into the floor. |
+| 2 · `food` | Catch the dog low left, the monkey in the middle, then the pheasant high left. All bowls stay open. Early or repeated catches eject normally and keep the progress already earned. The coloured rim shows the next bowl and the dashes follow each exit vector. |
+| 3 · `island` | Take the west lane first, then hit the wooden gate. The stage gate lowers once both shots count. |
+| 4 · `riches` | Catch the chest, then climb the right ramp. The wire returns the ball to the lower playfield. The ordinary pinball round continues after the return. |
+
+The reference validator returned all 22,598 rest placements and cleared all 21 launcher pulls per step at each level. Across 576 robot rounds there were no stopped balls or side losses. The recorded classic round tells the story in 5,136 updates.
+
+**Source and adaptation.** *Japanese Fairy Tale Series* no. 1, *Momotaro*, Kōbunsha and Griffith Farran, 1885. The Boston Public Library copy has the Tokyo Kōbunsha imprint and is catalogued as 1885 with David Thompson. The Tokyo Woman’s Christian University catalogue records a companion English-language chirimen copy from 1885. These are Meiji-era editions for readers abroad. The plot was checked against the Boston copy. The facts used are the river peach drawn close with bamboo, the child from the peach, the millet dumplings shared with the dog, monkey and pheasant in that order, the island gate, the surrender of treasure and the return home. The bowls, latch-like gate and chest are pinball objects. The copy and all pictures are original. The island inhabitants remain offstage. This table uses the existing pinball fanfare. [1885 Boston Public Library copy](https://archive.org/details/momotaro00thom) · [Tokyo chirimen catalogue](https://www.lab.twcu.ac.jp/icsc/collection/chirimen/0190.html) · [National Diet Library record](https://ndlsearch.ndl.go.jp/books/R000000025-I011270001584150)
+
+**Japanese-reader review pending.** Before art lock, ask the reader to check these items in the 1885 edition and in both game languages.
+
+- Confirm the river rescue with a bamboo length and the sequence between rescuing, cutting and revealing the child. Check whether the child emblem and its wrapped shape read as a birth reveal.
+- Confirm Momotarō / 桃太郎, its long vowel, and the register and romanization of *oni* / 鬼 and *kibi dango* / きびだんご. Check the millet gloss against the dated text and its distinction from newer regional sweets.
+- Verify the meeting order dog, monkey, pheasant. Check that the paw, curled tail and long barred feather are understandable and that the pheasant stays specific without claiming a species from the print.
+- Review the bowl shapes, bamboo joints and leaves, wooden gate, chest, landscapes and child emblem for unintended religious, heraldic, period or wartime associations. Confirm the island setting and the softened passage through the gate still make sense.
+- Confirm that the surrender and return, and the companions’ part in them, are conveyed in the French and English prompts without importing episodes from later versions.
+
+The edition artwork and translation terms, title trademark clearance and the Japanese-language review are open. The artwork in this branch is provisional for that review.
 
 ## 11. Distance from known tables
 
