@@ -115,6 +115,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score: signal(null), outcome, progress, tension, startError, written: signal(!lesson),
+    boardLabel: texts.boardLabel(texts.riders[hero]),
     fit(next) { shape = next; hand.fit(next.pixels ?? 1); },
     // On an upright screen the race is under the horns, the clock and the speed.
     field: () => { const top = shape.wide ? 0 : 70; return [0, top, shape.width, top, shape.width, shape.height, 0, shape.height]; },

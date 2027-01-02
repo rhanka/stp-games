@@ -107,6 +107,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         <GameCanvas
           meta={meta}
           session={session}
+          label={game.boardLabel}
           controls={game.view && ViewControls && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={() => told || message.close()}
           filled={Panel !== undefined}

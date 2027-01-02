@@ -18,6 +18,7 @@ async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
   return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
+const racingFr = /C’est parti\s*!|Glisse pour tourner|Les flèches pour tourner/;
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
@@ -271,8 +272,16 @@ test.describe('without a worker', () => {
     expect(confirm.y + confirm.height).toBeLessThanOrEqual(412);
     await chooser.getByRole('radio', { name: 'Vif' }).press('Space');
     await expect(chooser.getByRole('radio', { name: 'Vif' })).toBeChecked();
-    await start.tap();
-    await expect(page.locator('.play-body canvas').first()).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Leave the track between two riders while Banquise is still announced.
+    await track.evaluate(async el => {
+      el.style.scrollSnapType = 'none';
+      el.scrollLeft += el.clientWidth / 4;
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(title).toHaveText('Banquise');
+    await start.press('Enter');
+    await expect(page.getByRole('img', { name: 'Banquise sur la piste' })).toBeVisible();
   });
 
   test('par-les-cornes still shows each rider when WebGL2 is unavailable', async ({ page }) => {
@@ -350,7 +359,7 @@ test.describe('without a worker', () => {
         cutConnection();
         const problem = page.getByRole('dialog', { name: english ? 'The riders didn’t arrive.' : 'Les personnages ne sont pas arrivés.' });
         const go = page.locator('.play-body .status');
-        const racing = english ? /Slide to turn|Arrow keys to turn/ : /Glisse pour tourner|Les flèches pour tourner/;
+        const racing = english ? /Go!|Slide to turn|Arrow keys to turn/ : racingFr;
         if (scenario === 'fails twice') {
           await expect(go).toHaveText(racing);
           expect(attempts).toBe(3);
@@ -527,7 +536,7 @@ test.describe('without a connection', () => {
     await expect(page.locator('.cornes-stage')).toBeVisible();
     await expect(page.locator('.cornes-rider-line h2')).toHaveText('Sacha');
     await page.locator('[data-round-confirm]').tap();
-    await expect(page.locator('.play-body .status')).toHaveText(/Glisse pour tourner|Les flèches pour tourner/);
+    await expect(page.locator('.play-body .status')).toHaveText(racingFr);
   });
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
