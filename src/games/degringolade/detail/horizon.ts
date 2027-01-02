@@ -24,17 +24,29 @@ function draw({ m }: Site, rows: number[][]) {
     const w = Math.hypot(a - x, b - z);
     const nx = (b - z) / w, nz = (x - a) / w, out: V = [nx, 0, nz];
     const back = flags & 2 ? .42 : 0;
-    const at = (u: number, h: number): V => [x + (a - x) * u - nx * back, base + h, z + (b - z) * u - nz * back];
+    const at = (u: number, h: number, step = 0): V =>
+      [x + (a - x) * u - nx * (back-step), base + h, z + (b - z) * u - nz * (back-step)];
     const tint = stone[Math.floor(chance(x, z) * stone.length)];
     const top = height - back, eaves = top - Math.min(3.2, top * .15);
     m.base = at(0, 0);
     m.use('matte');
+    // The round corners on the place de l'Opéra are a chain of 1.6–2 m
+    // chords. Dropping one opening per chord left a blank cylinder.
+    const windows = !(flags & 1) && w > 1.48 && height > 5;
+    const shop = windows && !!(flags & 4), foot = shop ? Math.min(eaves * .3, 4.6) : 0;
     const bays = Math.max(1, Math.round(w / 3.3)), n = Math.ceil(bays / 3);
+    if (shop) {
+      m.face(hex(0x38383d), out, at(0,-.1), at(1,-.1), at(1,foot), at(0,foot));
+      for (const h of [foot, eaves-3.4]) {
+        m.face(dim(tint,.51),out,at(0,h,.16),at(1,h,.16),at(1,h+.46,.16),at(0,h+.46,.16));
+      }
+    }
     for (let j = 0; j < n; j++) {
       const lo = j / n, hi = (j + 1) / n;
-      m.face(tint, out, at(lo, -.1), at(hi, -.1), at(hi, eaves), at(lo, eaves));
-      if (!(flags & 1) && w > 2.3 && height > 5)
-        texture(m, 1, 1, Math.round(bays / n) * 128 - 2, Math.max(1, Math.min(6, Math.round(eaves / 3.2))) * 128 - 2);
+      const low = shop ? foot : -.1;
+      m.face(tint, out, at(lo, low), at(hi, low), at(hi, eaves), at(lo, eaves));
+      if (windows)
+        texture(m, 1, 1, Math.round(bays / n) * 128 - 2, Math.max(1, Math.min(6, Math.round((eaves-foot) / 3.2))) * 128 - 2);
     }
     m.face(dim(hex(0x52627a), .82 + .32 * chance(z, x)), out, at(0, eaves), at(1, eaves), at(1, top), at(0, top));
   }

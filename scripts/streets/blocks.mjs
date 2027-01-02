@@ -135,12 +135,15 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
   const rows = selected.map(({b,a,c,y,hits,visible}) => {
     const simple = !!(edits.buildings?.[b.id]?.plain || b.recent || b.protected || b.plain === true ||
       /recent|postwar|reconstruct|raised/i.test(b.plain || ''));
+    // Continue the dark shop base around surveyed corners in the distant
+    // tier only. The exact storefronts replace it as the street loads.
+    const shop = b.placed && !simple && b.height > 13 && edits.buildings?.[b.id]?.faces?.some(f=>f.shop?.length);
     const edge = [...a,...c,y,b.height].map(round);
     return { id:b.id, version:b.version, height:b.source?.height ?? b.source, hits,
-      layer: b.placed ? 'continuation' : 'second', edge: [...edge, Number(simple)+2*Number(!!b.placed), visible] };
+      layer: b.placed ? 'continuation' : 'second', edge: [...edge, Number(simple)+2*Number(!!b.placed)+4*Number(!!shop), visible] };
   });
   writeFileSync(join(out,'horizon.json'),JSON.stringify({ circuit, sectors, credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
-    method:'Visible OSM edges, in decimetre precision. Heights without a mapped value, roofs and openings estimated. Bit 1 plain volume, bit 2 continuation of a nearer street.',rows },null,2)+'\n');
+    method:'Visible OSM edges, in decimetre precision. Heights without a mapped value, roofs and openings estimated. Flags 1 plain volume, 2 continuation of a nearer street, 4 estimated shop base on a surveyed retail building.',rows },null,2)+'\n');
   console.log(route.id, 'distant walls', rows.length, 'extra buildings', new Set(rows.filter(r=>r.layer==='second').map(r=>r.id)).size);
   return rows.map(r => r.edge);
 }
