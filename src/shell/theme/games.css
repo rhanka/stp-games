@@ -1124,6 +1124,9 @@ input.g-field {
 
 /* A level of two words takes two lines. */
 .g-level .g-plate {
+  width: max-content;
+  min-width: min(6.75rem, 100% - .5rem);
+  max-width: min(6.75rem, 100%);
   line-height: 1.1875rem;
   text-align: center;
 }
