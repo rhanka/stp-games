@@ -184,8 +184,14 @@ export function compile(dir) {
   });
   const coords=points=>points.map(point=>point.map(round));
   const islands=id==='opera'?data.route.kerbs.filter(k=>k.type==='refugeIsland').map(k=>coords(k.points)):undefined;
-  const stairs=id==='opera'?data.street.stairs.map(k=>[...k.points.flat().map(round),k.widthM]):undefined;
-  const fences=id==='opera'?data.street.fenceLines.filter(k=>k.type==='fence').map(k=>coords(k.points)):undefined;
+  const stairs=id==='opera'?data.street.stairs.map(k=>[...k.points.flat().map(round),k.widthM]):edits.stairs?.map(k=>{
+    assert(refs[k.ref] && k.steps.length===2 && k.width>0);
+    return [...k.steps.flat().map(round),k.width,k.mechanical?2:1];
+  });
+  const fences=id==='opera'?[...data.street.fenceLines.filter(k=>k.type==='fence'),...edits.fences??[]].map(k=>{
+    if(k.ref)assert(refs[k.ref],'Unknown railing reference');
+    return coords(k.points);
+  }):undefined;
   const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,bases:Object.keys(bases).length?bases:undefined,
     lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';

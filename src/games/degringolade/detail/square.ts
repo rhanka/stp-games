@@ -24,11 +24,45 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
         [.027,.01,.38],Math.atan2(z-b,a-x),'u');
     }
   });
-  for (const [x,z,a,b,width] of stairs) add([x,z],site=>{
+  for (const [x,z,a,b,width,style] of stairs) add([x,z],site=>{
     const L = Math.hypot(a-x,b-z), { box, bar, at } = frame(site,x,.16,z,angle(a-x,b-z));
     // Model the visible lip and first treads above the ground plane.
     box(iron,L/2,.026,0,L,.052,width);
     for (let j=0;j<6;j++) box(dim(pale,1-j*.13),.16+j*.32,.16-.019*j,0,.319,.12,width-.25);
+    if (style) {
+      // Stone parapets on the Champs. The escalator has solid cheeks.
+      const glass = hex(0xf0d499), full = style===2 || site.detail===0;
+      const baluster = (u: number,d: number) => {
+        if (site.detail<2) return box(pale,u,.61,d,.17,.83,.19);
+        site.m.turn(pale,at(u,0,d),[[.118,.24],[.128,.42],[.067,.52],[.066,.81],[.115,.94]],5);
+      };
+      for (const k of sides) {
+        const d=width*k/2;
+        box(stone,L/2,.16,d,L,.31,.33);
+        box(pale,L/2,.99,d,L,.18,.41);
+        if (full) box(stone,L/2,.6,d,L,.68,.33);
+        else row(Math.round(L/.4),L-.31,u=>baluster(u+L/2,d));
+        for (const u of [.14,L-.14]) box(pale,u,.56,d,.34,1.05,.39);
+        const r=d-k*.38;
+        bar(iron,.26,.93,r,L*.68,.13,r,.095);
+        if (style===2) {
+          bar(hex(0x878b8b),.26,.78,r,L*.68,-.02,r,.31);
+          bar(iron,0,.46,r,.26,.93,r,.091);
+        }
+      }
+      box(pale,L,1,0,.46,.2,width);
+      box(stone,L,.23,0,.42,.46,width);
+      if (full) box(stone,L,.67,0,.41,.63,width);
+      else {
+        for (const k of sides) for (const s of [.44,.86]) baluster(L,k*s);
+        box(pale,L,.66,0,.42,.83,.43);
+        for (const d of [-.78,0,.78]) {
+          box(green,L-.26,.35,d,.14,.27,.27);
+          site.m.turn(glass,at(L-.35,.34,d),[[0,-.11],[.12,0],[0,.12]],6);
+        }
+      }
+      return;
+    }
     const h=1.04;
     for (const k of sides) {
       const d=k*width/2;
@@ -50,12 +84,27 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
   for (const line of fences) for(let i=1;i<line.length;i++) {
     const [x,z]=line[i-1], [a,b]=line[i], w=Math.hypot(a-x,b-z);
     if (w<.2) continue;
-    add([(x+a)/2,(z+b)/2],site=>{
-      const { box }=frame(site,x,0,z,angle(a-x,b-z));
-      box(stone,w/2,.2,0,w,.48,.42,'ufb');
-      for(const v of [.49,1.81]) box(iron,w/2,v,0,w,.075,.08,'ufb');
-      const n=Math.ceil(w/(site.detail>1?.176:.51));
-      row(n,w,(t,k)=>box(iron,w/2+t,1.18,0,k%12?.042:.1,1.6,.06,'fb'));
-    });
+    // Long sections of the Tuileries boundary need an owner at either
+    // end, otherwise their first half vanishes on approach.
+    const count=Math.ceil(w/19), width=w/count, gilt=hex(0xc29751);
+    const at = (i: number): Point => [x+(a-x)*i/count,z+(b-z)*i/count];
+    for(let j=0;j<count;j++) {
+      add(at(j+.5),site=>{
+        const [p,q]=at(j), { box }=frame(site,p,0,q,angle(a-x,b-z));
+        box(stone,width/2,.2,0,width,.48,.42,'ufb');
+        box(pale,width/2,.47,0,width,.09,.56,'ufb');
+        for(const v of [.56,1.87]) box(iron,width/2,v,0,width,.075,.08,'ufb');
+        const n=Math.ceil(width/(site.detail>1?.17:.49));
+        row(n,width,(t,k)=>{
+          box(iron,width/2+t,1.22,0,k%12?.049:.107,1.57,.06,'fb');
+          if (site.detail>=2) box(gilt,width/2+t,2.03,0,.071,.13,.071,'fb');
+        });
+        if (w>24 && (j===0 || j===count-1)) {
+          const u=j===0?0:width;
+          box(pale,u,1.25,0,.55,2.6,.65);
+          box(stone,u,2.5,0,.75,.21,.81);
+        }
+      });
+    }
   }
 }

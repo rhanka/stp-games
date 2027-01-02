@@ -366,10 +366,10 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   return { ...sites, houses: data.rows.length,
     objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
     fixtures: data.objects ? fixtures : sites.fixtures,
-    banks: data.exits || data.islands ? (add,path)=>{
+    banks: data.exits || data.islands || data.stairs ? (add,path)=>{
       sites.banks?.(add,path);
       if (data.exits) junctions(data.exits)(add,path);
-      if (data.islands) square(add,data.islands,data.stairs ?? [],data.fences ?? []);
+      if (data.islands || data.stairs) square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? []);
     } : sites.banks,
     surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
