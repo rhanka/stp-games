@@ -1,11 +1,11 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameShape, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
 import { box, coverPicture } from './box';
 import { CORNE_BLEUE, MARKS } from './corneBleue';
 import { createPlay } from './descent/play';
 import { RunRenderer } from './descent/render';
-import { createHorizon, loadRigs } from './descent/rigs';
+import { createHorizon, retainRigs, rigLoadFailed } from './descent/rigs';
 import { createHand } from './hand';
 import { drawHud } from './hud';
 import { FIRST, type Level, LEVELS } from './levels';
@@ -67,7 +67,8 @@ function create(ctx: GameContext): GameInstance {
   const hand = createHand(), own = idle(), commands = race.riders.map((_, i) => (i ? null : own)), sounds = createSounds(ctx), note = { text: '', big: false, age: 99 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } }, tip: Tip | '' = '', done: number | null = null, record = false, taught = false, clock = 0, drawn = 0, cloud = 0, calm = false, skip = false, waits = !!lesson, rank = me.rank;
   let scene: ReturnType<typeof createPlay> | undefined, horizon: ReturnType<typeof createHorizon> | undefined, snowReady = false;
-  if (!flat) loadRigs();
+  const releaseRigs = flat ? undefined : retainRigs(true);
+  const startError = computed(() => releaseRigs && rigLoadFailed.value ? texts.ridersMissing : '');
   const ready = () => !needsPicture || Boolean(scene?.dressed && snowReady);
 
   const begin = () => {
@@ -103,11 +104,12 @@ function create(ctx: GameContext): GameInstance {
   }
 
   return {
-    status, score: signal(null), outcome, progress, tension, written: signal(!lesson),
+    status, score: signal(null), outcome, progress, tension, startError, written: signal(!lesson),
     fit(next) { shape = next; hand.fit(next.pixels ?? 1); },
     // On an upright screen the race is under the horns, the clock and the speed.
     field: () => { const top = shape.wide ? 0 : 70; return [0, top, shape.width, top, shape.width, shape.height, 0, shape.height]; },
     input(event) {
+      if (startError.peek()) return;
       if (done !== null && done > LEAST && (event.type === 'action' || event.type === 'pointer') && event.phase === 'down') skip = true;
       if (event.type === 'pointer' ? event.phase === 'down' : event.type === 'action' && event.phase === 'down') waits = false;
       hand.input(event);
@@ -166,7 +168,7 @@ function create(ctx: GameContext): GameInstance {
       if (lesson) cloud = snowReady ? Math.max(0, cloud - since / CLOUD.seconds) : 1;
       drawn = clock;
     },
-    dispose() { horizon?.dispose(); },
+    dispose() { releaseRigs?.(); horizon?.dispose(); },
   };
 }
 

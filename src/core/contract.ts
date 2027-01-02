@@ -291,6 +291,8 @@ export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
+  /** A missing file holds the start. A new round tries to fetch it again. */
+  startError?: ReadonlySignal<string>;
   /** Stars earned in this round (0 to 3), recorded as soon as they are awarded. */
   stars?: ReadonlySignal<number>;
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none

@@ -6,7 +6,7 @@ import type { EyeView, SceneLook } from '../../gl3d/types';
 import { CREW, SIGNED } from './descent/crew';
 import { drape, hang, newTail, spinBoard } from './descent/play';
 import { blendPoses, JOINTS, POSES } from './descent/rig';
-import { loadRigs } from './descent/rigs';
+import { retainRigs, rigLoadFailed } from './descent/rigs';
 import { type Outfit, titleOutfits, wardrobe } from './descent/wardrobe';
 import { look as evening } from './descent/light';
 import { clamp, ease } from './ribbon';
@@ -18,7 +18,7 @@ const VIEW: Readonly<Record<RiderId, readonly [turn: number, color: number]>> = 
 const [UP, DOWN, LONG] = [.75, 2.55, 4.2];
 
 export function createShow(clothes = wardrobe): ShowcaseView {
-  loadRigs();
+  const releaseRigs = clothes === wardrobe ? retainRigs() : undefined;
   const changed = signal(0), weights = new Float32Array(POSES), world = new Float32Array(JOINTS * 4), dressed = new Map<RiderId, Outfit>(), tail = newTail();
   const projection = new Float32Array(16), view = new Float32Array(16), area = { x: 0, y: 0, width: 1, height: 1 }, eye: EyeView = { projection, view, area };
   let waiting: ReturnType<typeof setTimeout> | undefined, last = 0, sign = 0, swing = 0, swingV = 0, shown: RiderId | null = null, began = 0, wanted = titleOutfits('sacha');
@@ -29,7 +29,7 @@ export function createShow(clothes = wardrobe): ShowcaseView {
       const now = performance.now() / 1000, calm = r3.reducedMotion, dt = Math.min(.05, now - last);
       last = now;
       if (shown !== id) { shown = id; began = now; wanted = titleOutfits(id); }
-      if (!clothes.prepare(wanted) && typeof window !== 'undefined') waiting ??= setTimeout(() => { waiting = undefined; changed.value++; }, 24);
+      if (!clothes.prepare(wanted) && typeof window !== 'undefined' && !rigLoadFailed.peek()) waiting ??= setTimeout(() => { waiting = undefined; changed.value++; }, 24);
       const t = calm ? 0 : (now - began) % LONG, air = t > UP && t < DOWN, k = clamp((t - UP) / (DOWN - UP), 0, 1);
       const low = ease((t - .38) / .25) * (1 - ease((t - UP + .06) / .12)), land = clamp(1 - abs(t - DOWN - .1) / .2, 0, 1), high = air ? 4 * k * (1 - k) * .95 : 0;
       const q = ease(clamp((k - .05) / .87, 0, 1)), [flip, spin, roll, plank = 0] = recipe.turns, lean = recipe.lean ?? [0, 0, 0];
@@ -70,6 +70,6 @@ export function createShow(clothes = wardrobe): ShowcaseView {
       r.clear([.35, .2, .55, 1]);
     },
     describe: ({ qui }) => ({ value: isRider(qui) ? qui : 'sacha' }),
-    dispose() { clearTimeout(waiting); },
+    dispose() { clearTimeout(waiting); releaseRigs?.(); },
   };
 }

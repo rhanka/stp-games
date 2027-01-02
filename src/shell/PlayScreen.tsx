@@ -1,5 +1,5 @@
 import type { ComponentChild, ComponentChildren } from 'preact';
-import { useEffect, useMemo } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { GameInstance, GameMeta, GamepadChannel } from '../core/contract';
 import { lacksLook, skinOf } from '../core/parts';
 import type { Session, SessionState } from '../core/session';
@@ -47,6 +47,9 @@ interface PlayScreenProps {
 export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, gamepads, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
+  const startError = game.startError?.value;
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { if (startError) retry.current?.focus(); }, [startError, phase]);
   const ViewControls = imageControls.value?.ViewControls;
   const told = !!voice?.paper.value;
   const waiting = phase !== 'playing';
@@ -56,7 +59,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
 
   useEffect(() => {
     const toggle = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (game.startError?.peek() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code !== 'Escape' && event.code !== 'KeyP') return;
       const { phase } = session.state.peek();
       if (phase !== 'playing' && phase !== 'paused') return;
@@ -69,12 +72,12 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
     whenHidden(session.pause, signal);
     window.addEventListener('keydown', toggle, { signal });
     return () => listeners.abort();
-  }, [session]);
+  }, [game, session]);
 
   return (
     <main class={`g-theme play${phase === 'ended' ? ' play-ended' : ''}${Panel ? ' play-told' : ''}`}>
       <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta)}`) }} />
-      <div class="play-body" inert={phase === 'paused'}>
+      <div class="play-body" inert={phase === 'paused' || !!startError}>
         <header class="play-bar">
           <h1 class="visually-hidden">{meta.title}</h1>
           {phase !== 'ended' && (
@@ -118,7 +121,19 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
       {state.phase === 'ended' && (levelWin ?? <EndPanel actions={[padNotice, endActions]} disabled={padWait} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} disabled={padWait} onHelp={onHelp}>{padNotice}</PausePanel>}
+      {startError && (
+        <>
+          <div class="g-veil" />
+          <section class="g-sheet" role="dialog" aria-modal="true" aria-labelledby="start-error">
+            <div class="g-panel">
+              <h2 id="start-error">{startError}</h2>
+              <button ref={retry} type="button" class="g-play" onClick={session.restart}><Icon name="again" />{texts.tryAgain}</button>
+              <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.goBack}</button>
+            </div>
+          </section>
+        </>
+      )}
+      {phase === 'paused' && !startError && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} disabled={padWait} onHelp={onHelp}>{padNotice}</PausePanel>}
     </main>
   );
 }
