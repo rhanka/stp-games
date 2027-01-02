@@ -5,6 +5,13 @@ launcher and flippers on the opening table. Twenty Thousand Leagues Under the Se
 a second setting and different shots without starting at a later tale. The other eight
 current tables share one lifetime unlock. All ten are free in a regular browser.
 
+The TWA runs the hosted site, so a billing-enabled Android bundle needs a matching hosted
+build that carries the Play integration. Ordinary and tag releases compile it out.
+For an approved trial or release, the conductor selects `flipper_play_billing` explicitly
+on the manual Release dispatch and on the separate Android dispatch. The hosted release
+checks its emitted files and runs a Chromium billing simulation before packaging. Even on
+that hosted build, only the verified Flipper launcher loads the Play integration.
+
 ## Rules and decisions
 
 - **Billing in a Trusted Web Activity.** Use authenticated Digital Asset Links and Android
@@ -20,6 +27,7 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   guide also documents native `BillingClient.acknowledgePurchase` for client-only apps.
   For the internal trial, native code queries the exact product, checks PURCHASED, and
   acknowledges it before exposing ownership to the page. The unlock is never consumed.
+  After a pending checkout, another payment requires a fresh successful ownership check.
   [Play Billing integration, checked 2027-01-01](https://developer.android.com/google/play/billing/integrate#process) · [Android Browser Helper Billing 1.2.0, checked 2027-01-01](https://github.com/GoogleChrome/android-browser-helper/tree/billing-1.2.0/playbilling) · [Chromium Digital Goods IDL, checked 2027-01-01](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/payments/goods/digital_goods_service.idl)
 - **Restore, offline and refunds.** Query current ownership on launch, return to the app,
   reconnect and manual restore. Use the same Play account after clearing site data or moving
@@ -33,10 +41,12 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
 - **Families and the adult gate.** The owner must declare the actual intended audience.
   Including children brings the Families rules and their requirements for monetization.
   Keep the locked card informational. Put checkout and price behind the existing four-digit
-  parent code, with its retry limits. Require a configured code before opening checkout.
-  The code protects the path locally. Initial setup uses the existing arithmetic question,
-  which a child may be able to answer. Configure the code as an adult and verify Play purchase
-  approvals on supervised accounts. Verify the gate with the owner and Play review.
+  parent code, with its retry limits. The billing app offers checkout only with a code
+  already configured at startup and removes access for that visit if the code changes.
+  Its arithmetic gate can open the other parent settings but cannot create the first PIN
+  there. An adult sets the code on the regular site before relaunching the app.
+  The PIN protects the local path, and Google Play provides the final purchase confirmation.
+  Verify Play purchase approvals on supervised accounts with the owner and in Play review.
   [Families policy, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/9893335#ads_and_monetization) · [Play purchase approvals, checked 2027-01-01](https://support.google.com/googleplay/answer/7039872)
 - **Two prices, one product.** In Play Console → Monetize with Play → Products → One-time
   products, the owner creates a single **Buy** option and keeps its backward-compatible

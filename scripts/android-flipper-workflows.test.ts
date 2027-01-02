@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { loadAll } from './deploy/vendor/js-yaml.mjs';
+
+const setting = 'VITE_FLIPPER_PLAY_BILLING';
+const optIn = "${{ github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing && '1' || '0' }}";
+type Step = { name?: string; run?: string; if?: string; env?: Record<string, string> };
+type Workflow = {
+  on: { workflow_dispatch: { inputs: Record<string, unknown> } };
+  jobs: { build: { env?: Record<string, string>; steps: Step[] } };
+};
+
+for (const name of ['release', 'android']) {
+  it(`${name} enables Flipper billing only on explicit manual dispatch`, () => {
+    const source = readFileSync(`.github/workflows/${name}.yml`, 'utf8');
+    const [workflow] = loadAll(source) as Workflow[];
+    expect(source).not.toMatch(/vars\.VITE_FLIPPER_PLAY_BILLING|\benv\.VITE_FLIPPER_PLAY_BILLING/);
+    expect(workflow.on.workflow_dispatch.inputs.flipper_play_billing).toMatchObject({ type: 'boolean', default: false });
+    const build = workflow.jobs.build;
+    if (name === 'android') expect(build.env?.[setting]).toBe(optIn);
+    else {
+      expect(build.steps.find(step => step.run === 'npm run build')?.env?.[setting]).toBe(optIn);
+      expect(build.steps.find(step => step.name === 'Check the hosted Flipper billing mode')?.run)
+        .toContain('android-flipper-assets.mjs');
+      expect(build.steps.find(step => step.name === 'Verify explicit hosted billing release in Chromium')?.if)
+        .toBe("github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing");
+    }
+  });
+}
