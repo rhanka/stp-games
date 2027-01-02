@@ -147,6 +147,6 @@ export const LIGHTS = {
       shadow: 0.92, occlusion: { radius: 0.5, strength: 0.85 }, exposure: 1.04, saturation: 1.12, vignette: 0.15, shine: 0.1,
       backdrop: { top: [0.1005, 0.2358, 0.3920], middle: [0.4919, 0.6958, 0.6617], bottom: [0.9669, 0.8206, 0.5584], horizon: 0.24, glow: { x: 0.23, y: 0.53, radius: 0.3, color: [1, 0.8, 0.54] } },
     }),
-    lamps: [{ at: [2.65, 2.1, -0.55], color: [0.87, 0.57, 0.29], reach: 1.9 }], trail: 'ddbf5f',
+    lamps: [{ at: [2.88, 2.62, -2.39], color: [0.38, 0.26, 0.19], reach: 1.75 }], trail: 'ddbf5f',
   },
 };

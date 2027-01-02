@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../../gl3d/types';
 import { model, models, plainWalls } from '../cabinet';
-import { arcOf, blend, hex, hourOf, Painter, type Pen, plankRamp, stand, wireRail } from '../kit';
+import { arcOf, blend, hex, hourOf, lantern, Painter, type Pen, plankRamp, stand, wireRail } from '../kit';
 import { arch, squash } from '../motion';
 import { curve, type World } from '../physics';
 import table from '../tables/jack-et-le-haricot';
@@ -10,11 +10,14 @@ import type { Scenery } from './types';
 
 const DAY = hourOf(['426d93', 'a8cec8', 'fae3b5'], [-0.51, 0.75, 0.45],
   [2.13, 1.9, 1.59], [0.47, 0.58, 0.65], [0.23, 0.53], [1, 0.8, 0.54], 1.04, 0.15);
-const EVENING = hourOf(['1b2d57', '5a6087', 'd49275'], [-0.68, 0.52, 0.51],
-  [1.28, 0.88, 0.63], [0.28, 0.35, 0.59], [0.23, 0.52], [1, 0.47, 0.27], 1.02, 0.22);
+const EVENING = {
+  ...hourOf(['1b2d57', '5a6087', 'd49275'], [-0.68, 0.52, 0.51],
+    [1.28, 0.88, 0.63], [0.28, 0.35, 0.59], [0.23, 0.52], [1, 0.47, 0.27], 1.02, 0.22),
+  rim: { direction: [0.64, 0.46, -0.6], color: [1.32, 0.74, 0.43] },
+} as const;
 const colors = {
   body: 'wood', wood: CLAY, brass: GOLD, shoulder: HEDGE, wall: FIELD, sling: CLAY,
-  rope: LINEN, flipper: CLAY, band: GOLD, apron: INK, quiet: HEDGE,
+  rope: LINEN, flipper: CLAY, band: GOLD, apron: INK, quiet: HEDGE, arrowGlow: 0.72,
 } as const;
 const { stalk, egg, harp: spinner, purse, seed } = table.parts;
 
@@ -87,8 +90,10 @@ function vine(w: Pen) {
 
 export function jackTable(world: World): Scenery {
   const climb = curve(stalk.path.slice(0, 7), 0.3);
+  const lamp = { at: [2.88, 2.62, -2.39] as const, color: [0.38, 0.26, 0.19] as [number, number, number], reach: 1.75 };
   const show = models({
     dayHills: (w) => hills(w, false), eveningHills: (w) => hills(w, true), vine,
+    windowLight: (w) => lantern(w, 0, 0, 0, GOLD, LINEN),
     jack: (w) => person(w, false), giant: (w) => person(w, true), cow, hen, harp,
     sack(w) {
       oval(w, CLAY, 0, 0.32, 0, 0.38, 0.35, 0.29);
@@ -144,8 +149,15 @@ export function jackTable(world: World): Scenery {
   const stages = [show.beans, show.sack, show.hen, show.harp];
   const bumpers = ['a', 'b', 'c'].map((id) => ({ id, at: world.byId[id].def.at! }));
   return {
-    colors, mood: DAY, floorRGB: [5, 9, 8], moodAt: (view) => view.dark ? EVENING : DAY,
-    lamps: [{ at: [2.65, 2.1, -0.55], color: [0.87, 0.57, 0.29], reach: 1.9 }],
+    colors, mood: DAY, floorRGB: [5, 9, 8],
+    moodAt(view, cut) {
+      const bright = view.dark && !cut;
+      lamp.color[0] = bright ? 1.36 : 0.38;
+      lamp.color[1] = bright ? 0.73 : 0.26;
+      lamp.color[2] = bright ? 0.27 : 0.19;
+      return view.dark ? EVENING : DAY;
+    },
+    lamps: [lamp],
     trail: GOLD, open: ['stalk'],
     parts: ['a', 'b', 'c', 'cow', 'leaf', 'seed', 'stalk', 'purse', 'egg', 'harp'],
     floor(p) {
@@ -190,10 +202,13 @@ export function jackTable(world: World): Scenery {
     far: {
       state: (view) => Number(view.dark),
       draw(r, view) {
-        if (!view.arcade) stand(r, view.dark ? show.eveningHills : show.dayHills, 0, 0, 0);
+        if (view.arcade) return;
+        stand(r, view.dark ? show.eveningHills : show.dayHills, 0, 0, 0);
+        if (view.dark) r.halo(...lamp.at, 0.72, [1, 0.63, 0.28, 0.46]);
       },
     },
     draw(r, view) {
+      if (view.dark) stand(r, show.windowLight, lamp.at[0], 2.23, lamp.at[2], 0, 0, 0, 0.85);
       const grow = growth(view);
       const fallen = fold(view);
       // Lower as the stem folds, so the sweep never cuts across the models or playfield.
