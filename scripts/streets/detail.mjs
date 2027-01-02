@@ -203,7 +203,11 @@ export function compile(dir) {
     if(k.ref)assert(refs[k.ref],'Unknown railing reference');
     return coords(k.points);
   }):undefined;
-  const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,bases:Object.keys(bases).length?bases:undefined,
+  const garden=edits.garden?.map(([node,version,x,z])=>{
+    assert(node>0 && version>0 && Number.isFinite(x+z));
+    return [x,z];
+  });
+  const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,garden,bases:Object.keys(bases).length?bases:undefined,
     lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});

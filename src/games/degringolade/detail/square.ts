@@ -1,10 +1,33 @@
-import { cap, dim, hex, type V } from '../../../cities/mason';
+import { cap, chance, dim, hex, type V } from '../../../cities/mason';
+import { texture } from '../parts/streets/surfaces';
 import { frame, row, sides } from '../parts/streets/architecture';
 import type { Point } from '../parts/streets/layout';
 import type { Sites } from '../parts/streets/part';
 
 const pale = hex(0xc3b8a7), stone = hex(0x948d82), iron = hex(0x243131), green = hex(0x285449);
 const angle = (x: number,z: number) => Math.atan2(z,x)*180/Math.PI;
+
+/** The deeper avenue inside the garden and the end of the first row
+ * opposite Castiglione are always seen from beyond the garden wall. */
+export function garden(add: Parameters<NonNullable<Sites['banks']>>[0], trees: Point[]) {
+  for (const p of trees) add(p, ({m})=>{
+    const [x,z]=p, h=10.2+chance(z,x)*3.4, r=3.8+chance(x,z)*1.7;
+    const green=dim(hex(0x455d30),.86+.33*chance(-x,z));
+    m.base=[x,0,z];
+    m.use('wood');
+    m.box(hex(0x54493a),[x,2.24,z],[.39,4.5,.44],0,'fb');
+    m.use('leaf');
+    m.round=[x,h*.63,z];
+    m.turn(i=>dim(green,.56+i*.27),m.base,[[0,3.4],[r*.79,4.1],[r*.84,h-1.8],[0,h]],5);
+    for (let j=0;j<4;j++) {
+      const a=j*Math.PI/2+.45;
+      const point=(d: number,y: number): V => [x+r*(Math.sin(a)*d+.64*Math.cos(a)),y,z+r*(Math.cos(a)*d-.64*Math.sin(a))];
+      m.face(green,[Math.cos(a),0,-Math.sin(a)],point(-1,3),point(1,3),point(1,h+.9),point(-1,h+.9));
+      texture(m,j*256+1,769,254,254);
+    }
+    m.round=null;
+  });
+}
 
 /** Refuge outlines, axes of the stairs and the garden fence are mapped.
  * Step spacing, rail heights and the paving on the islands are estimates. */

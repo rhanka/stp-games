@@ -8,7 +8,7 @@ import { texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import { skyline } from './horizon';
 import { junctions, road } from './road';
-import { square } from './square';
+import { garden, square } from './square';
 import { fixtures } from './fixtures';
 
 type Drawing = [...Front, flags: number, stacks: number, fronts?: number[][]];
@@ -23,6 +23,7 @@ export interface Elevations {
   islands?: Point[][];
   stairs?: number[][];
   fences?: Point[][];
+  garden?: Point[];
   colours?: number[][];
   lap?: number;
   sectors?: number;
@@ -383,6 +384,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       sites.banks?.(add,path);
       if (data.exits) junctions(data.exits)(add,path);
       if (data.islands || data.stairs) square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? []);
+      if (data.garden) garden(add,data.garden);
     } : sites.banks,
     surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,
     canopy: data.id==='etoile' ? ([x,z])=>{
