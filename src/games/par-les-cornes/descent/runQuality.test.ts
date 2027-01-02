@@ -18,6 +18,12 @@ it('keeps 720 lines on a tablet even with a saved bottom step, in either orienta
   renderer.dispose();
 });
 
+it('keeps full resolution on low when every other display refresh is met', () => {
+  const meter = new RunMeter({ view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: false, level: 'low' });
+  for (let i = 0; i < 150; i++) meter.add(1000 / 30, 25);
+  expect([meter.level, meter.ratio]).toEqual(['low', 1]);
+});
+
 it('drops detail on a prolonged stall and admits the next 30 Hz picture after 25 ms of work', () => {
   const meter = new RunMeter({ view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: false });
   for (let i = 0; i < 5; i++) meter.add(300);

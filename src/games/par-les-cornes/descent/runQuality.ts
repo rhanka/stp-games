@@ -9,6 +9,7 @@ const WARM_SLOW_MS = 1500;
 const QUICK = 38;
 const RECOVERY_MS = 3000;
 const LEAST_RATIO = 0.375;
+const FRAME_BUDGET = 34; // Two refreshes at 60 Hz, rounded up to whole milliseconds.
 const MIN_SPACING = 33;
 const MAX_SPACING = 250;
 const SPARE_TURN = 16;
@@ -78,9 +79,9 @@ export class RunMeter extends FluidMeter {
   constructor(init: SceneInit, software = false) {
     super('par-les-cornes', init.level, init.memory ?? null, [
       { level: 'medium', ratio: 1, cost: 1 },
-      { level: 'low', ratio: 1, cost: 0.65, most: 32 },
-      { level: 'low', ratio: 0.95, cost: 0.58, most: 32 },
-      { level: 'low', ratio: 0.8, cost: 0.43, most: 32 },
+      { level: 'low', ratio: 1, cost: 0.65, most: FRAME_BUDGET },
+      { level: 'low', ratio: 0.95, cost: 0.58, most: FRAME_BUDGET },
+      { level: 'low', ratio: 0.8, cost: 0.43, most: FRAME_BUDGET },
       { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
     ]);
     this.software = software;
