@@ -9,10 +9,43 @@ const WARM_SLOW_MS = 1500;
 const QUICK = 38;
 const RECOVERY_MS = 3000;
 const LEAST_RATIO = 0.375;
-const FRAME_BUDGET = 34; // Two refreshes at 60 Hz, rounded up to whole milliseconds.
 const MIN_SPACING = 33;
 const MAX_SPACING = 250;
-const SPARE_TURN = 16;
+
+// Sample every animation callback, including the ones where a busy GPU skips the draw.
+// Use the median to exclude hitches and keep the fastest stable cadence of this round.
+class Display {
+  #last = 0;
+  #samples: number[] = [];
+  #known = false;
+  hz = 60;
+
+  get turn() { return 1000 / this.hz; }
+  get budget() { return Math.floor(this.hz / 30) * this.turn; }
+  get limit() { return this.budget + Math.max(2.5, this.turn * .14); }
+
+  tick(now: number) {
+    const elapsed = now - this.#last;
+    this.#last = now;
+    if (elapsed < 5 || elapsed > 42) return;
+    this.#samples.push(elapsed);
+    if (this.#samples.length < 12) return;
+    const sorted = this.#samples.sort((a, b) => a - b);
+    const period = (sorted[5] + sorted[6]) / 2;
+    const hz = [30, 50, 60, 90, 120].reduce((best, rate) =>
+      Math.abs(period - 1000 / rate) < Math.abs(period - 1000 / best) ? rate : best);
+    this.hz = this.#known ? Math.max(this.hz, hz) : hz;
+    this.#known = true;
+    this.#samples.length = 0;
+  }
+
+  reset() {
+    this.hz = 60;
+    this.#last = 0;
+    this.#known = false;
+    this.#samples.length = 0;
+  }
+}
 
 /** Temporary resolution relief, independent of the quality the shared meter keeps. */
 export class RunQuality {
@@ -37,7 +70,7 @@ export class RunQuality {
     return changed;
   }
 
-  add(interval: number, work?: number): 'resize' | 'measure' | undefined {
+  add(interval: number, work?: number, slow = SLOW, quickLimit = QUICK): 'resize' | 'measure' | undefined {
     // A pause without a work measurement looks like one long frame. If long
     // intervals keep arriving, count them so a seconds-per-frame device can adapt.
     if (interval >= GAP && !this.#afterGap && !(work !== undefined && work >= SLOW)) {
@@ -48,7 +81,7 @@ export class RunQuality {
     this.#afterGap = interval >= GAP;
     if (this.limited) {
       // The render loop deliberately leaves time between these pictures.
-      const quick = interval < GAP && Math.min(work ?? interval, interval) <= QUICK;
+      const quick = interval < GAP && Math.min(work ?? interval, interval) <= quickLimit;
       this.#quickTime = quick ? this.#quickTime + interval : 0;
       if (this.#retried || this.#quickTime < RECOVERY_MS) return;
       this.#retried = true;
@@ -58,7 +91,7 @@ export class RunQuality {
     }
 
     const cost = costOf(interval, work);
-    this.#slow = cost >= SLOW ? this.#slow + 1 : 0;
+    this.#slow = cost >= slow ? this.#slow + 1 : 0;
     this.#slowTime = this.#slow > 0 ? this.#slowTime + cost : 0;
     if (this.#warm < WARM_FRAMES && this.#slowTime < WARM_SLOW_MS) {
       if (++this.#warm === WARM_FRAMES) this.#slow = this.#slowTime = 0;
@@ -73,17 +106,27 @@ export class RunQuality {
 /** The ski's sampling and pacing policy, around the meter's usual quality steps. */
 export class RunMeter extends FluidMeter {
   #relief = new RunQuality();
+  readonly #display: Display;
+  #lines = 720;
+  #frames = 0;
+  #total = 0;
+  #peak = 0;
+  #spareMs = 0;
   readonly software: boolean;
   spacing = MIN_SPACING;
 
   constructor(init: SceneInit, software = false) {
+    // Preserve the five published hint indices. The emergency resolutions are
+    // measured anew in each race and never written into the shared quality record.
+    const display = new Display();
     super('par-les-cornes', init.level, init.memory ?? null, [
-      { level: 'medium', ratio: 1, cost: 1 },
-      { level: 'low', ratio: 1, cost: 0.65, most: FRAME_BUDGET },
-      { level: 'low', ratio: 0.95, cost: 0.58, most: FRAME_BUDGET },
-      { level: 'low', ratio: 0.8, cost: 0.43, most: FRAME_BUDGET },
+      { level: 'medium', ratio: 1, cost: 1, get most() { return display.limit; } },
+      { level: 'medium', ratio: .84, cost: .72, get most() { return display.limit; } },
+      { level: 'low', ratio: .95, cost: .58, get most() { return display.limit; } },
+      { level: 'low', ratio: .8, cost: .43, get most() { return display.limit; } },
       { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
     ]);
+    this.#display = display;
     this.software = software;
     this.resetRelief();
   }
@@ -97,8 +140,13 @@ export class RunMeter extends FluidMeter {
   }
 
   get atFloor() { return this.ratio === LEAST_RATIO; }
+  get lines() { return this.#lines; }
+  get refreshHz() { return this.#display.hz; }
+  get budget() { return this.#display.budget; }
+  refresh(now: number) { this.#display.tick(now); }
 
   override begin() {
+    this.#display.reset();
     const resized = this.resetRelief();
     return super.begin() || resized;
   }
@@ -107,24 +155,58 @@ export class RunMeter extends FluidMeter {
     // Give the first picture room to finish. Quick work shortens the spacing
     // and gets the same chance to recover as a mid-race drop.
     this.spacing = this.software ? MAX_SPACING : MIN_SPACING;
-    return this.#relief.newRound(this.software);
+    this.#clearWindow();
+    const start = this.software ? 480 : 720;
+    const resized = this.#lines !== start;
+    this.#lines = start;
+    return this.#relief.newRound(this.software) || resized;
   }
 
   rewarm() {
     this.spacing = MIN_SPACING;
+    this.#clearWindow();
     this.#relief.warmUp();
+  }
+
+  #clearWindow() {
+    this.#frames = this.#total = this.#peak = this.#spareMs = 0;
+  }
+
+  /** Give up pixels quickly. Restore them only when the extra area fits with 15% to spare. */
+  #resize(interval: number, work?: number) {
+    const cost = costOf(interval, work);
+    // Exclude one hitch from each quarter-second sample. Alternating late and
+    // punctual frames still count against the budget.
+    this.#frames++;
+    this.#total += cost;
+    this.#peak = Math.max(cost, this.#peak);
+    let late = false;
+    if (this.#frames >= 3 && this.#total >= 250) {
+      late = this.#total - this.#peak > (this.#frames - 1) * this.#display.limit;
+      this.#frames = this.#total = this.#peak = 0;
+    }
+    const next = this.#lines + 120;
+    const spare = interval < GAP && (work ?? interval) * (next / this.#lines) ** 2 < .85 * this.budget;
+    this.#spareMs = spare ? this.#spareMs + interval : 0;
+    if (this.#lines > 480 && late) this.#lines -= 120;
+    else if (this.#lines < 720 && this.#spareMs >= 1000) this.#lines = next;
+    else return false;
+    this.#clearWindow();
+    return true;
   }
 
   override add(interval: number, work?: number) {
     if (this.image === 'belle' || !Number.isFinite(interval) || interval < 0) return false;
     if (work !== undefined && (!Number.isFinite(work) || work < 0)) return false;
-    // Without measured work, a turn that we deliberately skipped is not a slower frame.
-    const cost = work ?? (interval > this.spacing + SPARE_TURN && interval < GAP ? interval : undefined);
-    // Adding a whole turn to 25 ms misses the second refresh on a 60 Hz tablet.
-    if (cost !== undefined) this.spacing = !this.software && cost <= 50 ? 30 : Math.min(MAX_SPACING, Math.max(MIN_SPACING, cost + SPARE_TURN));
-    if (super.ratio === LEAST_RATIO) return work !== undefined && interval < GAP && super.add(work, work);
-    const action = this.#relief.add(interval, work);
-    if (action === 'resize') return true;
+    const cost = work ?? (interval < GAP ? interval : undefined);
+    if (cost !== undefined) this.spacing = cost >= MAX_SPACING ? MAX_SPACING : this.budget - this.#display.turn * .2;
+    // Without a fence, let the next callbacks reveal spare time instead of
+    // measuring our own 30 Hz pacing forever.
+    if (work === undefined && this.#lines < 720 && interval <= this.#display.limit) this.spacing = 0;
+    const resized = this.atFloor && this.#resize(interval, work);
+    if (super.ratio === LEAST_RATIO) return resized || (this.#lines === 720 && work !== undefined && interval < GAP && super.add(work, work));
+    const action = this.#relief.add(interval, work, 1.5 * this.budget, .5 * this.budget);
+    if (resized || action === 'resize') return true;
     if (action !== 'measure' || !super.add(interval, work)) return false;
     this.rewarm();
     return true;

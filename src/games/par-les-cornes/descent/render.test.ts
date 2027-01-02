@@ -44,7 +44,7 @@ it.each(['pause', 'new round', 'context restore', 'hidden tab', 'a backward cloc
   const { renderer, canvas, draw, named, advance } = atFloor();
   try {
     draw();
-    expect(canvas.width).toBe(47);
+    expect(canvas.width).toBe(480);
     expect(renderer.ready()).toBe(false);
     switch (moment) {
       case 'pause': renderer.interruptTiming(); break;
@@ -62,7 +62,7 @@ it.each(['pause', 'new round', 'context restore', 'hidden tab', 'a backward cloc
     expect(renderer.ready()).toBe(true);
     draw();
     expect(named('drawElementsInstanced')).toHaveLength(2);
-    expect(canvas.width).toBe(47);
+    expect(canvas.width).toBe(480);
   } finally {
     renderer.dispose();
   }

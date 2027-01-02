@@ -56,6 +56,7 @@ export class RunRenderer extends SteppedRenderer {
 
   /** Leave a spare turn at the floor, even when the clock cannot measure the work. */
   readyToDraw(now: number) {
+    this.meter.refresh(now);
     const elapsed = now - this.lastDrawn;
     return !this.meter.atFloor || this.lastDrawn === 0 || !(elapsed >= 0 && elapsed < this.meter.spacing);
   }
@@ -144,15 +145,16 @@ export class RunRenderer extends SteppedRenderer {
   }
 }
 
-/** The race owns the full canvas. On touch screens use the samples for resolution instead of MSAA. */
+/** Keep the canvas antialiased. A context can move between medium and low within one run. */
 export class RaceRenderer extends RunRenderer {
-  static override readonly beside = (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
-
   override pixelRatioFor(width: number, height: number, device: number) {
-    // Only the race scales down with the saved step. A single rider already has a small pixel budget.
-    const ratio = super.pixelRatioFor(width, height, device) * this.meter.ratio;
-    const short = Math.min(width, height);
-    if (this.meter.software || this.meter.image === 'belle' || short * device < 720) return ratio;
-    return Math.max(720 / short, Math.min(ratio, Math.sqrt(MOST_PIXELS / (width * height))));
+    const ratio = super.pixelRatioFor(width, height, device);
+    const short = Math.max(1, Math.min(width, height));
+    if (this.meter.image === 'belle') return Math.max(480 / short, ratio);
+    const full = Math.min(ratio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+    // A single rider has its own budget. Only the full race uses the stored hint and the temporary steps.
+    const normal = Math.max(full * this.meter.ratio, Math.min(full, 720 / short));
+    const desired = this.meter.atFloor ? Math.min(full, this.meter.lines / short) : normal;
+    return Math.max(480 / short, desired);
   }
 }
