@@ -6,7 +6,7 @@ export type Structure = [kind: string, x: number, z: number, width: number, dept
 export type Pack = [
   axis: string, walls: string, props: string, colours: number[][], fronts: Record<number, Front[]>,
   monuments: Structure[][], crossings: number[], water: Point[][], turns: [number, number, string][], precision: number,
-  elevations: [Point, Point, number, Front][][], bridges: number[],
+  elevations: [Point, Point, number, Front][][], bridges: number[], returns?: Point[][][],
 ];
 export type Sections = [Pack, ...[string, Pack[4]][]];
 export function assemble([road, ...blocks]: Sections): Pack {
@@ -47,7 +47,7 @@ function reader(text: string) {
   return { point, list, value };
 }
 
-export function unpack([axis, walls, props, colours, fronts, monuments, crossings, water, turns, precision, elevations, bridges]: Pack) {
+export function unpack([axis, walls, props, colours, fronts, monuments, crossings, water, turns, precision, elevations, bridges, returns = []]: Pack) {
   const a = reader(axis), b = reader(walls), p = reader(props);
   let width = 0, high = 0;
   const road = a.list((): Axis => {
@@ -66,5 +66,5 @@ export function unpack([axis, walls, props, colours, fronts, monuments, crossing
     return { rings, height, rise, wall, roof, floors: flags >> 1, ordinary: !!(flags & 1), fronts: fronts[id++] };
   });
   const street = p.list((): Prop => ({ at: p.point(precision || 5), kind: p.value(), height: p.value(), angle: p.value() }));
-  return { road, houses, street, monuments, crossings, water, turns, elevations, bridges };
+  return { road, houses, street, monuments, crossings, water, turns, elevations, bridges, returns };
 }

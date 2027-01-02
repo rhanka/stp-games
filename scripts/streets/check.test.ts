@@ -2,7 +2,10 @@ import { expect, it } from 'vitest';
 import { check } from './check.mjs';
 import { pack, sections } from './pack.mjs';
 import { verify } from './verify.mjs';
-import { assemble, type Pack, type Sections, unpack } from '../../src/games/degringolade/parts/streets/layout';
+import { Mason } from '../../src/cities/mason';
+import { MODEL_FLOATS } from '../../src/cities/engine';
+import { assemble, type Pack, type Point, type Sections, unpack } from '../../src/games/degringolade/parts/streets/layout';
+import { returnsBetween } from '../../src/games/degringolade/parts/streets/monument';
 
 const rectangle = (x: number, z: number, w: number, h: number) =>
   [[x, z], [x + w, z], [x + w, z + h], [x, z + h], [x, z]];
@@ -24,6 +27,20 @@ it('round trips party walls and open courts in street format v1', () => {
   const data = sample();
   expect(check(data).partyWalls).toBe(1);
   expect(verify(data, unpack(pack(data) as Pack)).wall).toBeCloseTo(0);
+});
+
+it('joins the gallery above the arches and supports the corner down to the ground', () => {
+  const m = new Mason();
+  const ring: Point[] = [[0, 0], [1, 0], [5, 0], [8, 0], [8, 4], [0, 4]];
+  const faces: Pack[10][number] = [0, 3].map(i =>
+    [ring[i + 1], ring[i], 0xddccbb, [i, [1], [1], [0, 6, 12], 'f', [], [], -1, '-']]);
+  returnsBetween({ m }, [ring], faces, [['arch', 3, 2, 4, 2, 6, 0, 0, 0xddccbb, 3, 4]], 1);
+  const { vertices } = m.model();
+  const heights = (x: number) => Array.from(vertices.filter((_, i) =>
+    i % MODEL_FLOATS === 1 && vertices[i - 1] === x && vertices[i + 1] === 0));
+  expect(Math.min(...heights(1))).toBe(7);
+  expect(Math.max(...heights(1))).toBe(13);
+  expect(Math.min(...heights(5))).toBe(1);
 });
 
 it('keeps mapped and estimated storeys distinct through the road and building sections', () => {

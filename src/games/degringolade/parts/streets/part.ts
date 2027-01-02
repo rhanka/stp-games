@@ -9,7 +9,7 @@ import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
 import { unpack, type Axis, type Pack, type Point } from './layout';
 import { camera, measure } from './line';
-import { piece } from './monument';
+import { piece, returnsBetween } from './monument';
 import { kerbEnds, prop, street } from './street';
 
 const stone = hex(0xaaa499), dark = hex(0x354157);
@@ -42,7 +42,7 @@ const daylight: Theme = {
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
 export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typical ? 'B' : 'A'): Part {
-  const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges } = unpack(data);
+  const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges, returns } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
   const { x, z, high, length, half, wayX, wayZ } = path;
   const ground = Math.min(0, ...high);
@@ -104,6 +104,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
     }),
     monuments: Object.fromEntries(monuments.map((parts, i) => [i, (site: Site) => {
       for (const p of parts) piece(site, p, place.landmarks[i].y);
+      if (returns[i]?.length) returnsBetween(site, returns[i], elevations[i], parts, place.landmarks[i].y);
       for (const [a, b, colour, front] of elevations[i]) {
         const y = place.landmarks[i].y, h = front[3].at(-1)!;
         const at = ([x, z]: Point, dy: number) => [x, y + dy, z] as const;

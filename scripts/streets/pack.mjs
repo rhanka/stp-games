@@ -114,7 +114,12 @@ function project(data,precision,breaks=[]) {
     [b.footprint[f.edge+1],b.footprint[f.edge],parseInt(b.materials[0],16),front(f)]));
   const bridges=(street.bridges??[]).flatMap(bridge=>route.ways.filter(w=>bridge.courseWays.includes(w.id))
     .flatMap(w=>Array.from({length:w.to-w.from},(_,i)=>at(w.from+i))));
-  return [a.text(),b.text(),p.text(),colours,fronts,landmarks,(route.crossings??[]).map(at),street.water??[],turnsOf(route),precision??0,elevations,bridges];
+  const packet=[a.text(),b.text(),p.text(),colours,fronts,landmarks,(route.crossings??[]).map(at),street.water??[],turnsOf(route),precision??0,elevations,bridges];
+  // A compound with separated photo readings also needs the mapped
+  // returns between those readings, up to their common eaves.
+  if(elevations.some(f=>f.length))packet.push(monuments.filter(b=>b.parts?.length)
+    .map(b=>b.faces?.length?rings(b).map(r=>r.slice(0,-1)):[]));
+  return packet;
 }
 
 // Simplifying one facade can move it across a close neighbour. Retain the

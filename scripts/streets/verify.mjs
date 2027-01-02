@@ -64,6 +64,7 @@ export function verify(data,decoded) {
   const monuments=data.monuments.filter(b=>b.parts?.length);
   assert.equal(decoded.monuments.length,monuments.length,'lost landmark');
   monuments.forEach((b,i)=>{
+    if(b.faces?.length)assert.deepEqual(decoded.returns[i],rings(b).map(r=>r.slice(0,-1)),'monument returns');
     assert.deepEqual(decoded.elevations[i],(b.faces??[]).map(f=>[b.footprint[f.edge+1],b.footprint[f.edge],parseInt(b.materials[0],16),
       [f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]]),'monument elevation');
     assert.equal(b.parts.length,decoded.monuments[i].length,'missing architectural piece');

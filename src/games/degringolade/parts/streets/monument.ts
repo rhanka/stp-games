@@ -1,6 +1,33 @@
-import { dim, hex, type V } from '../../../../cities/mason';
+import { cap, dim, hex, type V } from '../../../../cities/mason';
 import type { Site } from '../../../../cities/street';
-import type { Structure } from './layout';
+import type { Pack, Point, Structure } from './layout';
+
+/** Join the isolated, measured elevations without covering their windows
+ * or closing the arches beneath the gallery. Keep every mapped recess. */
+export function returnsBetween({ m }: Pick<Site, 'm'>, rings: Point[][], fronts: Pack[10][number], parts: Structure[], y: number) {
+  const [, , code, [, , , levels]] = fronts[0];
+  const colour = hex(code), h = levels.at(-1)!;
+  const edges = fronts.map(f => f[3][0]);
+  const first = Math.min(...edges), last = Math.max(...edges);
+  const arches = parts.filter(([kind]) => kind === 'arch');
+  m.use('felt');
+  for (const ring of rings) ring.forEach(([x, z], i) => {
+    if (ring === rings[0] && edges.includes(i)) return;
+    const [u, v] = ring[(i + 1) % ring.length];
+    // Only lift the wall in front of the recessed arches. One of the
+    // photographed edges continues around the corner beyond the arcade.
+    let foot = y;
+    if (ring === rings[0] && i > first && i < last) {
+      for (const [, a, b, w, , height, base, angle] of arches) {
+        const t = angle * Math.PI / 180;
+        const along = ((x + u) / 2 - a) * Math.cos(t) + ((z + v) / 2 - b) * Math.sin(t);
+        if (Math.abs(along) <= w / 2) foot = y + base + height;
+      }
+    }
+    m.face(colour, [v - z, 0, x - u], [x, foot, z], [u, foot, v], [u, y + h, v], [x, y + h, z]);
+  });
+  cap(m, rings, y + h, colour);
+}
 
 /** A landmark is a list of ordinary solids, with an open barrel through each arch. */
 export function piece({ m, detail }: Site, [kind, x, z, w, d, h, y, angle, code, opening, rise]: Structure, ground: number) {
