@@ -87,8 +87,23 @@ export function inputs(dir,data){
     for(const o of [...buildings,...monuments,...props])assert(versions.has(o.id+'@'+o.version),'OSM revision '+o.id);
     map={bytes,versions:versions.size};
   }
-  assert(map.bytes+photos.photoBytes<=60000000,'combined download budget');
-  return {...map,...photos};
+  const third=join(dir,'refs/third'),register=join(third,'REGISTER.json');
+  let extraBytes=0;
+  if(existsSync(register)){
+    const {photos:extra,maps}=JSON.parse(readFileSync(register));
+    for(const ref of [...extra,...maps]){
+      const file=readFileSync(join(third,ref.file));
+      assert.equal(hash(file),ref.sha256,'supplement '+ref.file);
+      assert.equal(file.length,ref.bytes);
+      assert(ref.address&&ref.licence,'source and licence '+ref.file);
+      if(extra.includes(ref)){
+        assert(ref.author&&ref.date&&ref.buildings.length&&size(file)<=1600,'photograph '+ref.key);
+      }else assert(JSON.parse(file).license.includes('opendatacommons.org/licenses/odbl/1-0/'));
+      extraBytes+=file.length;
+    }
+  }
+  assert(map.bytes+photos.photoBytes+extraBytes<=60000000,'combined download budget');
+  return {...map,...photos,extraBytes};
 }
 
 // Never refresh a version-pinned course during compilation.
