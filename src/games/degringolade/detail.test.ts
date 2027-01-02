@@ -24,11 +24,17 @@ for (const id of ['etoile', 'opera'] as const) {
   const track = buildTrack(part.circuit);
 
   it(id + ' only loads the requested local study and retains both control views', async () => {
-    const local = (query: string) => localReview(query).sites(name, base);
+    let loaded = 0;
+    const local = (query: string) => localReview(query).sites(name, base, () => {
+      loaded++;
+      return import('./detail/load');
+    });
     expect(await local('')).toBe(base);
     expect(await local('paris=' + (id === 'etoile' ? 'opera' : 'etoile'))).toBe(base);
     for (const mode of ['A', 'B']) expect(await local('paris=' + id + '&facade=' + mode)).toBe(base);
+    expect(loaded).toBe(0);
     const study = await local('paris=' + id);
+    expect(loaded).toBe(1);
     expect(study.house).toBeDefined();
     expect(study.paving?.(id === 'etoile' ? 550 : 1200)).toBe(id === 'etoile' ? 'fan' : 'square');
   });

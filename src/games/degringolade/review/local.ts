@@ -20,9 +20,9 @@ export function localReview(search = globalThis.location?.search) {
   } : undefined;
   return {
     choice, night, typical,
-    async sites(id: string, base: Sites) {
+    async sites(id: string, base: Sites, load: () => Promise<typeof import('../detail/load')>) {
       if (facade === 'A' || facade === 'B' || id !== 'paris-' + key || (!choice && key !== 'etoile')) return base;
-      const { detail } = await import('../detail/load');
+      const { detail } = await load();
       return detail(key, base);
     },
     etoile: key === 'etoile' && (facade === 'A' || facade === 'B') ? facade === 'B' : undefined,

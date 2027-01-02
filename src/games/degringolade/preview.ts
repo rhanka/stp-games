@@ -17,5 +17,9 @@ export const mapCredit = texts.streets.credit + (review?.credit ?? '');
 
 /** The public build has no import path to unapproved measurements or models. */
 export async function reviewSites(id: string, base: import('./parts/streets/part').Sites) {
-  return review?.sites(id, base) ?? base;
+  // Fold the import itself out of production before Vite adds its preload helper.
+  if (typeof __KART_REVIEW__ !== 'undefined' && __KART_REVIEW__ && review) {
+    return review.sites(id, base, () => import('./detail/load'));
+  }
+  return base;
 }
