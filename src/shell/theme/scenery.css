@@ -569,7 +569,7 @@ body:has(.page) {
   overflow: auto;
   overscroll-behavior-y: auto;
   scroll-padding-block: .5rem;
-  margin-inline: .5rem; /* Leave the page itself reachable beside a dense scene. */
+  clip-path: inset(0 .5rem); /* Leave the page reachable at the edges without narrowing the scene. */
 }
 
 .g-start .g-bar > :first-child {
