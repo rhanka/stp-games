@@ -68,6 +68,21 @@ function panel(site: Site, f: ReturnType<typeof frame>, u: number, w: number, d:
 
 export default (base: Sites): Sites => ({
   ...base,
+  banks(add, road) {
+    base.banks?.(add, road);
+    // Saint-Pierre de Chaillot. Only the skyline above the mapped envelope.
+    // P200s gives the side of the tower. Roof heights and setbacks are estimates.
+    add([283, 710], ({ m }) => {
+      m.use('felt');
+      m.box(limestone, [282.5, 27.7, 711.1], [8.4, 21, 8.4], -.197);
+      m.turn(limestone, [282.5, 38.1, 711.1], [[4.2, 0], [3.9, 2.2], [0, 4.1]], 8);
+      m.use('satin');
+      m.turn(seam, [263, 18, 697], [[9, 0], [8, 4.5], [5, 7.3], [0, 8.1]], 8);
+      for (const i of sides) for (const j of sides) {
+        m.turn(seam, [263 + 9 * i + 1.8 * j, 18, 697 + 9 * j - 1.8 * i], [[4.35, 0], [3, 2.8], [0, 3.9]], 8);
+      }
+    });
+  },
   sites: base.sites.map(mark => ({ ...mark, detailedTo: 166,
     draw(site, y, parts, rings, fronts) {
       mark.draw(site, y, parts, rings, fronts);
