@@ -8,21 +8,17 @@ sons, est sous licence Apache 2.0 (LICENSE-APACHE). Le tableau
 « Engine inventory » de SPLIT.md énumère les fichiers du moteur. Les
 paquets installés conservent les licences indiquées dans NOTICE.
 
-16987231 Canada Inc. place ses effets sonores et ses musiques pour les jeux
-sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale
-4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence
-couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et
-les paramètres qui déterminent le son, où que ces éléments soient définis.
-Le code qui définit un son dans un fichier réservé par la licence des jeux
-demeure régi par cette dernière. Le code du moteur sonore réutilisable est
-sous licence Apache 2.0.
-Voir la section « Sound and music inventory » de SPLIT.md.
+16987231 Canada Inc. place ses effets sonores, ses musiques, ses modèles
+3D et ses décors des rues de Paris issus de la carte sous licence Creative
+Commons Attribution – Pas d’Utilisation Commerciale 4.0 International
+(CC BY-NC 4.0, texte dans LICENSE-SOUNDS). Cette licence couvre le son,
+ses notes et paramètres, les formes et l’aspect des modèles, même dans un
+fichier mixte. Le code de modélisation et du moteur sonore relève
+d’Apache 2.0. La base cartographique adaptée d’OpenStreetMap reste sous
+ODbL 1.0. Voir SPLIT.md pour le détail et les exceptions.
 
-La licence des jeux autorise expressément l’utilisation des effets sonores
-et des musiques de la société dans le cadre du jeu gratuit permis,
-y compris sur la borne gratuite d’un café, accessible de la même façon
-aux personnes qui n’achètent rien. Cette
-permission est indépendante de la licence CC BY-NC 4.0.
+La permission de jeu gratuit de la licence des jeux s’applique aussi à
+ces œuvres indépendamment de la licence CC BY-NC 4.0.
 
 Source non vérifiée
 
@@ -83,21 +79,18 @@ hosting and arcade products built with the engine and your own content.
   Elsewhere          The listed shared helpers, engineering manuals,
                      unit tests, browser-test tools and scripts.
 
-SOUND EFFECTS AND MUSIC  |  CC BY-NC 4.0  |  LICENSE-SOUNDS
+SOUNDS AND PARIS SCENERY  |  CC BY-NC 4.0  |  LICENSE-SOUNDS
 
-16987231 Canada Inc. licenses its sound effects and music for the games under
-Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
-4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
-rendered audio and the notes and parameters that define how they sound,
-wherever they are defined. Implementation code that defines a sound in a
-file reserved under the games licence stays under the games licence. The
-reusable sound engine code is under Apache 2.0.
-See “Sound and music inventory” in SPLIT.md.
+16987231 Canada Inc. licenses its sound effects, music, Paris street models
+and map-based scenery under Creative Commons Attribution-NonCommercial
+4.0 International (CC BY-NC 4.0, text in LICENSE-SOUNDS). This covers
+rendered audio, notes and sound parameters, model shapes and appearance,
+including in mixed files. The modeling and sound engine code is under
+Apache 2.0. The adapted OpenStreetMap database remains under ODbL 1.0.
+See SPLIT.md for the inventory and exceptions.
 
-The games licence expressly allows use of the company’s sound effects and
-music as part of authorized free play, including a café’s own free station
-open equally to people who buy nothing. This permission is independent of
-CC BY-NC 4.0.
+The games licence also permits the use of these works in authorized
+free play, independently of CC BY-NC 4.0.
 
 GAMES  |  STP Games Free Play Licence 1.0
 Texte français : LICENCE-JEUX.fr.md. English text: LICENSE-GAMES.
@@ -107,7 +100,7 @@ one that favours you.
   src/games/**                  Each game's implementation, rules as
                                 expressed, levels, scenarios, text,
                                 names, pictures and fixtures, subject to the
-                                sound licensing and upstream exceptions in SPLIT.md.
+                                sound, Paris and upstream exceptions in SPLIT.md.
   src/boards/, src/grids/,      Family gameplay, deals, solvers, scoring,
   src/narrative/, src/patience/, illustrations and tests, subject to the
   src/platform/, src/shadows/,  short engine and upstream lists.

@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
 import { maps } from './selectionMaps';
+import { assemble, unpack, type Sections } from './parts/streets/layout';
+import road from './parts/streets/data/etoile0.json';
+import walls from './parts/streets/data/etoile1.json';
 
 // Lap lengths and simplified centre lines sampled from the race tracks. Paris data retain the credit in texts.ts.
 const original = {
@@ -11,8 +14,27 @@ const original = {
 };
 
 it('recovers every original preview line, start and length', () => {
-  expect(maps).toEqual(original);
+  const { 'paris-etoile': star, ...existing } = maps;
+  expect(existing).toEqual(original);
+  expect(star.length).toBe(2076);
   for (const { line, start } of Object.values(maps)) {
     expect(line.split(' ')[0].replace(',', ' ')).toBe(start);
   }
+});
+
+it('draws Étoile from the actual starting line and road at 25 metre intervals', () => {
+  const axis = unpack(assemble([road, walls] as unknown as Sections)).road;
+  const points = [];
+  let distance = 0;
+  for (let i = 1; i < axis.length; i++) {
+    const [a, b] = axis[i - 1], [c, d] = axis[i];
+    const length = Math.hypot(c - a, d - b);
+    for (; distance < length; distance += 25) {
+      const x = a + (c - a) * distance / length - 192;
+      const z = b + (d - b) * distance / length - 342;
+      points.push([Math.round(120 + .2 * z + .1 * x), Math.round(96 + .1 * z - .2 * x)]);
+    }
+    distance -= length;
+  }
+  expect(maps['paris-etoile'].line).toBe(points.map(p => p.join(',')).join(' '));
 });

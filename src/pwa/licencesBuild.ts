@@ -368,7 +368,7 @@ function renderHtml(language: Language, materials: BuiltMaterials): string {
     ['LICENCE-JEUX.fr.txt', fr ? 'Licence de jeu gratuit STP Games 1.0 (français)' : 'STP Games Free Play Licence 1.0 (French)'],
     ['LICENSE-GAMES.txt', fr ? 'STP Games Free Play Licence 1.0 (anglais)' : 'STP Games Free Play Licence 1.0 (English)'],
     ['LICENSE-APACHE.txt', fr ? 'Apache License, Version 2.0 (LICENSE-APACHE)' : 'Apache License, Version 2.0 (LICENSE-APACHE)'],
-    ['LICENSE-SOUNDS.txt', fr ? 'CC BY-NC 4.0 — effets sonores et musiques (LICENSE-SOUNDS)' : 'CC BY-NC 4.0 — sound effects and music (LICENSE-SOUNDS)'],
+    ['LICENSE-SOUNDS.txt', fr ? 'CC BY-NC 4.0 — sons, musiques et décors de Paris (LICENSE-SOUNDS)' : 'CC BY-NC 4.0 — sounds, music and Paris scenery (LICENSE-SOUNDS)'],
     ['CC-BY-4.0.txt', fr ? 'CC BY 4.0 — texte juridique général, le même pour toutes les œuvres sous cette licence (CC-BY-4.0)' : 'CC BY 4.0 — general legal code, the same for every work under this licence (CC-BY-4.0)'],
     ['NOTICE.txt', fr ? 'Avis complets et mentions de tiers (NOTICE)' : 'Complete notices and third-party attributions (NOTICE)'],
     ['SPLIT.txt', fr ? 'Inventaire des fichiers par licence (SPLIT.md)' : 'File-by-file licence inventory (SPLIT.md)'],
@@ -409,8 +409,8 @@ function renderHtml(language: Language, materials: BuiltMaterials): string {
 
     <h2 id="${ids.games}">${escapeHtml(fr ? '1. Licences STP Games' : '1. STP Games licences')}</h2>
     <p>${escapeHtml(fr
-      ? 'Cette version réunit trois licences pour les éléments de 16987231 Canada Inc. : le moteur réutilisable sous Apache 2.0 (LICENSE-APACHE), les effets sonores et musiques sous CC BY-NC 4.0 (LICENSE-SOUNDS, avec permission expresse d’usage dans le cadre du jeu gratuit permis), et les jeux sous la Licence de jeu gratuit STP Games 1.0 (LICENCE-JEUX.fr.md / LICENSE-GAMES). Les versions jusqu’à la 0.2.194 incluse ont été publiées sous MIT à la racine du dépôt.'
-      : 'This release combines three licences for material owned by 16987231 Canada Inc.: the reusable engine under Apache 2.0 (LICENSE-APACHE), company sound effects and music under CC BY-NC 4.0 (LICENSE-SOUNDS, with an express free-play permission under the games licence), and the games under the STP Games Free Play Licence 1.0 (LICENSE-GAMES / LICENCE-JEUX.fr.md). Versions up to and including 0.2.194 were published under MIT at the repository root.')}</p>
+      ? 'Cette version réunit trois licences pour les éléments de 16987231 Canada Inc. : le moteur réutilisable sous Apache 2.0 (LICENSE-APACHE), les sons, musiques et décors de Paris sous CC BY-NC 4.0 (LICENSE-SOUNDS, avec permission expresse d’usage dans le cadre du jeu gratuit permis), et les jeux sous la Licence de jeu gratuit STP Games 1.0 (LICENCE-JEUX.fr.md / LICENSE-GAMES). Les versions jusqu’à la 0.2.194 incluse ont été publiées sous MIT à la racine du dépôt.'
+      : 'This release combines three licences for material owned by 16987231 Canada Inc.: the reusable engine under Apache 2.0 (LICENSE-APACHE), sounds, music and Paris scenery under CC BY-NC 4.0 (LICENSE-SOUNDS, with an express free-play permission under the games licence), and the games under the STP Games Free Play Licence 1.0 (LICENSE-GAMES / LICENCE-JEUX.fr.md). Versions up to and including 0.2.194 were published under MIT at the repository root.')}</p>
     ${detailBlock(fr ? 'Lire la Licence de jeu gratuit STP Games 1.0 (LICENCE-JEUX.fr.md)' : 'Read the STP Games Free Play Licence 1.0 (LICENSE-GAMES)', gamesText)}
     ${detailBlock(fr ? 'Lire la carte des licences (LICENSE)' : 'Read the licence map (LICENSE)', mapText)}
     ${detailBlock(fr ? 'Lire Apache License, Version 2.0 (LICENSE-APACHE)' : 'Read Apache License, Version 2.0 (LICENSE-APACHE)', apacheText)}
@@ -477,7 +477,8 @@ ${packageItems}
     </ul>
     ${detailBlock(fr ? 'Texte juridique général CC BY 4.0 (CC-BY-4.0.txt)' : 'General CC BY 4.0 legal code (CC-BY-4.0.txt)', ccByText)}
 
-    <h2 id="${ids.paris}">${escapeHtml(fr ? '2.5 Données géographiques — circuit de Paris' : '2.5 Geographic data — Paris circuit')}</h2>
+    <h2 id="${ids.paris}">${escapeHtml(fr ? '2.5 Données géographiques de Paris' : '2.5 Paris geographic data')}</h2>
+    <p>${fr ? 'L’Étoile · © les contributeurs d’OpenStreetMap' : 'Étoile · © OpenStreetMap contributors'} · ODbL 1.0 · openstreetmap.org/copyright</p>
     <p>${escapeHtml(fr
       ? 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté (utilisées dans Gomme brûlée et ses variantes de Paris).'
       : 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted (used in Burnt Rubber and its Paris variants).')}</p>

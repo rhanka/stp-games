@@ -79,7 +79,8 @@ export function gameCatalogue(): CataloguePlugin {
         const one = await (made[language] ??= theme().then((file) => make(file, language)));
         // Once: the games are the same in both languages.
         if (isFirst && language === 'fr') for (const words of one.unsaid) this.warn(words);
-        for (const file of one.files) this.addWatchFile(file);
+        // The runner's virtual CSS placeholder has no file for the dev server to resolve.
+        for (const file of one.files) if (!file.startsWith('\0')) this.addWatchFile(file);
         return one;
       };
       const shelves = async () => {

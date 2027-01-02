@@ -7,6 +7,8 @@ import { recordSolid } from '../../shell/build/solids';
 import { otherSettings } from '../../shell/gameSelection';
 import { planStart } from '../../shell/startPlan';
 import game from './index';
+import * as preview from './preview';
+import { localReview } from './review/local';
 import './later';
 import { LATER } from './ways';
 import { PARIS } from '../../cities/places/paris';
@@ -103,9 +105,9 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
-  it('offers four circuits and keeps the Paris looks available after any race', () => {
+  it('offers the exact circuit list and keeps the Paris looks available after any race', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
-    expect(values).toEqual({ mode: 'classic sprint', circuit: 'paris plage jungle col', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    expect(values).toEqual({ mode: 'classic sprint', circuit: 'paris plage jungle col paris-etoile', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
     for (const key of ['circuits', 'looks', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
     for (const circuit of Object.keys(fr.circuits)) {
       const options = { circuit };
@@ -132,9 +134,14 @@ describe('degringolade', () => {
     expect(blue).toBeGreaterThan(red);
   });
 
-  it('uses the night sky on the real race page when requested for a capture', () => {
+  it('uses the night sky only in the local capture preview', () => {
     vi.stubGlobal('location', new URL('https://example.test/?debug=kart-race-night#/jeu/course'));
+    const local = vi.spyOn(preview, 'review', 'get');
     try {
+      const day = createRecordingRenderer3D({ level: 'plain' });
+      day.record(start());
+      expect(day.look!.background![0]).toBeGreaterThan(0.7);
+      local.mockReturnValue(localReview());
       const r3 = createRecordingRenderer3D({ level: 'plain' });
       r3.record(start());
       const [red, green, blue] = r3.look!.background!;
@@ -142,6 +149,7 @@ describe('degringolade', () => {
       expect(blue).toBeGreaterThan(green);
       expect(green).toBeGreaterThan(red);
     } finally {
+      local.mockRestore();
       vi.unstubAllGlobals();
     }
   });

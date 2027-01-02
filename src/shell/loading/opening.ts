@@ -1,9 +1,10 @@
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { GameModule } from '../../core/contract';
+import { preparePart } from '../../core/parts';
 import { type Library, SILENCE } from '../../pwa/library';
 import type { GameCard } from '../catalogue/card';
 import { keepBoxes } from '../../pwa/update';
-import { hasPart, loadGame, loadPart } from '../games';
+import { hasPart, loadGame, loadPart, openedPart } from '../games';
 import { library } from '../library';
 import { hasRecordedVoice, loadExhibit, loadImageControls, loadRecordedVoice, loadRest, loadWinBar } from '../loadRest';
 
@@ -25,7 +26,7 @@ export type PartOpening = 'waiting' | 'loading' | 'open' | 'broken';
  */
 export function createOpenings(
   games: Pick<Library, 'ensure' | 'isLarge' | 'isReady'>, load: (card: GameCard) => Promise<GameModule>,
-  parts: { has(id: string, value: string): boolean; load(id: string, value: string): Promise<void> },
+  parts: { has(id: string, value: string): boolean; load(id: string, value: string): Promise<void | boolean> },
 ) {
   const states = new Map<string, Signal<Opening>>();
   const stateOf = (id: string) => {
@@ -74,8 +75,8 @@ export function createOpenings(
       return;
     }
     try {
-      await parts.load(id, value);
-      state.value = 'open';
+      const ready = await parts.load(id, value);
+      state.value = ready === false ? 'waiting' : 'open';
     } catch (error) {
       console.error(error);
       state.value = 'broken';
@@ -120,6 +121,15 @@ export function createOpenings(
   };
 }
 
+// The standard form, visual chooser and next race must all wait for the same sections.
+async function loadReadyPart(id: string, value: string): Promise<boolean> {
+  const part = await loadPart(id, value);
+  return preparePart(part, async name => {
+    await openings.askPart(id, name);
+    return openedPart(id, name);
+  });
+}
+
 export const openings = createOpenings(library, async (card) => {
   // The page of a game, its round and its tutorial are among the files that it has just been given.
   const [module] = await Promise.all([loadGame(card), loadRest()]);
@@ -131,4 +141,4 @@ export const openings = createOpenings(library, async (card) => {
   ]);
   keepBoxes();
   return module;
-}, { has: hasPart, load: loadPart });
+}, { has: hasPart, load: loadReadyPart });

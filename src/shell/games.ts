@@ -52,11 +52,13 @@ async function loadWithWords<T>(code: Awaited<ReturnType<typeof codeOf>>, id: st
 export const openedPart = (id: string, value: string): unknown => parts.get(`${id}/${value}`);
 export const hasPart = (id: string, value: string): boolean => parts.has(`${id}/${value}`);
 /** Loads one part of a game, whose files must be there. It needs the code of the game, so the texts of both. */
-export async function loadPart(id: string, value: string): Promise<void> {
-  if (hasPart(id, value)) return;
+export async function loadPart(id: string, value: string): Promise<unknown> {
+  if (hasPart(id, value)) return openedPart(id, value);
   const code = await codeOf(id);
   await Promise.all([loadWords(code, id), loadWords(code, `${id}/${value}`)]);
-  parts.set(`${id}/${value}`, await insist(code.parts[pathOf(id, `parts/${value}.ts`)]));
+  const part = await insist(code.parts[pathOf(id, `parts/${value}.ts`)]);
+  parts.set(`${id}/${value}`, part);
+  return part;
 }
 
 /**
@@ -74,5 +76,12 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
-  return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
+  // The catalogue is built without a browser. Local review choices exist only in the running game.
+  const details = { ...module.meta, ...meta };
+  if (__KART_REVIEW__) details.parts = module.meta.parts;
+  if (selection?.panelOnly && !selection.ready.peek()) {
+    const { panelOnly } = selection;
+    details.options = details.options?.filter(option => !panelOnly.includes(option.id));
+  }
+  return withParts({ ...module, later, selection, meta: details }, (value) => parts.get(`${meta.id}/${value}`));
 }
