@@ -14,7 +14,11 @@ export interface Plot {
   readonly sides: readonly number[];
 }
 /** Something that this place alone has: its name in `monuments`, its foot, and the pieces of the circuit from where one sees it. */
-export interface Landmark { readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly from: readonly number[] }
+export interface Landmark {
+  readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly from: readonly number[];
+  /** Narrow sight lines to a distant skyline may occupy only part of a piece. */
+  readonly spans?: readonly (readonly number[])[];
+}
 export type Monument = (site: Site, foot: V) => void;
 
 export interface Place {

@@ -265,7 +265,13 @@ export class City {
     seen.sort((a, b) => b.away - a.away);
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
-    const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
+    const others = landmarks.reduce((sum, { from, x, z }, i) => {
+      if (!from.includes(piece)) return sum;
+      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
+      const key = this.monumentKey(i, detail, this.wet);
+      if (this.exact && !this.sizes.has(key)) this.make(this.monument(i, detail, this.wet));
+      return sum + sizeOf(key);
+    }, sizeOf(this.farKey()));
     let total = LIGHTS + (this.place.reserve ?? 0) + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
@@ -309,8 +315,8 @@ export class City {
       const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
       show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
-    place.landmarks.forEach(({ from, x, z }, i) => {
-      if (!from.includes(piece)) return;
+    place.landmarks.forEach(({ from, x, z, spans }, i) => {
+      if (!from.includes(piece) || (spans && !spans.some(([a, b]) => s >= a && s <= b))) return;
       const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
