@@ -22,6 +22,14 @@ let root = OLD,
   interrupted = false;
 const oldAssets = new Set(fs.readdirSync(path.join(OLD, 'assets')));
 const fewNewAssets = fs.readdirSync(path.join(NEW, 'assets')).filter((name) => !oldAssets.has(name)).length <= 8;
+// A large game comes to the device only when the player asks: the published lists name them.
+const packs = fs
+  .readdirSync(path.join(NEW, 'assets'))
+  .filter((name) => /^packs-.*\.json$/.test(name))
+  .flatMap((name) => JSON.parse(fs.readFileSync(path.join(NEW, 'assets', name), 'utf8')).games);
+if (!packs.length) throw new Error('No list of games in the new site');
+const largeGames = new Set(packs.filter((pack) => pack.large).map((pack) => pack.id));
+console.log('Games downloaded on request:', [...largeGames].join(', ') || 'none');
 const gz = new Map();
 const asked = [];
 const server = http.createServer((q, r) => {
@@ -239,10 +247,41 @@ try {
   const ids = list.map(([id]) => id);
   const names = new Map(list);
   const bad = [];
+  const large = ids.filter((id) => largeGames.has(id));
+  const downloadOf = (p) => p.getByRole('button', { name: /^(Télécharger|Reprendre) \(/ });
   for (const id of ids) {
+    if (largeGames.has(id)) continue;
     const ok = await open(b, id, false);
     const h = await b.locator('h1').first().textContent();
     if (!ok || !h.includes(names.get(id))) bad.push([id, h]);
+  }
+  // Offline, a large game that is not on the device says so. Downloaded once, it opens offline after a reload.
+  for (const id of large) {
+    await b.evaluate((h) => {
+      location.hash = h;
+    }, `#/jeu/${id}`);
+    const offered = await downloadOf(b).waitFor({ timeout: 15000 }).then(
+      () => true,
+      () => false,
+    );
+    check(`large game ${id}: offline and not downloaded, its page offers the download`, offered);
+    mode = 'on';
+    if (offered) await downloadOf(b).tap();
+    const came =
+      offered &&
+      (await b
+        .getByRole('button', { name: 'Jouer', exact: true })
+        .waitFor({ timeout: 120000 })
+        .then(
+          () => true,
+          () => false,
+        ));
+    check(`large game ${id}: downloaded on request`, came);
+    mode = 'off';
+    await b.reload();
+    const stays = came && (await open(b, id, false));
+    const h = await b.locator('h1').first().textContent();
+    if (!stays || !h.includes(names.get(id))) bad.push([id, h]);
   }
   check(
     `all games offline after the update: ${ids.length - bad.length} of ${ids.length} offer "Jouer"`,

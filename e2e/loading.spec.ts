@@ -527,6 +527,7 @@ test.describe('without a connection', () => {
   test.use({ networkErrors: true });
 
   test('par-les-cornes keeps its rider chooser and race offline after downloading', async ({ page, context }) => {
+    test.setTimeout(150_000);
     await page.goto('./#/jeu/par-les-cornes');
     const play = button(page, 'Jouer');
     await downloadGame(page, play);
@@ -539,7 +540,8 @@ test.describe('without a connection', () => {
     await expect(page.locator('.cornes-stage')).toBeVisible();
     await expect(page.locator('.cornes-rider-line h2')).toHaveText('Sacha');
     await page.locator('[data-round-confirm]').tap();
-    await expect(page.locator('.play-body .status')).toHaveText(racingFr);
+    // Its countdown advances with the frames drawn: see `started` above.
+    await expect(page.locator('.play-body .status')).toHaveText(racingFr, { timeout: 60_000 });
   });
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
