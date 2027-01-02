@@ -2,17 +2,23 @@ import { SteppedRenderer } from '../../../gl3d/stepped';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
-import type { Quality } from '../../../gl3d/quality';
+import { costOf, type Quality } from '../../../gl3d/quality';
+
+const LEAST_RATIO = 0.375;
+const VERY_SLOW = 80; // ms of frame work, long enough to miss even a 30 Hz screen twice
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
+  #slowFrames = 0;
+  #limited = false;
+
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     super(gl, { ...init, level: init.level === 'low' ? 'low' : 'medium', name: 'par-les-cornes' }, undefined, [
       { level: 'medium', ratio: 1, cost: 1 },
       { level: 'medium', ratio: 0.84, cost: 0.72 },
       { level: 'low', ratio: 0.95, cost: 0.58 },
       { level: 'low', ratio: 0.8, cost: 0.43 },
-      { level: 'low', ratio: 0.60, cost: 0.25 },
+      { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
     ]);
   }
 
@@ -22,8 +28,29 @@ export class RunRenderer extends SteppedRenderer {
   }
 
   override pixelRatioFor(width: number, height: number, device: number) {
-    return super.pixelRatioFor(width, height, device) * this.meter.ratio;
+    const ratio = this.#limited && this.meter.image !== 'belle' ? LEAST_RATIO : this.meter.ratio;
+    return super.pixelRatioFor(width, height, device) * ratio;
   }
+
+  override newRound() {
+    const limited = this.#limited;
+    this.#slowFrames = 0;
+    this.#limited = false;
+    return super.newRound() || limited;
+  }
+
+  protected override sampleQuality(interval: number, work?: number) {
+    const changed = super.sampleQuality(interval, work);
+    if (this.#limited || this.meter.image === 'belle' || this.meter.ratio === LEAST_RATIO) return changed;
+    // The shared meter still learns from its usual samples. Protect the current
+    // round during its warm-up, with two long frames so one hitch won't resize it.
+    this.#slowFrames = costOf(interval, work) >= VERY_SLOW ? this.#slowFrames + 1 : 0;
+    if (this.#slowFrames < 2) return changed;
+    this.#limited = true;
+    return true;
+  }
+
+  protected override get depthTestBackdrop() { return true; }
 
   protected override free(batch: Batch) {
     // The horizon owns its picture. Another race on the same renderer brings a new one.

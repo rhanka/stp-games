@@ -394,10 +394,14 @@ export class SceneRenderer {
   /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
   measure(now: number): boolean {
     this.#interval = this.#lastDrawn > 0 ? now - this.#lastDrawn : 0;
-    const slower = this.#interval > 0 && this.meter.add(this.#interval, this.#clock.last);
+    const slower = this.#interval > 0 && this.sampleQuality(this.#interval, this.#clock.last);
     this.#clock.begin(now);
     this.#lastDrawn = 0;
     return slower && this.changeSolid();
+  }
+
+  protected sampleQuality(interval: number, work?: number): boolean {
+    return this.meter.add(interval, work);
   }
 
   /** Call it once the whole frame is sent, 2D shapes included. */
@@ -543,21 +547,39 @@ export class SceneRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!camera) return;
 
-    if (this.#backdrop) {
-      gl.viewport(0, 0, width, height);
-      gl.disable(gl.BLEND);
-      gl.useProgram(this.#backdrop.program);
-      gl.bindVertexArray(null);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.#backdrop && this.depthTestBackdrop && camera.views.length === 1) {
+      this.drawBatches(width, height, place, batches, camera.views, () => {
+        // The backdrop vertex shader puts its triangle at depth 1. It fills the
+        // clear depth samples before anything blends over them.
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        this.#drawBackdrop(width, height);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+      });
+      return;
     }
+    this.#drawBackdrop(width, height);
     this.drawBatches(width, height, place, batches, camera.views);
   }
 
-  protected drawBatches(width: number, height: number, place: Placement, batches: readonly Batch[], views: readonly EyeView[]) {
+  protected get depthTestBackdrop() { return false; }
+
+  #drawBackdrop(width: number, height: number) {
+    if (!this.#backdrop) return;
+    const { gl } = this;
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.#backdrop.program);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  protected drawBatches(width: number, height: number, place: Placement, batches: readonly Batch[], views: readonly EyeView[], backdrop?: () => void) {
     const { gl } = this;
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    for (let i = 0; i < views.length; i++) this.#drawView(views[i], width, height, place, batches);
+    for (let i = 0; i < views.length; i++) this.#drawView(views[i], width, height, place, batches, backdrop);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
@@ -633,7 +655,7 @@ export class SceneRenderer {
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 
-  #drawView(eye: EyeView, width: number, height: number, place: Placement, batches: readonly Batch[]) {
+  #drawView(eye: EyeView, width: number, height: number, place: Placement, batches: readonly Batch[], backdrop?: () => void) {
     const { gl, scene } = this;
     const { area } = eye;
     const left = place.left + Math.round(area.x * place.scale);
@@ -668,6 +690,12 @@ export class SceneRenderer {
       const { shape, translucent, count } = batch;
       if (count === 0) continue;
       if (translucent && !blended) {
+        if (backdrop) {
+          backdrop();
+          backdrop = undefined;
+          gl.viewport(x0, height - y1, x1 - x0, y1 - y0);
+          gl.useProgram((disc ? this.#disc : this.solid).program);
+        }
         // Blended shapes are hidden by the opaque ones, but hide nothing themselves.
         blended = true;
         gl.enable(gl.BLEND);
@@ -684,6 +712,7 @@ export class SceneRenderer {
       }
       this.drawBatch(batch, disc ? undefined : this.solid);
     }
+    backdrop?.();
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.enable(gl.BLEND);
     gl.depthMask(true);

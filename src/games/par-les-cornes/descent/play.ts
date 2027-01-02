@@ -51,6 +51,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
   const figures = race.riders.map((): Figure => ({ weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
   const wanted = raceOutfits(race.riders.map((r) => r.id), race.riders[seat].id);
   let dressed = 0;
+  let marked = false;
   function goOnDressing() {
     if (dressed === figures.length) return;
     clothes.prepare(wanted);
@@ -198,7 +199,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
         if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, fig, i, dt, crafts[i], fig.clothes[light], light);
       });
       discs.revision++;
-      r3.still('marks', () => sheet, () => {}, sheet, true);
+      if (marked) r3.still('marks', () => sheet, () => {}, sheet, true);
       r3.still('discs', () => discs, () => {}, discs, true);
 
       for (const q of flakes) {
@@ -233,6 +234,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
   function marks(i: number, eye: V) {
     const { trail } = figures[i], s = new Uint16Array(sheet.vertices.buffer), n = trail.length, from = i * BAND;
     if (n < 3) return;
+    marked = true;
     const wide = crafts[i] === 'board' ? .17 : .27;
     for (let k = 0; k < MARKS; k++) {
       const q = trail[min(k, n - 1)], on = q.length ? q : trail.slice(0, min(k, n - 1)).reverse().find((x) => x.length) ?? trail.find((x) => x.length);
