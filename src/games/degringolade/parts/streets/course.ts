@@ -2,11 +2,14 @@ import { ETOILE, review, reviewSites } from '../../preview';
 import { star } from '../../detail/public';
 import type { Part } from '../../world';
 import { assemble, type Sections } from './layout';
-import { streets, type Sites } from './part';
+import { planStreets, readStreets, type Sites } from './part';
+import { sliced } from './slice';
 import { prepareSheet } from './surfaces';
 
 export interface Course {
   readonly ready?: Part;
+  /** Even on a rematch, show a playable grid until its actual view is warm. */
+  readonly grid?: Part;
   prepare(read: (name: string) => Promise<unknown>): Promise<Part | undefined>;
 }
 
@@ -14,9 +17,10 @@ export interface Course {
 // other races. A failed download leaves the course unbuilt for the retry.
 export async function course(id: `paris-${string}`, count: number): Promise<Course> {
   await prepareSheet();
-  let ready: Part | undefined;
+  let ready: Part | undefined, grid: Part | undefined;
   return {
     get ready() { return ready },
+    get grid() { return grid },
     async prepare(read) {
       if (ready) return ready;
       const sections: unknown[] = [];
@@ -30,20 +34,40 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
       const sites = await reviewSites(id, base);
       await sites.prepare?.();
       if (ready) return ready;
-      const packet = assemble(sections as Sections);
-      const plain = streets(id, packet, undefined, sites);
+      const map = readStreets(assemble(sections as Sections));
+      const plain = (await sliced(planStreets(id, map, undefined, sites)))!;
+      if (ready) return ready;
       if (id === ETOILE && review?.etoile === undefined && !review?.drawing) {
-        // Ask only on an actual start. Failed optional files stay retryable
-        // on the next race, independently of the four required sections.
-        let pending: Promise<Part | undefined> | undefined;
-        const load = async () => {
-          const drawing = await star(base, read);
-          if (!drawing) return;
-          await drawing.prepare?.();
-          const view = streets(id, packet, undefined, drawing);
-          return ready = { ...view, circuit: plain.circuit };
+        grid = plain;
+        // Only the section reads are shared while in flight. An abandoned
+        // grid may leave a suspended survey, never a live modelling task.
+        let files: ReturnType<typeof star> | undefined;
+        let work: Generator<void, Part> | undefined;
+        const fetchDrawing = async () => {
+          try { return await star(base, read); }
+          finally { files = undefined; }
         };
-        plain.refine = () => pending ??= load().catch(() => undefined).finally(() => { pending = undefined; });
+        function* build(draw: NonNullable<Awaited<typeof files>>) {
+          const drawing = yield* draw(map.houses, map.path.length);
+          yield;
+          return yield* planStreets(id, map, undefined, drawing);
+        }
+        plain.refine = async active => {
+          if (ready !== plain) return ready;
+          try {
+            if (!work) {
+              const draw = await (files ??= fetchDrawing());
+              if (!draw || (active && !active())) return;
+              work ??= build(draw);
+            }
+            const view = await sliced(work, active);
+            if (!view || (active && !active())) return;
+            return ready = { ...view, circuit: plain.circuit };
+          } catch {
+            work = undefined;
+            return;
+          }
+        };
       }
       return ready = plain;
     },

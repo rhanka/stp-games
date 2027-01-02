@@ -47,7 +47,7 @@ it.each(['driving', 'disposed', 'superseded'] as const)('does no modelling for a
       advance(first, 7);
       expect(first.status.value).toMatch(/Tour 1/);
     } else if (state === 'superseded') {
-      second = start({ ...part, ready: { ...plain!, refine: undefined } });
+      second = start({ prepare: part.prepare, ready: { ...plain!, refine: undefined } });
     } else first.dispose?.();
     create.mockClear();
     await deliver();

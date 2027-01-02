@@ -95,12 +95,13 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 
 /** The scene of the pictures of the catalogue. */
 const FLAT = 'dessin';
+let latest = 0;
 
 function create(ctx: GameContext): GameInstance {
   const sprint = ctx.options.mode === 'sprint' && ctx.prepared === undefined;
   const { vitesse, tours, pilote, bolide, conduite: asked, aide } = sprint ? SPRINT : ctx.options;
   const source = ctx.part as Part | Course;
-  const part = source && 'prepare' in source ? source.ready : source;
+  const part = source && 'prepare' in source ? source.grid ?? source.ready : source;
   const place = partOf({ meta }, ctx.options);
   if (sprint && (place !== 'paris' || part?.rolls) ||
       !part || part.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
@@ -167,12 +168,12 @@ function create(ctx: GameContext): GameInstance {
   const mood = review?.night ?? world.mood;
   const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
   const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
-  // Keep the original track, race and clock. Only the scenery can change.
-  if (!flat) void part.refine?.().then(next => {
-    if (next) {
-      world = createWorld(next, track);
-      look.mood = review?.night ?? world.mood;
-    }
+  // A newer start owns the grid even before the older round is disposed.
+  let ticket = flat ? 0 : ++latest;
+  let candidate: typeof world | undefined;
+  const active = () => ticket === latest && race.time < 0;
+  if (!flat) void part.refine?.(active).then(next => {
+    if (next && active()) candidate = createWorld(next, track);
   });
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
@@ -421,6 +422,14 @@ function create(ctx: GameContext): GameInstance {
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       look.fog = r3.level === 'plain' ? part.theme.fog : undefined;
       look.ambient = look.fog && 0.52;
+      // Prepare the actual view in small steps. No late response can
+      // replace a picture once the lights have changed.
+      if (candidate && !active()) candidate = undefined;
+      if (candidate && candidate.city.draw(r3, camera.sight, mine.s, false, performance.now() + 3)) {
+        world = candidate;
+        candidate = undefined;
+        look.mood = review?.night ?? world.mood;
+      }
       r3.begin(camera, look);
       world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
       if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);
@@ -429,7 +438,7 @@ function create(ctx: GameContext): GameInstance {
         if (best) (ghost ??= LATER.ghost?.(best, track))?.(r3, race.time, mine);
       }
     },
-    dispose() {},
+    dispose() { ticket = 0; candidate = undefined; },
   };
 }
 

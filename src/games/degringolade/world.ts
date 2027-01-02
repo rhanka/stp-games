@@ -1,5 +1,5 @@
 /** The place of a race: a city (src/cities), and what the race paints on its road. */
-import { createCity, drawCity, type Sight } from '../../cities/city';
+import { type City, createCity, drawCity, type Sight } from '../../cities/city';
 import type { Path } from '../../cities/path';
 import type { Place } from '../../cities/place';
 import type { Theme } from '../../cities/theme';
@@ -14,7 +14,7 @@ import { type Circuit, sideAt, type Track } from './track';
 /** What each file of `parts/` gives: where, in which light, and all that the race has there alone. */
 export interface Part {
   /** Optional scenery for this same track. The race already has a complete view. */
-  refine?(): Promise<Part | undefined>;
+  refine?(active?: () => boolean): Promise<Part | undefined>;
   readonly place: Place;
   readonly theme: Theme;
   readonly mood: Mood;
@@ -30,6 +30,7 @@ export interface Part {
 }
 
 export interface World {
+  readonly city: City;
   readonly mood: Mood;
   /** All that the eye sees but the machines and what lies on the road. With `warm`, more is made ready in each frame. */
   draw(r3: Renderer3D, sight: Sight, s: number, warm: boolean): void;
@@ -43,11 +44,11 @@ export function pathOfPlace({ circuit: { line }, length, x, z, high, half, wayX,
 
 export function createWorld({ place, theme, mood, ink }: Part, track: Track): World {
   const { line } = track.circuit;
-  const city = createCity(place, theme, pathOfPlace(track), { edge: (s, side) => sideAt(track, s - line, side), bare: (s) => rampAt(track, s - line, 6), language });
+  const city = createCity(place, theme, line ? pathOfPlace(track) : track, { edge: (s, side) => sideAt(track, s - line, side), bare: (s) => rampAt(track, s - line, 6), language });
   return {
-    mood,
+    city, mood,
     draw(r3, sight, s, warm) {
-      drawCity(r3, city, sight, s + line, warm);
+      drawCity(r3, city, sight, s + line, warm && !track.circuit.streets);
       drawMarks(r3, track, ink);
     },
   };
