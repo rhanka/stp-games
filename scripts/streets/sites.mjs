@@ -15,7 +15,7 @@ function kind(t){
   if(t.barrier==='bollard')return 3;
   if(t.highway==='traffic_signals')return 4;
   if(t.advertising==='column')return 5;
-  if(t.shop==='kiosk')return 8;
+  if(t.shop==='kiosk'||t.building==='kiosk')return 8;
   if(t.fountain==='wallace')return /petite/i.test(t.description??'')?13:9;
   if(t.railway==='subway_entrance'&&t.barrier!=='turnstile')return 10;
   if(t.highway==='bus_stop'&&t.shelter==='yes'||t.amenity==='shelter'&&t.shelter_type==='public_transport')return 11;
@@ -67,6 +67,8 @@ export async function extract(dir,verify=false){
   });
   audit.estimated='All model dimensions, repetitions, colours and profiles beyond the mapped and photographed records are approximations. Furniture orientation and appearance are estimated. Spectators belong to the race.';
   const houses=[...buildings,...monuments];
+  audit.distant=buildings.filter(b=>b.near!==undefined&&b.plain?.startsWith('Distant outline'))
+    .map(({id,version,source,height,levels})=>({id,version,source,height,levels}));
   if(id==='iles'){
     const hospital=elements.find(o=>o.type==='relation'&&o.id===2449758);
     const parts=hospital.members.filter(o=>o.type==='way').sort((a,b)=>b.role.localeCompare(a.role));
@@ -107,17 +109,25 @@ export async function extract(dir,verify=false){
   for(const o of elements){
     const key=o.type[0]+o.id,t=o.tags??{},model=kind(t);
     if(!model||seen.has(key)||!allowed(o))continue;
-    let p=pos.get(o.id);
+    let p=pos.get(o.id),front;
     if(o.type!=='node'){
-      if(o.type!=='way'||o.nodes[0]!==o.nodes.at(-1)||t.building||!o.nodes.every(k=>pos.has(k)))continue;
+      if(o.type!=='way'||o.nodes[0]!==o.nodes.at(-1)||(t.building&&model!==8)||!o.nodes.every(k=>pos.has(k)))continue;
       const ring=o.nodes.map(k=>pos.get(k)),[x,z,u,v]=bounds(ring);
       p=round([(x+u)/2,(z+v)/2]);
       if(!contains({footprint:ring},p))continue;
+      if(model===8){
+        // Standalone kiosk polygons only. The obstacle test below excludes
+        // those already in the parcel stream, even with a different ID.
+        if(ring.some(q=>distance(p,q)>4))continue;
+        front=edges(ring).reduce((best,line)=>distance(...line)>distance(...best)?line:best);
+      }
     }
     if(!p)continue;
     const [a,b]=paths.reduce((best,line)=>gap(p,...line)<gap(p,...best)?line:best);
-    if(gap(p,a,b)>32||!free(p,radius[model]))continue;
-    const angle=Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI)+(side(a,b,p)>0?180:0);
+    if(gap(p,a,b)>(model===8?60:32)||!free(p,radius[model]))continue;
+    const [u,v]=front??[a,b];
+    const flip=front?side(u,v,mix(a,b,project(p,a,b)))<0:side(a,b,p)>0;
+    const angle=Math.round(Math.atan2(v[1]-u[1],v[0]-u[0])*180/Math.PI)+(flip?180:0);
     site.objects.push([...p,model,angle]);
     audit.furniture.push({id:key,version:o.version,model,at:p,angle});
     seen.add(key);
