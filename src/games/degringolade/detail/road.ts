@@ -56,7 +56,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   const echelle = !fan && station>2059 && station<2225;
   const stripes = fan ? walks : [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
   const offCrossing = (s: number, t: number) => !stripes.some(at => at>offset+s-2 && at<offset+t+2);
-  const base = sets ? hex(ring ? 0x787679 : 0x74747a) : asphalt;
+  const base = vendome ? hex(0xb4afa5) : fan ? hex(ring ? 0x787879 : 0x737477) : asphalt;
   const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
   const periodic = (step: number, w: number, start: number, end: number, draw: (u: number, v: number) => void) => {
     for (let s = Math.floor((offset + start) / step) * step - offset; s < end; s += step) {
@@ -66,10 +66,10 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   m.base = at(0,0,0);
   m.use('felt');
   const stones = (l: number, r: number, h: number, paint: Paint) => {
-    if (!sets || detail < 2) return slab(sets ? dim(paint,.72) : paint,l,r,h);
+    if (!sets || detail < 2) return slab(sets ? dim(paint,.74) : paint,l,r,h);
     const n = Math.ceil((r - l) / 6.8), width = (r-l)/n;
     for (let k = 0; k < count; k++) for (let j = 0; j < n; j++) {
-      slab(dim(paint,.96 + .072 * chance(j,offset,k)), l + j * width, l + (j+1) * width, h, k*length/count, (k+1)*length/count);
+      slab(dim(paint,.98 + .04 * chance(j,offset,k)), l + j * width, l + (j+1) * width, h, k*length/count, (k+1)*length/count);
       texture(m, 900, fan ? 166 : 461, Math.min(120, length*40/count), Math.min(244, width*40));
     }
   };
@@ -82,9 +82,9 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   if (vendome) {
     // The two flush courses of granite on either side of the small setts.
     for (const d of [left+.46,right-.77]) {
-      slab(seam,d,d+.31,.009);
-      slab(granite,d+.025,d+.285,.012);
-      periodic(1.37,.045,0,length,(s,t)=>slab(seam,d,d+.31,.015,s,t));
+      slab(dim(granite,.69),d,d+.31,.009);
+      slab(dim(granite,.94),d+.025,d+.285,.012);
+      if (detail>1) periodic(1.37,.037,0,length,(s,t)=>slab(dim(granite,.73),d,d+.31,.015,s,t));
     }
   }
   const lanes = Math.max(1, Math.round(a[2] / 3.35)), lane = a[2] / lanes;
@@ -140,12 +140,20 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
         m.face(base,up,at(length,edge*j/n,0),point(j),q,p);
         texture(m,900,fan?166:461,Math.min(120,Math.hypot(p[0]-q[0],p[2]-q[2])*40),Math.abs(edge)*40/n);
       }
-    } else m.face(sets ? dim(base,.72) : base, up, at(length,0,0), at(length,edge,0), end);
+    } else m.face(sets ? dim(base,.74) : base, up, at(length,0,0), at(length,edge,0), end);
     const [from,to] = kerbs[sign < 0 ? 0 : 1];
     const edgeAt = (u: number) => edge + sign * u;
     const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : rivoli && sign>0 ? 19 : vendome ? 36 : 9;
     const pavingStone = champs || ring || vendome || gallery || opera || echelle;
     const surface = pavingStone ? dim(granite, ring ? .72 : .88) : walk;
+    if (vendome) {
+      // No raised gutter at the edge of the bollards. Run the same
+      // paving under the parked cars and meet the apron beyond them.
+      const strip = edgeAt(4.5);
+      stones(Math.min(edge,strip),Math.max(edge,strip),-.018,dim(base,1.035));
+      slab(surface,strip,edgeAt(width),-.026);
+      continue;
+    }
     if (from > 0) slab(dim(surface,.89),edge,edgeAt(width),-.039,0,Math.min(from,length));
     if (to < length) slab(dim(surface,.89),edge,edgeAt(width),-.039,Math.max(from,to,0),length);
     if (to - from < .03) continue;

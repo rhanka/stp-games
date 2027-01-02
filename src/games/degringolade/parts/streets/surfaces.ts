@@ -107,20 +107,22 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
     g.beginPath();
     g.rect(896, top, 128, 256);
     g.clip();
-    g.fillStyle = '#8e8983';
+    g.fillStyle = fan ? '#a4a4a2' : '#a6a49e';
     g.fillRect(896, top, 128, 256);
     g.translate(896, top);
-    const rows = fan ? 30 : 20, columns = fan ? 60 : 30;
+    const rows = fan ? 30 : 18, columns = fan ? 60 : 36;
     const dx = 128 / rows, dz = 256 / columns;
     const curl = (z: number) => {
       if (!fan) return 0;
       const v = ((z + 96) % 64 - 32) / 32;
-      return 21 * (Math.sqrt(1.53 - v * v) - 1);
+      return 13 * (Math.sqrt(1.53 - v * v) - 1);
     };
     for (let i = -3; i < rows + 4; i++) for (let j = -1; j < columns + 1; j++) {
-      const u = dx * i, z = dz * (j + .5 * (i & 1));
+      // The place uses a square grid. Keep the stagger only on the fans.
+      const u = dx * i, z = dz * (j + (fan ? .5 * (i & 1) : 0));
       const x = u + curl(z), y = u + curl(z + dz);
-      const tone = 171 + Math.floor(random() * 51), cold = random() < .28 ? 7 : -3;
+      const tone = fan ? 180 + Math.floor(random()*31) : 185 + Math.floor(random()*26);
+      const cold = random() < .28 ? 3 : -2;
       g.fillStyle = 'rgb(' + (tone - cold) + ',' + tone + ',' + (tone + cold) + ')';
       g.beginPath();
       g.moveTo(x + .31, z + .2);
@@ -129,11 +131,11 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
       g.lineTo(y + .26, z + dz - .22);
       g.closePath();
       g.fill();
-      g.strokeStyle = '#3b39375c';
-      g.lineWidth = .39;
+      g.strokeStyle = fan ? '#393c4247' : '#43413c4f';
+      g.lineWidth = fan ? .31 : .45;
       g.stroke();
-      g.strokeStyle = '#ffffef87';
-      g.lineWidth = .48;
+      g.strokeStyle = '#fffff33d';
+      g.lineWidth = .29;
       g.beginPath();
       g.moveTo(x + dx - .72, z + .62);
       g.lineTo(x + .79, z + .59);
