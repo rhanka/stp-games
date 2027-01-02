@@ -33,7 +33,11 @@ try{
     },['data:image/jpeg;base64,'+bytes.toString('base64'),crop]);
     let samples='';
     for(let i=0;i<values.length;i+=2)samples+=String.fromCharCode(48+values[i]*8+values[i+1]);
-    records.push({author,address,licence,samples});
+    records.push({author,address,licence,
+      terms:licence==='CC BY 2.0'?'https://creativecommons.org/licenses/by/2.0/':
+        licence==='CC BY-SA 3.0'?'https://creativecommons.org/licenses/by-sa/3.0/':undefined,
+      adaptation:'Crop, resampling and tone reduction. CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/',
+      samples});
   }
   writeFileSync('src/games/degringolade/parts/streets/reliefs.json',JSON.stringify(records)+'\n');
 }finally{await browser.close()}

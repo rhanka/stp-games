@@ -171,33 +171,17 @@ data remain reusable under the upstream licence. The full legal text of
 Licence Ouverte 2.0 / Open Licence 2.0 is not included in this repository.
 https://github.com/etalab/licence-ouverte/blob/master/LO.md
 
-Paris street circuits for private review
-----------------------------------------
+Private Paris circuits
+----------------------
 
 © les contributeurs d’OpenStreetMap · © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-Étoile, Opéra, Les Îles, Montmartre and Invalides use separate adapted
-map databases under the Open Database Licence 1.0. Their numbered game
-sections are in src/games/degringolade/parts/streets/data/. The decoder
-is in streets/layout.ts. Keep the map credit with rendered views.
-The full corresponding database must accompany a public release.
-
-The four Arc de Triomphe relief studies in streets/reliefs.json use
-cropped, resampled and quantised tonal data from Wikimedia Commons.
-The adapted data are available under CC BY-SA 3.0.
+Keep the credit and publish the adapted ODbL 1.0 databases with the
+game. See src/games/degringolade/parts/streets/data/ and layout.ts.
+Arc reliefs adapted under CC BY-SA 3.0. See reliefs.json for credits.
 https://creativecommons.org/licenses/by-sa/3.0/
-
-Le triomphe de 1810, Jebulon, CC0
-https://commons.wikimedia.org/wiki/File:Le_triomphe_de_1810%2C_Jean-Pierre_Cortot%2C_Arc_triomphe_Paris.jpg
-Le Départ des volontaires de 1792, Andy Hay, CC BY 2.0
-https://creativecommons.org/licenses/by/2.0/
-https://commons.wikimedia.org/wiki/File:Le_D%C3%A9part_des_volontaires_de_1792_-_Relief_on_Arc_de_Triomphe.jpg
-La Résistance de 1814, Vassil, edited by Paris 16, public domain
-https://commons.wikimedia.org/wiki/File:Arc_de_triomphe_La_R%C3%A9sistance_de_1814.jpg
-La Paix, Siren-Com, CC BY-SA 3.0
-https://commons.wikimedia.org/wiki/File:La_Paix_Arc_de_Triomphe_Paris.jpg
 
 Montmartre's smoothed elevation profile was produced using Copernicus
 WorldDEM-30, GLO-30 (2021). WorldDEM-30 © DLR e.V. 2010–2014 and
