@@ -12,7 +12,7 @@ if (!gamesFile.isFile()) {
     throw new GradleException("Missing ${gamesFile}: the one data file of the apps")
 }
 def data = new JsonSlurper().parse(gamesFile)
-def flipperBilling = providers.environmentVariable('VITE_FLIPPER_PLAY_BILLING').orElse('0').get() == '1'
+def flipperBilling = providers.environmentVariable('VITE_PLAY_BILLING').orElse('0').get() == '1'
 if (!(data?.games instanceof List) || data.games.isEmpty()) {
     throw new GradleException("No games in ${gamesFile}")
 }

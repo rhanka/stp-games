@@ -3,8 +3,8 @@ name: Android
 on:
   workflow_dispatch:
     inputs:
-      flipper_play_billing:
-        description: Enable Play Billing in this Flipper bundle and its web trial
+      play_billing:
+        description: Enable Play Billing in supported bundles and the web trial
         type: boolean
         default: false
   # A trial before the merge.
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VITE_FLIPPER_PLAY_BILLING: ${{ github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing && '1' || '0' }}
+      VITE_PLAY_BILLING: ${{ github.event_name == 'workflow_dispatch' && inputs.play_billing && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

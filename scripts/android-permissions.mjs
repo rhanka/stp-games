@@ -233,7 +233,7 @@ if (process.argv[1] === import.meta.filename) {
       faults.push(`${path}: ${error.message}`);
     }
   }
-  faults.push(...audit(bundles, games, process.env.VITE_FLIPPER_PLAY_BILLING === '1'));
+  faults.push(...audit(bundles, games, process.env.VITE_PLAY_BILLING === '1'));
   for (const fault of faults) console.error(fault);
   process.exit(faults.length ? 1 : 0);
 }

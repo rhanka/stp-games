@@ -7,7 +7,7 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
 
 The TWA runs the hosted site, so a billing-enabled Android bundle needs a matching hosted
 build that carries the Play integration. Ordinary and tag releases compile it out.
-For an approved trial or release, the conductor selects `flipper_play_billing` explicitly
+For an approved trial or release, the conductor selects `play_billing` explicitly
 on the manual Release dispatch and on the separate Android dispatch. The hosted release
 checks its emitted files and runs a Chromium billing simulation before packaging. Even on
 that hosted build, only the verified Flipper launcher loads the Play integration.

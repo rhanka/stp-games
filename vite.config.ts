@@ -70,6 +70,8 @@ const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
 export default defineConfig({
   base: './',
+  // This build-wide opt-in currently controls the Flipper purchase integration.
+  define: { 'import.meta.env.VITE_FLIPPER_PLAY_BILLING': JSON.stringify(process.env.VITE_PLAY_BILLING === '1' ? '1' : '0') },
   assetsInclude: modelAssets,
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
   plugins: [sceneRandom, kartChunkImports, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, apps(), gamesListFile(), usedVariables(), leanSheets(), leanShaders(), publishPrivacyPages(appIds), publishLicences(), serviceWorker(catalogue.cards)],

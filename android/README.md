@@ -36,8 +36,8 @@ title for each language. Outputs go to `android/store/<id>/` and the generated r
 
 ## Flipper purchase switch
 
-Set `VITE_FLIPPER_PLAY_BILLING=1` for **both** Vite and Gradle to build the internal billing
-variant. In Actions, select `flipper_play_billing` on both the manual Android and Release
+Set `VITE_PLAY_BILLING=1` for **both** Vite and Gradle to build the internal billing
+variant. In Actions, select `play_billing` on both the manual Android and Release
 dispatches for an approved billing trial or release. The hosted web app must carry the
 billing code for the enabled TWA. Regular releases and tag builds compile it out. Only the enabled Flipper
 wrapper loads Android Browser Helper Billing and adds `&billing=play` to its launcher query.
@@ -46,9 +46,10 @@ The permission audit requires `com.android.vending.BILLING` only for the enabled
 Follow the approval and device checks in [the release checklist](../docs/play-store/RELEASE.md).
 
 For local phone captures and the browser regression check, build the enabled web variant
-and run `node scripts/android-flipper-browser.mjs` under the local test wrapper. The script
+and run `node scripts/android-play-billing.mjs browser on` under the local test wrapper. The script
 simulates the launcher and Play, and saves the French and English screenshots in `tmp/android`.
-The Flipper billing proof workflow runs both modes and publishes the enabled phone captures.
+The Play billing proof workflow runs both modes and publishes the enabled phone captures.
+It discovers each app's proof scripts by its ID in `android/games.json`.
 Pass `off` when verifying the default build.
 
 ## `/.well-known/assetlinks.json`

@@ -6,8 +6,8 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
-      flipper_play_billing:
-        description: Publish the hosted billing code for an approved Flipper Android trial or release
+      play_billing:
+        description: Publish the hosted billing code for an approved Android trial or release
         type: boolean
         default: false
 
@@ -81,16 +81,16 @@ jobs:
       # The only build that is published. Its own tests here; all the others in `units`, or in the run of CI that `proof` names.
       - run: npm run build
         env:
-          VITE_FLIPPER_PLAY_BILLING: ${{ github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing && '1' || '0' }}
-      - name: Check the hosted Flipper billing mode
-        run: node scripts/android-flipper-assets.mjs "$FLIPPER_MODE"
+          VITE_PLAY_BILLING: ${{ github.event_name == 'workflow_dispatch' && inputs.play_billing && '1' || '0' }}
+      - name: Check the hosted Play billing mode
+        run: node scripts/android-play-billing.mjs assets "$PLAY_BILLING_MODE"
         env:
-          FLIPPER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing && 'on' || 'off' }}
+          PLAY_BILLING_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.play_billing && 'on' || 'off' }}
       - name: Verify explicit hosted billing release in Chromium
-        if: github.event_name == 'workflow_dispatch' && inputs.flipper_play_billing
+        if: github.event_name == 'workflow_dispatch' && inputs.play_billing
         run: |
           bash scripts/chromium.sh
-          node scripts/android-flipper-browser.mjs
+          node scripts/android-play-billing.mjs browser on
       - run: npm run test:archive
       - run: node scripts/release.mjs
       - name: Check Digital Asset Links in the release

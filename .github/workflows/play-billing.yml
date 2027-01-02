@@ -1,14 +1,14 @@
-name: Flipper billing proof
+name: Play billing proof
 
 on:
   pull_request:
     paths:
       - '.github/workflows/**'
       - 'android/**'
-      - 'src/games/flipper/**'
+      - 'src/games/**'
       - 'src/main.tsx'
       - 'src/start.ts'
-      - 'src/shell/flipperPurchase.ts'
+      - 'src/shell/*Purchase.ts'
       - 'src/shell/solo.ts'
       - 'src/shell/games.ts'
       - 'src/shell/GamePage.tsx'
@@ -33,7 +33,7 @@ jobs:
       matrix:
         mode: ['off', 'on']
     env:
-      VITE_FLIPPER_PLAY_BILLING: ${{ matrix.mode == 'on' && '1' || '0' }}
+      VITE_PLAY_BILLING: ${{ matrix.mode == 'on' && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,18 +45,18 @@ jobs:
       - run: npm ci
       - run: npm run types
       - if: matrix.mode == 'off'
-        run: npm run test -- scripts/android-flipper-workflows.test.ts scripts/android-permissions.test.ts src/games/flipper/purchase/play.test.ts
+        run: npm run test -- scripts/android-play-billing.test.ts scripts/android-permissions.test.ts src/games/*/purchase/*.test.ts
       - run: npm run build
-      - run: node scripts/android-flipper-assets.mjs "$FLIPPER_MODE"
+      - run: node scripts/android-play-billing.mjs assets "$PLAY_BILLING_MODE"
         env:
-          FLIPPER_MODE: ${{ matrix.mode }}
+          PLAY_BILLING_MODE: ${{ matrix.mode }}
       - run: bash scripts/chromium.sh
-      - run: node scripts/android-flipper-browser.mjs "$FLIPPER_MODE"
+      - run: node scripts/android-play-billing.mjs browser "$PLAY_BILLING_MODE"
         env:
-          FLIPPER_MODE: ${{ matrix.mode }}
+          PLAY_BILLING_MODE: ${{ matrix.mode }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.mode == 'on'
         with:
-          name: flipper-locked-phone
-          path: tmp/android/flipper-locked-*.png
+          name: play-billing-phone
+          path: tmp/android/*-locked-*.png
           if-no-files-found: ignore
