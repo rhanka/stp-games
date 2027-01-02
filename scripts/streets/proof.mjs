@@ -99,6 +99,7 @@ try{
     '[Plan](../plan.png) · [Every 150 m](sheet.jpg) · [Three comparisons](pairs.jpg) · [Camera log](views.json) · [Survey](../CHECKS.md)','',
     'The '+frames.length+' numbered views follow the centre of the road at 1.4 m above it. Each portrait is 480 × 640. A pair uses the same position and heading for both treatments. The WebGL views use the game renderer and the packed production sections. The additional landmark studies turn towards a mapped site, even where another building screens it.','',
     'A leaves ordinary buildings closed. B uses typical, not surveyed, windows. In this build '+audit.changed+' envelopes change texture. Photographic elevations and restricted exteriors keep identical buffers.','',
+    id==='etoile'?'Use `/?paris=etoile#/jeu/degringolade` to see Étoile in the carousel. Use `&facade=A` before the hash to compare the plain volumes.':
     'Choose a kart and driver at `/?paris='+id+'#/jeu/degringolade` for A, or `/?paris='+id+'&facade=B#/jeu/degringolade` for B. Select the private circuit below Classique.','',
     'Each landmark study records the eye height and lens in views.json. Photographs are credited in refs/REGISTER.json or refs/third/REGISTER.json. See scripts/streets/README.md and the owner page for Arc relief credits.','',
     ...studies[id].map(([name,s,,,,key])=>'- ['+name+' · '+s+' m · '+key+'](source-'+name+'.jpg)'),'',
