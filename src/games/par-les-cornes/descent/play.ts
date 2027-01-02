@@ -227,7 +227,13 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
         const t = q.age / q.life, d = (q.x - eye[0]) * fo[0] + (q.y - eye[1]) * fo[1] + (q.z - eye[2]) * fo[2];
         if (d < .9) continue;
         if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
-        else if (q.kind === 1) { const s = q.size * (.8 + 1.9 * t); r3.halo(q.x, q.y, q.z, s, [1, .95, .97, .62 * (1 - t) * clamp((d - 1.4) / 2, 0, 1)], 'mist', s, q.seed, q.age); } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
+        else if (q.kind === 1) {
+          // Powder near the eye can cover the whole screen even when fully faded.
+          if (d <= 1.4) continue;
+          const size = q.size * (.8 + 1.9 * t), fade = (1 - t) * clamp((d - 1.4) / 2, 0, 1);
+          if (low) r3.halo(q.x, q.y, q.z, min(size, .2 * d), [1, .95, .97, .45 * fade]);
+          else r3.halo(q.x, q.y, q.z, size, [1, .95, .97, .62 * fade], 'mist', size, q.seed, q.age);
+        } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
       }
       // What falls from the sky goes by faster and faster.
       const waiting = race.time < 0 || dressed < figures.length;
