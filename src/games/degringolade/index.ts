@@ -35,9 +35,7 @@ const choicesOf = (labels: Readonly<Record<string, string>>, says?: Readonly<Rec
 
 const meta: GameMeta = {
   id: 'degringolade',
-  // Only the private review imports the large drawing files. Keep the
-  // published race and both language files in the usual offline base.
-  ...(review?.drawing && { weight: 'large' as const }),
+  weight: 'large',
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,

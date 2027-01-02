@@ -15,6 +15,13 @@ export const typicalWindows = (id: string) => id === ETOILE
   : !!review?.typical;
 export const mapCredit = texts.streets.credit + (review?.credit ?? '');
 
+// Dynamic from the game so the offline pack owns the drawing. Only the
+// Étoile section asks for it, in parallel with preparing its atlas.
+export function streetDrawing(id: string) {
+  if (id === ETOILE && review?.etoile === undefined) return import('./detail/public');
+  return undefined;
+}
+
 /** The public build has no import path to unapproved measurements or models. */
 export async function reviewSites(id: string, base: import('./parts/streets/part').Sites) {
   // Fold the import itself out of production before Vite adds its preload helper.

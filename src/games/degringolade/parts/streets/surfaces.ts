@@ -1,7 +1,6 @@
 import { createRandom } from '../../../../core/random';
 import type { Mason } from '../../../../cities/mason';
 
-declare const __KART_REVIEW__: boolean;
 // One original sheet shared by the four detail levels. Three bays by six
 // storeys, a plain course, a zinc roof and four irregular sprays of leaves.
 // No photographic pixels enter the game.
@@ -74,8 +73,6 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
       }
     }
   }
-  // Only the review server and the standalone street studies need these.
-  if (typeof __KART_REVIEW__ !== 'undefined' && !__KART_REVIEW__) return;
   granite(g);
   // Reflected roofline, sky and the warm interior of an unlettered shop.
   for (let i = 0; i < 3; i++) {
@@ -97,7 +94,7 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
   }
 }
 
-/** The narrow strip of the private atlas. Across the street the joints
+/** The narrow strip of the street atlas. Across the street the joints
  * follow pairs of circular arcs, staggered half a stone on each course. */
 function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
   const random = createRandom(1944);

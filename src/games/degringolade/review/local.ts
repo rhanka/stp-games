@@ -1,6 +1,7 @@
 import { language } from '../../../core/i18n';
 import { EVENING, type Mood } from '../../../gl3d/moods';
 import type { Sites } from '../parts/streets/part';
+import type * as Drawings from '../detail/load';
 import * as labels from '../selection/texts';
 
 /** Local driving and capture controls. Only the review server calls this. */
@@ -21,7 +22,7 @@ export function localReview(search = globalThis.location?.search) {
   } : undefined;
   return {
     choice, night, typical, drawing,
-    async sites(id: string, base: Sites, load: () => Promise<typeof import('../detail/load')>) {
+    async sites(id: string, base: Sites, load: () => Promise<typeof Drawings>) {
       if (id !== drawing) return base;
       const { detail } = await load();
       return detail(key, base);
