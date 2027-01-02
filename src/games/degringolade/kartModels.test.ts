@@ -9,7 +9,7 @@ import game from './index';
 import { kartModels } from './kartModels';
 import { machineEffects } from './machineEffects';
 import paris from './parts/paris';
-import { etoile, opera, iles, montmartre, invalides } from './testStreets';
+import { createStreetRace, etoile, opera, iles, montmartre, invalides } from './testStreets';
 import plage from './parts/plage';
 import { createRace, step } from './rules';
 import { createShow, drawKart, drawShow } from './show';
@@ -235,7 +235,7 @@ for (const part of [etoile, opera, iles, montmartre, invalides]) it.each([
   const ctx = createTestContext({ seed: 2, meta: game.meta, options: { bolide: 'lame', pilote: 'nox', tours: '3' } });
   const scene = new Scene({ view: { width: 412, height: 915 }, theme: testTheme, reducedMotion: false, level });
   KART_MODELS.value = kartModels;
-  const race = game.create({ ...ctx, options: { ...ctx.options, circuit: part.circuit.id }, part });
+  const race = createStreetRace({ ...ctx, options: { ...ctx.options, circuit: part.circuit.id }, part });
   try {
     let peak = 0, calls = 0;
     for (let i = 0; i < 360 && !race.outcome.value; i++) {
