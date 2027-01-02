@@ -290,7 +290,8 @@ function rose(p: Painter) {
 
 // ---------------------------------------------------------------------------------------------------------------- island
 
-const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
+/** Behind the ball that lies in its hole. */
+const CAVE = { x: 1.72, z: HILL.z + 0.9 } as const;
 /** Of a ball on its rods, from the middle of the way: out, then up. The two rods that carry it, then the two that keep it in. */
 const RODS = [[0.2, 0], [0.43, 0.44]] as const;
 /** The turn around the palms, by the points of the way: half of the hoops there. */
@@ -350,7 +351,8 @@ function hill(w: Pen) {
     [0, 1.27, 1.1, 0.2, 0.98, 22, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.45, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
   ] as const) {
     w.use(material, color, seed);
-    w.at(x, y, z, () => w.scaled(wide, high, wide, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
+    // The lowest rock covers the wall behind it, and ends before the ball that lies in the cave.
+    w.at(x, y, z - (y ? 0 : 0.12), () => w.scaled(wide, high, y ? wide : 1.16, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
   }
   for (let i = 0; i < w.few(26); i++) {
     const [a, d] = [chance(0, TURN), chance(0.6, 1.1)];
@@ -361,19 +363,20 @@ function hill(w: Pen) {
   palm(w, chance, x + 0.32, 1.95, z + 0.05, 1.25, 0.3, -1.1, 0.9);
   palm(w, chance, x - 0.2, 2, z, 1.4, 0.05, 2.7, 0.6);
   w.use('matte', '120a08');
-  w.at(CAVE.x, 0.02, CAVE.z + 0.02, () => w.scaled(0.66, 1.06, 0.24, () => w.lump(0, 0, 0, 1, 1, 18, 0)));
+  w.at(CAVE.x, 0.02, CAVE.z + 0.02, () => w.scaled(0.66, 1.06, 0.2, () => w.lump(0, 0, 0, 1, 1, 18, 0)));
   for (let i = 0; i <= 8; i++) {
     const a = (i * Math.PI) / 8;
     w.use('stone', dim(hex('b09c84'), chance(0.85, 1.15)), i * 3);
-    w.at(CAVE.x + Math.cos(a) * 0.7, 0.06 + Math.sin(a) * 1.02, CAVE.z + 0.12, () => w.scaled(0.42, 0.36, 0.36, () => w.lump(0, 0, 0, 0.58, i + 9, 10, 0.2)), i);
+    w.at(CAVE.x + Math.cos(a) * 0.7, 0.06 + Math.sin(a) * 1.02, CAVE.z + 0.1 + 0.28 * Math.min(0, Math.cos(a)), () => w.scaled(0.42, 0.36, 0.36, () => w.lump(0, 0, 0, 0.58, i + 9, 10, 0.2)), i);
   }
 }
+/** A bed of coins: the ball that falls in the hole of the cave lies in it. */
 function gold(w: Pen) {
   const chance = dice(3);
   for (let i = 0; i < w.few(48); i++) {
-    const [a, d] = [chance(0, TURN), Math.sqrt(chance()) * 0.46];
+    const [a, d] = [chance(0, TURN), Math.sqrt(chance()) * 0.56];
     w.use('brass', i % 7 ? GOLD : hex('e9eef2'), i);
-    w.at(Math.cos(a) * d, 0.04 + 0.3 * Math.max(0, 1 - d / 0.46) + chance(0, 0.05), Math.sin(a) * d * 0.55, () => coin(w), 0, chance(-0.6, 0.6), chance(-0.6, 0.6));
+    w.at(Math.cos(a) * d, chance(0.02, 0.05), Math.sin(a) * d * 0.7, () => coin(w), 0, chance(-0.4, 0.4), chance(-0.4, 0.4));
   }
 }
 const coin = (w: Pen) => w.lathe(0, -0.014, 0, [[0, 0], [0.085, 0], [0.085, 0.028], [0, 0.028]], 9);
@@ -640,7 +643,7 @@ export function treasureIsland(world: World): Scenery {
   const [ca, cb] = byId.chest.def.p!;
   const box = { x: (ca[0] + cb[0]) / 2, z: (ca[1] + cb[1]) / 2, turn: Math.atan2(Math.abs(ca[1] - cb[1]), ca[0] - cb[0]) };
   /** Its light grows when the ball has crossed the sea. */
-  const cave = { at: [CAVE.x, 0.7, 6.1] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.75 };
+  const cave = { at: [CAVE.x, 0.7, 5.95] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.75 };
 
   /** The storm lantern beside the chest, in the evening. */
   const storm = { at: [-3.7, 1.4, 13.5] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.9 };
@@ -653,7 +656,7 @@ export function treasureIsland(world: World): Scenery {
     gold: model('gold', gold),
     ember: model('ember', (w) => {
       w.use('matte', 'c85a08');
-      w.scaled(0.4, 0.56, 0.12, () => w.lump(0, 0, 0, 1, 1, 14, 0));
+      w.scaled(0.5, 0.32, 0.12, () => w.lump(0, 0, 0, 1, 1, 14, 0));
     }),
     rose: model('rose', (w) => {
       const p = new Painter(w.cut);
@@ -674,7 +677,7 @@ export function treasureIsland(world: World): Scenery {
   /** How far the ship is on her way, from 0 to 1. */
   const sailed = (view: TableView) => {
     const ball = view.riding('crossing');
-    return ball ? (ball.x + 2.6) / 4.3 : smooth(1 - view.age('crossing') / 4);
+    return ball ? ball.s / ball.rail!.len : smooth(1 - view.age('crossing') / 4);
   };
 
   return {
@@ -694,7 +697,7 @@ export function treasureIsland(world: World): Scenery {
       }
       pier(w, 120, 178);
       pier(w, 32, 58);
-      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25]], STONE, 0.55, 0.8, 8);
+      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.64, 8.1]], STONE, 0.55, 0.8, 8);
       rocks(w, [[0.62, 5.3], [3, 4.88]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);
@@ -764,7 +767,7 @@ export function treasureIsland(world: World): Scenery {
       if (weight > 0) for (let i = 0; i < 3; i++) r.halo(SHIP.x + 4.3 * way + 2.1 - i * 0.5, 0.5, SHIP.z + 0.65, 1.2 + i * 0.5, FOAM);
       r.push();
       r.translate(hx, hy, hz);
-      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.58) / 0.35) : way));
+      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.9) / 0.3) : way));
       show.flap(r);
       r.pop();
 
@@ -784,9 +787,9 @@ export function treasureIsland(world: World): Scenery {
         const { id, x, z, turn } = stakes[i];
         const lying = 1 - view.up(id);
         r.push();
-        r.translate(x, 0.03 * lying, z);
+        r.translate(x, -0.06 * lying, z); // half in the sand once it lies there: a ball rolls over it
         r.rotateY(turn);
-        r.rotateX(-82 * RAD * lying);
+        r.rotateX(-90 * RAD * lying);
         show.stake(r);
         r.pop();
       }
@@ -843,15 +846,15 @@ export function treasureIsland(world: World): Scenery {
       show.ember(r);
       r.pop();
       r.push();
-      r.translate(CAVE.x, 0, 5.8 + 0.4 * smooth(told / 0.6));
+      r.translate(CAVE.x, 0, 5.86 + 0.4 * smooth(told / 0.6));
       r.scale(1 + 0.35 * smooth(told / 0.6), 1, 1 + 0.35 * smooth(told / 0.6));
       show.gold(r);
       r.pop();
       const veil = VEILS[cut];
       GATE[3] = 0.2 * glow * veil.strong;
       r.push();
-      r.translate(CAVE.x, 0.42, CAVE.z + 0.34);
-      r.rotateX(0.9);
+      r.translate(CAVE.x, 0.5, CAVE.z + 0.24);
+      r.rotateX(1.35);
       r.scale(0.64, 1, 0.98);
       r.material('matte');
       r.glow(0.8);
@@ -901,7 +904,7 @@ export function treasureIsland(world: World): Scenery {
       show.goat(r);
       r.pop();
       r.push();
-      r.translate(3.2, 0.42, 7.3);
+      r.translate(3.16, 0.42, 7.25);
       r.rotateY(-0.5 + 0.5 * smooth(4 * Math.sin(time * 0.35) - 2.5));
       r.scale(1.25);
       show.parrot(r);

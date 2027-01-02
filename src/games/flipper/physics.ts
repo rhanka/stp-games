@@ -147,7 +147,7 @@ export interface Zone extends Spot { readonly pull: number; readonly swirl: numb
 export interface Rail {
   readonly part: Part;
   readonly pts: readonly Point[];
-  /** At each point: distance from the start, and energy that the place asks for. */
+  /** At each point: distance from the start, or beats on a ride that has them; and energy that the place asks for. */
   readonly s: Float64Array;
   readonly energy: Float64Array;
   readonly len: number;
@@ -318,14 +318,14 @@ export function compile(table: Table, levelName: LevelName = 'classic'): World {
 
   /** The ball follows a line in space and keeps its energy. */
   function rail(owner: Part, d: RailDef): Rail {
-    const pts = curve(d.path);
+    const pts = d.beats ? d.path : curve(d.path);
     const n = pts.length;
     const s = new Float64Array(n);
     const energy = new Float64Array(n);
     let crest = 0;
     for (let i = 0; i < n; i++) {
       const [x, y, z] = pts[i];
-      if (i) s[i] = s[i - 1] + length3(x - pts[i - 1][0], y - pts[i - 1][1], z - pts[i - 1][2]);
+      if (i) s[i] = s[i - 1] + (d.beats ? 1 : length3(x - pts[i - 1][0], y - pts[i - 1][1], z - pts[i - 1][2]));
       energy[i] = LIFT * y - PULL * z;
       if (energy[i] > energy[crest]) crest = i;
     }
@@ -902,12 +902,15 @@ export function createSim(world: World, seed = 1): Sim {
     b.wait = 0;
     say('climb', rail.part.id, b, v);
   }
-  /** One substep on a rail: real energy, so a weak shot rolls back. A ride is a carrier: it takes `ride` seconds whatever the speed. */
+  /**
+   * One substep on a rail: real energy, so a weak shot rolls back. A ride is a carrier: it takes `ride` seconds whatever the speed, slow at both ends,
+   * or at the speed that its beats give.
+   */
   function ride(b: Ball, r: Rail): void {
     if (r.ride) {
       b.wait += h;
       const t = Math.min(1, b.wait / r.ride);
-      b.s = smooth(t) * r.len;
+      b.s = (r.part.def.beats ? t : smooth(t)) * r.len;
       return t >= 1 ? arrive(b, r) : follow(b, r);
     }
     const slope = (r.energy[b.i + 1] - r.energy[b.i]) / (r.s[b.i + 1] - r.s[b.i]);

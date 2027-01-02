@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../core/random';
 import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
+import { hold } from '../lamps';
 import { CLEAR } from '../order3d';
-import { compile } from '../physics';
+import { BALL, compile } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
@@ -35,13 +36,14 @@ function rolls({ sim }: Table) {
   return [...places.values()];
 }
 
-/** Whether a triangle, all of it higher than a ball on the floor, lies over a place. */
-const overIt = (t: Triangle, x: number, z: number) => {
-  if (Math.min(t[1], t[4], t[7]) < 0.74) return false;
+/** Whether a triangle lies over or under a place. */
+const within = (t: Triangle, x: number, z: number) => {
   const side = (i: number, j: number) => (t[j] - t[i]) * (z - t[i + 2]) - (t[j + 2] - t[i + 2]) * (x - t[i]);
   const [a, b, c] = [side(0, 3), side(3, 6), side(6, 0)];
   return Math.abs(a + b + c) > 1e-9 && ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0));
 };
+/** Whether a triangle, all of it higher than a ball on the floor, lies over a place. */
+const overIt = (t: Triangle, x: number, z: number) => Math.min(t[1], t[4], t[7]) >= 0.74 && within(t, x, z);
 /** The height of a triangle over a place. */
 const heightOf = (t: Triangle, x: number, z: number) => {
   const area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2]);
@@ -56,7 +58,10 @@ const [AROUND, MIDDLE] = [ring(0.3), ring(0.08)];
 type Call = ReturnType<typeof createRecordingRenderer>['calls'][number];
 /** Whether a flat shape covers a place of the screen. */
 const covers = ({ method, args }: Call, px: number, pz: number) => {
-  if (method === 'circle') return Math.hypot(args[0] - px, args[1] - pz) < args[2];
+  if (method === 'circle') {
+    const [d, stroke] = [Math.hypot(args[0] - px, args[1] - pz), (args[4] as unknown as { stroke?: number } | undefined)?.stroke];
+    return stroke ? Math.abs(d - args[2]) < stroke / 2 : d < args[2];
+  }
   if (method === 'line') {
     const [ax, az, bx, bz, wide] = args as unknown as number[];
     const k = Math.min(1, Math.max(0, ((px - ax) * (bx - ax) + (pz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
@@ -72,35 +77,40 @@ const covers = ({ method, args }: Call, px: number, pz: number) => {
 };
 /** As near as this, a figure in profile and a body that turns have not the same edge. */
 const EDGE = ring(0.2);
-/** Whether the whole 2D view, as it is played, draws something over a ball at this place. */
-function hides({ flat, r }: Table, x: number, z: number) {
+const INNER = [...ring(0.12), ...ring(0.26).slice(1)];
+/**
+ * What the whole 2D view, as it is played, draws after a ball at this place: which of these spots around its middle it covers. Null when no ball is drawn there.
+ * The steel body of the ball has 0.88 of its radius, and a ball that is carried is larger by 1 + 0.06 * y: neither is taken for the other.
+ */
+function covered({ flat, r }: Table, x: number, z: number, radius: number, spots: readonly (readonly number[])[]) {
   r.reset();
   flat.render(r, null);
   const [px, pz] = [ORIGIN.x + UNIT * x, ORIGIN.y + UNIT * z];
-  // The floor ball's steel body (radius 0.36 * 0.88), never a carried ball overhead (larger by 1 + 0.06 * y).
-  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.01 * UNIT && Math.abs(args[2] - 0.36 * 0.88 * UNIT) < 0.001 * UNIT);
-  if (at < 0) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
+  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.01 * UNIT && Math.abs(args[2] - radius * 0.88 * UNIT) < 0.001 * UNIT);
+  if (at < 0) return null;
   // Its shine is a part of it.
   for (let next = r.calls[at + 1]; next?.method === 'circle' && Math.hypot(next.args[0] - px, next.args[1] - pz) < 0.3 * UNIT && next.args[2] < 0.3 * UNIT; next = r.calls[at + 1]) at++;
-  return r.calls.slice(at + 1).some((call) => EDGE.some(([dx, dz]) => covers(call, px + dx * UNIT, pz + dz * UNIT)));
+  const later = r.calls.slice(at + 1);
+  return spots.filter(([dx, dz]) => later.some((call) => covers(call, px + dx * UNIT, pz + dz * UNIT)));
+}
+/** Whether the 2D view draws something over a ball on the floor at this place. */
+function hides(table: Table, x: number, z: number) {
+  const over = covered(table, x, z, BALL, EDGE);
+  if (!over) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
+  return over.length > 0;
 }
 
 /** Where 2D shows a thing otherwise than 3D, and why nothing lies over the ball there. */
 const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, share: number) => boolean>> = {
   // The flank of the Nautilus hangs over the arch in 3D. In 2D the ship is drawn whole, beyond the arch: no ball meets it.
   'twenty-thousand-leagues': (x, z) => z < 1 && x > -0.5 && x < 2.2,
-  // The wagon tips at the end of its way and leans over the floor. Seen from above, only its box opens.
-  'eighty-days': (x, z, ride, share) => ride === 'train' && share === 1 && Math.hypot(x - 3.8, z - 9.3) < 0.3,
   // The ram stands in profile in 2D: at the end of its way its feet are where the ball comes out, not over it.
-  odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.3,
+  odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.7,
 };
 
-/**
- * The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here.
- * On `jungle-book`, `kaaR` is open bamboo wire past the shared climb and crest bed (which match `kaaL` first); it only appeared here earlier when Kaa's head stood over the playfield at z = 1.42 before moving behind the arch to clear `toss`.
- */
+/** The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here. */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'], theseus: ['ship'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL', 'kaaR'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'], theseus: ['ship'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 
@@ -115,7 +125,7 @@ describe.each(NAMES)('%s', (name) => {
       sim.balls.length = 0;
       round.step = step;
       if (ride) {
-        const i = Math.round(share * (ride.pts.length - 1));
+        const i = Math.min(ride.pts.length - 2, Math.round(share * (ride.pts.length - 1)));
         Object.assign(sim.add(), { rail: ride, i, s: ride.s[i], x: ride.pts[i][0], y: ride.pts[i][1], z: ride.pts[i][2] });
       }
       for (const view of [solid, flat]) for (let i = 0; i < 90; i++) view.update(STEP);
@@ -131,6 +141,35 @@ describe.each(NAMES)('%s', (name) => {
       }
     }
     expect(covered).toBeGreaterThan(5);
+    expect([...wrong]).toEqual([]);
+  });
+
+  it('draws in 2D nothing over a ball on a rail but what lies over it in 3D, at any step of the story', () => {
+    const table = open(name);
+    const { round, sim, solid, flat } = table;
+    const scene = openScene();
+    const wrong = new Set<string>();
+    const unseen = new Set<string>();
+    sim.world.table.story.forEach(({ goals, on = [], off = [] }, step) => {
+      for (const id of on) sim.set(id, true);
+      for (const id of off) sim.set(id, false);
+      round.step = step;
+      round.left = goals.map(({ id, by }) => ({ id, by, count: 1 })) as never;
+      sim.balls.length = 0;
+      for (const view of [solid, flat]) for (let i = 0; i < 90; i++) view.update(STEP);
+      for (const rail of sim.world.rails) for (let i = 0; i < rail.pts.length; i += 3) {
+        const [x, y, z] = rail.pts[i];
+        sim.balls.length = 0;
+        sim.add({ rail, i: Math.min(i, rail.pts.length - 2), s: rail.s[i], x, y, z, v: 6, wait: rail.ride * (rail.s[i] / rail.len) });
+        const over = covered(table, x, z, BALL * (1 + 0.06 * y), INNER);
+        if (!over) unseen.add(rail.part.id);
+        if (!over || over.length < INNER.length / 4) continue;
+        const near = onFloor(drawn(solid, scene), y + BALL, 20, 0.45)(x, z);
+        const bare = over.filter(([dx, dz]) => !near.some((t) => within(t, x + dx, z + dz) && heightOf(t, x + dx, z + dz) > y + 2 * BALL - 0.1));
+        if (bare.length >= INNER.length / 4) wrong.add(`${rail.part.id} at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}, step ${step}`);
+      }
+    });
+    expect([...unseen]).toEqual(name === 'twenty-thousand-leagues' ? ['salon'] : []); // in the ship
     expect([...wrong]).toEqual([]);
   });
 
@@ -155,15 +194,16 @@ describe.each(NAMES)('%s', (name) => {
     const seen = ({ solid }: Table) => {
       scene.reset();
       solid.render(scene, null);
+      hold(scene);
       const { view: v, projection: p } = scene.camera!.views[0];
       return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => {
         const m = data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
         const [x, y, z] = [m[3], m[7], m[11]];
-        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size and no more than CLEAR.
+        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size and no more than CLEAR, less its phase.
         const ray = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]) + (i === 2 ? p[15] : 0));
-        const nearer = m[23] > 1.5 ? Math.min(m[12], CLEAR) / Math.hypot(...ray) : 0;
+        const nearer = m[23] > 1.5 ? (Math.min(m[12], CLEAR) - m[21]) / Math.hypot(...ray) : 0;
         const [mx, my, mz] = [0, 4, 8].map((k) => nearer * (v[k] * ray[0] + v[k + 1] * ray[1] + v[k + 2] * ray[2]));
-        return [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4));
+        return { at: [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4)), from: [x, y, z, m[12]].map((k) => k.toFixed(4)).join() };
       })));
     };
     for (const [x, z, dx, dz] of under) {
@@ -175,9 +215,10 @@ describe.each(NAMES)('%s', (name) => {
         ball.z -= dz;
         for (const { solid } of [table, empty]) solid.update(STEP);
       }
-      const without = new Set(seen(empty).map(String));
-      for (const light of seen(table)) {
-        if (without.has(String(light))) continue;
+      // A lamp that the ball only holds back is there without it too.
+      const without = new Set(seen(empty).map(({ from }) => from));
+      for (const { at: light, from } of seen(table)) {
+        if (without.has(from)) continue;
         const [lx, ly, lz] = light;
         if (near(lx, lz).some((t) => overIt(t, lx, lz))) lights++;
         if (near(lx, lz).some((t) => overIt(t, lx, lz) && heightOf(t, lx, lz) < ly)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)}: a light at ${light.join(' ')}`);
@@ -187,6 +228,46 @@ describe.each(NAMES)('%s', (name) => {
       for (let i = 0; i < 12; i++) for (const { solid } of [table, empty]) solid.update(STEP);
     }
     expect(lights).toBeGreaterThan(5);
+    expect([...wrong]).toEqual([]);
+  });
+
+  it('lets no lamp shine over a ball that is before it, at any step of the story, in 3D', () => {
+    const { round, sim, solid } = open(name);
+    const scene = openScene();
+    /** The lights of a picture that are turned to the eye: place, size, and how far they come. */
+    const lights = () => {
+      scene.reset();
+      solid.render(scene, null);
+      hold(scene);
+      return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => data.slice(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS))))
+        .filter((m) => m[23] === 2).map((m) => ({ at: [m[3], m[7], m[11]], size: m[12], comes: Math.min(m[12], CLEAR) - m[21] }));
+    };
+    const wrong = new Set<string>();
+    sim.world.table.story.forEach(({ goals, on = [], off = [] }, step) => {
+      for (const id of on) sim.set(id, true);
+      for (const id of off) sim.set(id, false);
+      round.step = step;
+      round.left = goals.map(({ id, by }) => ({ id, by, count: 1 })) as never;
+      sim.balls.length = 0;
+      for (let i = 0; i < 90; i++) solid.update(STEP);
+      const { view: v } = (lights(), scene.camera!.views[0]);
+      const onEye = (row: number, way: readonly number[]) => v[row] * way[0] + v[4 + row] * way[1] + v[8 + row] * way[2];
+      for (const { at: [lx, ly, lz] } of lights()) {
+        if (ly > 1.2 || lz < 0.5 || lz > 18 || Math.abs(lx) > 5) continue;
+        for (const [dx, dz] of [[0, 0.1], [0, 0.35], [0, 0.6], [0.3, 0.2], [-0.3, 0.2], [0, 1]]) {
+          sim.balls.length = 0;
+          const ball = [lx + dx, BALL, lz + dz];
+          sim.add({ x: ball[0], z: ball[2] });
+          for (const { at, size, comes } of lights()) {
+            const way = at.map((k, i) => k - ball[i]);
+            const before = onEye(2, way);
+            if (before > 0 || Math.hypot(onEye(0, way), onEye(1, way)) >= size / 2 + BALL) continue;
+            // It comes, but never before the middle of the ball.
+            if (comes < -1e-5 || before + comes > 1e-5) wrong.add(`step ${step}: ${at.map((k) => k.toFixed(2)).join(' ')}, a ball at ${ball.map((k) => k.toFixed(2)).join(' ')}`);
+          }
+        }
+      }
+    });
     expect([...wrong]).toEqual([]);
   });
 

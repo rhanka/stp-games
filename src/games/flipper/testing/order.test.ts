@@ -14,7 +14,7 @@ import { createRound } from '../rules';
 import { mirrored } from '../steel3d';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
 import { PARTS, solidView } from './parts';
-import { apart, DRAWN, drawn, openScene, type Triangle } from './space';
+import { apart, DRAWN, drawn, openScene, steelAt, type Triangle } from './space';
 
 const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 type Point = readonly number[];
@@ -95,7 +95,8 @@ const FACE = [-0.6, 0, 0.6];
 /** How far a shader puts a light in front of its source: read in the shader itself. */
 const nearer = (shader: string) => {
   const [, how] = shader.match(/eP\.xyz ?\+= ?(.*?) ?\* ?normalize/)!;
-  return new Function('size', 'min', `return ${how}`) as (size: { x: number }, min: typeof Math.min) => number;
+  const way = new Function('size', 'min', 'own', `return ${how}`) as (size: { x: number }, min: typeof Math.min, own: { y: number }) => number;
+  return (size: number, phase = 0) => way({ x: size }, Math.min, { y: phase });
 };
 
 describe.each(NAMES)('%s', (name) => {
@@ -103,7 +104,7 @@ describe.each(NAMES)('%s', (name) => {
   const shadowsOf = (discs: { place: number[]; size: number; kind: number }[]) => discs.filter(({ kind }) => kind === 0).map(({ place, size }) => ({ place, radius: size / 2 }));
 
   it('lays the shadow of the ball on the first thing under it, on every rail', () => {
-    const { sim, at, discs } = start(name);
+    const { sim, scene, at, discs } = start(name);
     const open = PARTS[TABLES[name].id].scene!(sim.world).open ?? [];
     const wrong: string[] = [];
     let judged = 0;
@@ -114,8 +115,9 @@ describe.each(NAMES)('%s', (name) => {
     ]);
     for (const [rail, share, s] of moments) {
       const all = at(0, rail, share, s);
-      const [{ x, y: foot, z, r }] = sim.balls;
-      const middle = [x, foot + r, z];
+      const [{ r }] = sim.balls;
+      const [middle] = steelAt(scene);
+      const [x, , z] = middle;
       // Neither the ball, nor the wires that carry it: the light passes between them.
       const wires = open.includes(rail.part.id);
       const own = (t: Triangle) => [0, 3, 6].every((k) => rail.pts.some(([px, py, pz]) => Math.hypot(t[k] - px, t[k + 2] - pz) < 0.7 && t[k + 1] > py - 0.2 && t[k + 1] < py + 0.6));
@@ -181,13 +183,14 @@ describe.each(NAMES)('%s', (name) => {
   });
 
   it('keeps the size of the shadow when the ball leaves its rail, and brings it down no further than the ball falls', () => {
-    const { sim, view, put, look, discs } = start(name);
+    const { sim, scene, view, put, look, discs } = start(name);
     let left = 0;
-    /** Of a ball that is shown at this place: the shadow where it touches, then the one along the light. */
-    const under = (seconds: number, x: number, z: number) => {
+    /** The place of the ball in the picture after these seconds, with the shadow where it touches, then the one along the light. */
+    const under = (seconds: number) => {
       view.between(seconds);
       look();
-      return [false, true].map((away) => shadowsOf(discs()).filter(({ place }) => (Math.hypot(place[0] - x, place[2] - z) > 0.02) === away));
+      const [[x, y, z]] = steelAt(scene);
+      return { foot: y - sim.balls[0].r, x, z, shadows: [false, true].map((away) => shadowsOf(discs()).filter(({ place }) => (Math.hypot(place[0] - x, place[2] - z) > 0.02) === away)) };
     };
     const wide = (shadows: { radius: number }[]) => Math.max(0, ...shadows.map(({ radius }) => radius));
     for (const rail of sim.world.rails) {
@@ -195,11 +198,9 @@ describe.each(NAMES)('%s', (name) => {
       put(rail, rail.len - 0.6);
       const [ball] = sim.balls;
       Object.assign(ball, { v: 6, wait: rail.ride - 5 * STEP });
-      let last = { x: ball.x, y: ball.y, z: ball.z };
-      let before = under(STEP, last.x, last.z);
+      let before = under(STEP);
       for (let i = 0; i < 60 && ball.rail; i++) {
-        last = { x: ball.x, y: ball.y, z: ball.z };
-        before = under(STEP, last.x, last.z);
+        before = under(STEP);
         view.before();
         sim.step();
       }
@@ -207,16 +208,30 @@ describe.each(NAMES)('%s', (name) => {
       // The rules put it on the floor in that very step, from as high as the rail ends: 0.4 for the train. A ball without a rail has no height.
       expect(Math.abs(ball.y), rail.part.id).toBeLessThan(1e-9);
       // The first picture after it still shows it at its last place.
-      const after = under(0, last.x, last.z);
-      after.forEach((shadows, i) => {
-        expect(Math.abs(wide(shadows) - wide(before[i])), `${rail.part.id}, ${i ? 'along the light' : 'where it touches'}`).toBeLessThan(0.2);
+      const after = under(0);
+      expect(Math.hypot(after.x - before.x, after.foot - before.foot, after.z - before.z), rail.part.id).toBeLessThan(1e-4);
+      after.shadows.forEach((shadows, i) => {
         for (const { place: [, high] } of shadows) {
           expect(high, rail.part.id).toBeLessThan(0.06);
-          for (const { place: [, from] } of before[i]) expect(from - high, rail.part.id).toBeLessThan(last.y + 0.03);
+          for (const { place: [, from] } of before.shadows[i]) expect(from - high, rail.part.id).toBeLessThan(before.foot + 0.03);
         }
       });
-      expect(after[0], rail.part.id).toHaveLength(1);
-      view.between(STEP);
+      // Then it falls, and its shadows grow on the floor as it comes to it: from the size that they had, but for a ball that rolls out of a thing with a floor of its own.
+      let last = after;
+      if (before.foot < 0.2) after.shadows.forEach((shadows, i) => expect(Math.abs(wide(shadows) - wide(before.shadows[i])), `${rail.part.id}, ${i ? 'along the light' : 'where it touches'}`).toBeLessThan(0.2));
+      for (let i = 0; i < 16; i++) {
+        const now = under(STEP);
+        expect(now.foot, rail.part.id).toBeLessThanOrEqual(last.foot + 1e-6);
+        now.shadows.forEach((shadows, k) => {
+          expect(wide(shadows), `${rail.part.id} ${i}`).toBeGreaterThan(wide(last.shadows[k]) - 1e-6);
+          expect(wide(shadows) - wide(last.shadows[k]), `${rail.part.id} ${i}`).toBeLessThan(2 * (last.foot - now.foot) + 1e-6);
+        });
+        last = now;
+        view.before();
+        sim.step();
+      }
+      expect(last.foot, rail.part.id).toBeCloseTo(0, 5);
+      expect(last.shadows.map((shadows) => shadows.length), rail.part.id).toEqual([1, 1]);
       left++;
     }
     expect(left).toBeGreaterThan(0);
@@ -297,7 +312,7 @@ describe.each(NAMES)('%s', (name) => {
   });
 
   if (name === 'twenty-thousand-leagues') it('holds the whole ball inside the ship, from one door to the other', () => {
-    const { sim, view, at } = start(name);
+    const { sim, scene, view, at } = start(name);
     const salon = sim.world.rails.find(({ part }) => part.id === 'salon')!;
     // The still picture is put back by 0.04 at most: the ball stays further than that under the plates.
     const under = 0.05;
@@ -311,8 +326,9 @@ describe.each(NAMES)('%s', (name) => {
     const wrong: string[] = [];
     for (let n = 1; n < 20; n++) {
       at(1, salon, n / 20);
-      const [{ x, y: foot, z, r }] = sim.balls;
-      const middle = [x, foot + r, z];
+      const [{ r }] = sim.balls;
+      const [middle] = steelAt(scene);
+      const [x, , z] = middle;
       const bodies = scenes.map(([level, scene]) => [level, drawn(view, scene).filter((t) => [0, 3, 6].some((k) => Math.hypot(t[k] - x, t[k + 1] - middle[1], t[k + 2] - z) < 1.8))] as const);
       cameras.forEach((scene, wide) => {
         scene.reset();
@@ -415,7 +431,7 @@ describe.each(NAMES)('%s', (name) => {
           for (const t of along(all, front, eye, 0)) {
             const far = CLEAR + (40 - CLEAR) * where(t, front, eye);
             if (!Number.isFinite(far)) continue;
-            if (nearer(DISC_VERTEX)({ x: size }, Math.min) > far) wrong.add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
+            if (nearer(DISC_VERTEX)(size) > far) wrong.add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
           }
         }
       }
@@ -432,13 +448,14 @@ describe('the shaders of the game', () => {
     expect(vertex.match(/\bout float vAbove;/g)).toHaveLength(1);
     expect(fragment.match(/\bin float vAbove;/g)).toHaveLength(1);
     expect(vertex).toContain('vAbove = 1.0;');
-    expect(vertex).toMatch(/\+= min\(size\.x, 0\.50\) \* normalize\(/);
+    expect(vertex).toMatch(/\+= \(min\(size\.x, 0\.50\) - own\.y\) \* normalize\(/);
     expect(fragment).toContain('alp *= smoothstep(0.0, 1.0, vAbove);');
-    expect(nearer(vertex)({ x: 26 }, Math.min)).toBe(CLEAR);
-    expect(nearer(vertex)({ x: 0.2 }, Math.min)).toBe(0.2);
+    expect(nearer(vertex)(26)).toBe(CLEAR);
+    expect(nearer(vertex)(0.2)).toBe(0.2);
+    expect(nearer(vertex)(26, CLEAR)).toBe(0); // at its true depth
     // What the new lines read is there before them, by name.
     const before = built(DISC_VERTEX).split(/eP\.xyz ?\+=/)[0];
-    for (const name of [/vec4 eP ?=/, /\bvec3 pla\(vec3 /, /uniform mat4 view;/, /in vec4 size;/]) expect(before).toMatch(name);
+    for (const name of [/vec4 eP ?=/, /\bvec3 pla\(vec3 /, /uniform mat4 view;/, /in vec4 size;/, /in vec4 own;/]) expect(before).toMatch(name);
     expect(before).not.toMatch(/\bsource\b/);
     // The depth of a sheet for the lights of the sky, once the place on the screen is known: by a point of the same ray of the eye.
     const [place, sheet] = vertex.split(/gl_Position ?= ?projection ?\* ?eP;/);

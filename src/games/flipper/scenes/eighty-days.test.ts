@@ -9,7 +9,7 @@ import table from '../tables/eighty-days';
 import { solidView } from '../testing/parts';
 import { lostOn, seats, UNDER } from '../testing/steel';
 import { screenOf } from '../testing/screen';
-import { drawn, DRAWN, loose, openScene, placed, type Triangle } from '../testing/space';
+import { drawn, DRAWN, loose, openScene, placed, type Triangle, steelAt } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import { day, type Trip, way } from './eighty-days.journey';
@@ -258,7 +258,7 @@ it('takes the ball along in the wagon and on the deck: something of them is alwa
 
 /** Places, not triangles nearby: the middle of the wagon and that of the ball. */
 describe('the wagon', () => {
-  it.each([['calm', false], ['classic', false], ['quick', false], ['classic', true]] as const)('is under its ball in every picture of the ride, from the station to the floor: %s, reduced motion %s', (level, reducedMotion) => {
+  it.each([['calm', false], ['classic', false], ['quick', false], ['classic', true]] as const)('stands beside the station, comes under the ball that is thrown to it, and stays there to the floor: %s, reduced motion %s', (level, reducedMotion) => {
     const { sim, view, step } = open(reducedMotion, level);
     const scene = openScene();
     scene.reducedMotion = reducedMotion;
@@ -269,13 +269,19 @@ describe('the wagon', () => {
     const ball = sim.add({ x: -2.35, z: 5.8 })!;
     let [rides, held]: [number, number] = [0, 0];
     let last: Float32Array = waits;
+    let away = Infinity;
     for (let i = 0; i < 700; i++) {
       step();
       const { wagon: [wagon] } = placed(view, scene);
       if (ball.rail) {
         rides++;
-        expect(Math.hypot(wagon[3] - ball.x, wagon[11] - ball.z), `${rides}`).toBeLessThan(0.001);
-        expect(wagon[7] - ball.y).toBeCloseTo(0.12, 2); // its floor is at the foot of the ball
+        const far = Math.hypot(wagon[3] - ball.x, wagon[11] - ball.z);
+        // The ball flies for 0.74 s of the film: the wagon is already under it when it falls in.
+        expect(far, `${rides}`).toBeLessThan(ball.wait < 0.7 ? 1.1 : ball.wait < 0.9 ? 0.15 : 0.01);
+        if (ball.wait < 0.9) expect(far, `${rides}`).toBeLessThan(away + 1e-5);
+        away = far;
+        const [[, middle]] = steelAt(scene);
+        if (ball.wait > 0.9) expect(wagon[7] - (middle - ball.r)).toBeCloseTo(0.12, 2); // its floor is at the foot of the ball
         expect(wagon[5]).toBeGreaterThan(0.8); // it leans, and never turns over
       }
       // It comes down for the ball, takes it and goes back: it is never at another place all at once.

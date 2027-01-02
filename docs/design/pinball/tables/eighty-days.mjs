@@ -7,7 +7,7 @@ export default {
   parts: {
     elephant: { kind: 'lane', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
     sledge: { kind: 'lane', p: [[3.2, 6.2], [4.2, 6.2]], aim: [3.4, 9.3] },
-    station: { kind: 'hole', at: [-2.35, 5.8], r: 0.55, hold: 1.2, to: 'train', speed: 4 },
+    station: { kind: 'hole', at: [-2.35, 5.8], r: 0.55, hold: 1.2, to: 'train', speed: 10 },
     train: { kind: 'rail', ride: 4, out: 6,
       path: [[-2.35, 0.5, 5.8], [-3.2, 0.95, 4.3], [-3.05, 1.15, 2.6], [-1.6, 1.2, 1.1], [0.6, 1.2, 0.85], [2.7, 1.2, 1.4], [3.62, 1.15, 2.9], [3.03, 0.9, 5], [3.25, 0.6, 6.85], [3.66, 0.5, 8.1], [3.65, 0.4, 9.4]] },
     quay: { kind: 'rail', mouth: [[1, 8.6], [2.75, 8.6]], wide: 1.1, solid: 0.75, to: 'steamer',

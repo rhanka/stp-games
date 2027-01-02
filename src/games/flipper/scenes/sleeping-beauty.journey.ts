@@ -77,28 +77,22 @@ function segDist(x: number, z: number, a: Place, b: Place): number {
   return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
 }
 
-/**
- * Fold-down progress of the two one-way rose gates (0 standing upright while active, 0 -> 1 over 0.1 s when step 2 begins).
- * When a ball is approaching a disabled gate during the fold, it flattens ahead of the ball so no ball ever passes through a solid-looking gate.
- */
+/** Fold a one-way gate before an uphill ball reaches it, or as the court opens. */
 export function gateFold(view: Belle, side?: 'L' | 'R'): number {
-  const active = side ? view.on(side === 'L' ? 'thornL' : 'thornR') : (view.on('thornL') || view.on('thornR'));
-  if (active) return 0;
-  if (view.step !== 2 || view.told >= 0) return 1;
-  let fold = smooth(view.since / 0.1);
-  const balls = view.balls;
-  if (balls && balls.length) {
-    const a = side === 'R' ? THORN_R_A : THORN_L_A;
-    const b = side === 'R' ? THORN_R_B : THORN_L_B;
-    for (let i = 0; i < balls.length; i++) {
-      const ball = balls[i];
-      const d = side
-        ? segDist(ball.x, ball.z, a, b)
-        : Math.min(segDist(ball.x, ball.z, THORN_L_A, THORN_L_B), segDist(ball.x, ball.z, THORN_R_A, THORN_R_B));
-      if (d < 1.25) {
-        const clear = smooth((1.25 - d) / (1.25 - 0.65));
-        if (clear > fold) fold = clear;
-      }
+  if (!side) return Math.min(gateFold(view, 'L'), gateFold(view, 'R'));
+  const active = view.on(side === 'L' ? 'thornL' : 'thornR');
+  if (!active && (view.step !== 2 || view.told >= 0)) return 1;
+  let fold = active ? 0 : smooth(view.since / 0.1);
+  const [a, b] = side === 'L' ? [THORN_L_A, THORN_L_B] : [THORN_R_A, THORN_R_B];
+  for (const ball of view.balls ?? []) {
+    if (ball.y > 1.1) continue;
+    const slope = (b[1] - a[1]) / (b[0] - a[0]);
+    const uphill = ball.vz < slope * ball.vx;
+    const behind = ball.z >= a[1] + slope * (ball.x - a[0]);
+    const d = segDist(ball.x, ball.z, a, b);
+    // Keep the gate down until the ball is clear of the posts on the far side.
+    if (!active || (behind && uphill) || d < 0.65) {
+      fold = Math.max(fold, smooth((1.25 - d) / 0.6));
     }
   }
   return fold;

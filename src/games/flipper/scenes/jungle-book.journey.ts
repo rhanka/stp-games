@@ -1,16 +1,16 @@
 /**
- * Where the story of The Jungle Book is at each moment: Kaa turning his head left or right after each ride, the four monkeys swinging along the
- * aerial toss, the three wolves on Council Rock, the closing lotus petals, the three ordered Red Flower torches, and Shere Khan stepping back by
+ * Where the story of The Jungle Book is at each moment: Kaa turning his head left or right after each ride, the four monkeys who catch the ball and
+ * throw it on, the three wolves on Council Rock, the closing lotus petals, the three ordered Red Flower torches, and Shere Khan stepping back by
  * 0.5 at each hit (at every pace) before leaping over the far wall when told. Both views read from here so 3D and 2D stay in sync.
  */
-import { trackOf } from '../kit';
+import { lerp } from '../kit';
 import { arch, left, smooth } from '../motion';
-import { LEVELS } from '../physics';
-import table from '../tables/jungle-book';
-import type { Place, Point } from '../tables/types';
+import { BALL, LEVELS } from '../physics';
+import table, { CATCH, GIVE, HOLD, THROW } from '../tables/jungle-book';
+import type { Place } from '../tables/types';
 import type { TableView } from './types';
 
-export type Jungle = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>;
+export type Jungle = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding' | 'balls'>;
 
 /** Where the fire pot, Baloo, the monkey well, Council Rock, Kaa's head and Shere Khan stand on the table. */
 export const POT: Place = [-4.58, 11.98];
@@ -33,16 +33,13 @@ export const TORCH_PLACES: readonly Place[] = [[-1.9, 10.4], [0.35, 9.2], [2, 9.
 export const TIGER: Place = [0.25, 8.275];
 export const TIGER_BACK: Place = [0.26, -0.966];
 
-/** Four monkeys perched on ruined stone arches outside the playfield rim along `toss`, with the ride share where each swings. */
-export const MONKEYS: readonly { readonly x: number; readonly y: number; readonly z: number; readonly turn: number; readonly at: number }[] = [
-  { x: 3.85, y: 1.5, z: 0.9, turn: -1.1, at: 0.24 },
-  { x: 0.2, y: 1.62, z: -1.42, turn: 0.08, at: 0.48 },
-  { x: -1.95, y: 1.72, z: -0.95, turn: 0.65, at: 0.66 },
-  { x: -3.65, y: 1.45, z: 0.72, turn: 1.2, at: 0.82 },
-];
-
-/** The 4.2 s aerial path of the four monkeys tossing the ball across the ruins. */
-export const TOSS = trackOf(table.parts.toss.path as readonly Point[]);
+/** The four monkeys who toss the ball, each on a column outside the rim: its place, the way it faces at rest, and the beats when it catches and lets go. */
+export const MONKEYS = ([[4.03, 1.5, 0.5, -0.9], [1.07, 1.5, -0.95, 0.1], [-1.52, 1.6, -0.86, -0.1], [-3.52, 1.75, 0.16, 0.9]] as const).map(([x, y, z, turn], i) => (
+  { x, y, z, turn, from: CATCH[i], to: CATCH[i] + GIVE + HOLD + THROW }));
+/** Seen from the feet of a monkey: height of its shoulders, and how far they are from its middle. */
+export const [SHOULDER, ACROSS] = [0.76, 0.27];
+/** What a monkey does: where it faces, how far the weight of the ball bends it, the middle of its two hands, and how far they are from it. */
+export interface Hands { turn: number; bent: number; x: number; y: number; z: number; wide: number }
 
 /** Which exit Kaa will take now: `'kaaL'` (left) or `'kaaR'` (right), matching the active ride or live rail. */
 export const kaaExit = (view: Jungle): 'kaaL' | 'kaaR' => (
@@ -65,7 +62,8 @@ export const kaaRiding = (view: Jungle) => (view.riding('kaaL') ? 1 : view.ridin
 /** Active goal needing a visible beacon across all four steps: current wolf, lairs/Kaa live exit, pot/torches, and the tiger plate. */
 export type WantedCue = 'wolf1' | 'wolf2' | 'wolf3' | 'lairs' | 'kaaL' | 'kaaR' | 'pot' | 'torch1' | 'torch2' | 'torch3' | 'tiger' | null;
 export function wantedCue(view: Jungle): WantedCue {
-  if (view.told >= 0) return null;
+  // While the monkeys have the ball there is nothing to aim at, and the next beacon would stand before the last of them.
+  if (view.told >= 0 || view.riding('toss')) return null;
   if (view.step === 0) {
     for (let i = 0; i < WOLVES.length; i++) if (view.left(WOLVES[i]) > 0) return WOLVES[i];
     return null;
@@ -84,14 +82,27 @@ export function wantedCue(view: Jungle): WantedCue {
   return null;
 }
 
-/** Arm swing of monkey `index` (0..3): swings sharply as the tossed ball arcs past it, sways gently at rest. */
-export function monkeySwing(view: Jungle, index: number): number {
-  const ball = view.riding('toss');
-  if (ball) {
-    const share = ball.s / ball.rail!.len;
-    return arch((share - (MONKEYS[index].at - 0.14)) / 0.28);
-  }
-  return view.time > 0 ? 0.12 * Math.sin(view.time * 1.9 + index * 1.7) : 0;
+/**
+ * Monkey `index` while the ball is on its way. Its hands are open where the ball will come two beats before it is there, stay on it from the catch to
+ * the throw, and go on after it for a beat and a half. Before and after they hang beside its knees.
+ */
+export function hands(view: Jungle, index: number, out: Hands): Hands {
+  const { x, y, z, turn, from, to } = MONKEYS[index];
+  const beat = view.riding('toss')?.s ?? -99;
+  const busy = smooth((beat - from + 10) / 8) * smooth((to + 11 - beat) / 8);
+  const path = table.parts.toss.path;
+  const on = Math.min(to + 1.5, Math.max(from, beat));
+  const [i, t] = [Math.floor(on), on % 1];
+  const at = (axis: 0 | 1 | 2) => lerp(path[i][axis], path[i + 1][axis], t);
+  const [bx, bz] = [at(0), at(2)];
+  const sway = view.time > 0 ? 0.05 * Math.sin(view.time * 1.9 + index * 1.7) : 0;
+  out.turn = lerp(turn, Math.atan2(bx - x, bz - z), busy);
+  out.bent = smooth((beat - from) / GIVE) * smooth((to - beat) / THROW);
+  out.x = lerp(x + 0.36 * Math.sin(turn + sway), bx, busy);
+  out.y = lerp(y + 0.34 + sway, at(1) + BALL - 0.08, busy);
+  out.z = lerp(z + 0.36 * Math.cos(turn + sway), bz, busy);
+  out.wide = lerp(0.36, BALL + 0.05 + 0.07 * Math.min(2, Math.max(0, from - beat, beat - to)), busy);
+  return out;
 }
 
 /** How closed a lotus bumper's petals are after a hit: 0 open, 1 closed. */
@@ -132,6 +143,22 @@ export const tigerStepBack = (view: Jungle) => (0.5 * tigerHits(view)) / tigerTo
 export const tigerEmerge = (view: Jungle) => (
   view.told >= 0 ? 1 : view.step < 3 ? 0 : smooth(view.since / 0.5)
 );
+
+/** The most that a ball on the floor asks, from 0 to 1. */
+const asked = ({ balls }: Jungle, by: (x: number, z: number) => number) => balls.reduce((most, { x, z, rail, hole }) => (rail || hole ? most : Math.max(most, by(x, z))), 0);
+
+/**
+ * How high Shere Khan leaps, from 0 to 1, for a ball that rolls where he stands: it comes from the side or from behind, and goes under him. His plate stops those that
+ * come from the front, and he stays on his paws before them.
+ */
+export const tigerHop = (view: Jungle) => asked(view, (bx, bz) => {
+  const [x, z] = [bx - TIGER[0], bz - TIGER[1]];
+  const behind = x * TIGER_BACK[0] + z * TIGER_BACK[1];
+  return smooth(behind * 2 + 0.6) * smooth(1.9 - Math.abs(x * TIGER_BACK[1] - z * TIGER_BACK[0])) * smooth(3.1 + tigerStepBack(view) - behind);
+});
+
+/** How low the flames of torch `index` lie, from 0 to 1, under a ball that rolls over them. */
+export const pressed = (view: Jungle, index: number) => asked(view, (x, z) => smooth(2.4 - 2 * Math.hypot(x - TORCH_PLACES[index][0], z - TORCH_PLACES[index][1])));
 
 /** Progress (0 to 1 in 700 ms) of Shere Khan turning and leaping over the far wall unharmed when told. */
 export const tigerLeap = (view: Jungle) => (view.told >= 0 ? smooth(view.told / 0.7) : 0);
