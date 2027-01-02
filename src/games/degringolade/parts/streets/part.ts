@@ -7,6 +7,7 @@ import { dial } from './dial';
 import { ETOILE, mapCredit, typicalWindows } from '../../preview';
 import { texts } from '../../texts';
 import { paint } from '../../solid';
+import { wrap } from '../../track';
 import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
 import { unpack, type Axis, type Building, type Pack, type Point, type Prop, type Structure } from './layout';
@@ -225,7 +226,24 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),
       nuts: rows.filter((_, i) => i % 4 === 3).map(s => [s, -0.4, 0.4]),
     },
-    ink: { rd: dark, rg: dark, ln: white, ds: white, kb: [white, bright], wl: dark, rl: white, un: dark, ac: bright, bd: dark },
+    ink: {
+      rd: dark, rg: dark, ln: white, ds: white, kb: [white, bright], wl: dark, rl: white, un: dark, ac: bright, bd: dark,
+      // Point across the approach before a named turn. A forward chevron
+      // here would direct the driver into the rail on the unused branch.
+      chevron(solid, track, at, s, half, bend) {
+        const turn = turns.find(([t]) => wrap(track, t - s) < 24);
+        if (turn) {
+          const d = turn[1] * Math.min(1.5, half * 0.5);
+          if (wrap(track, turn[0] - s) >= 4) for (const side of [-1, 1]) {
+            const end = s + side * 2.3;
+            solid.fa(bright, at(s, 0, -500), at(end, -d, 0), at(end, -d * 0.46, 0), at(s, d, 0), at(s, d * 0.46, 0));
+          }
+        } else if (Math.abs(bend) > 1 / 90) for (const side of [-1, 1]) {
+          const d = side * Math.min(1.55, half * 0.5);
+          solid.fa(bright, at(s, 0, -500), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
+        }
+      },
+    },
     danger(m) { m.bx(bright, [-0.8, 0, -0.8], [0.8, 1.3, 0.8]); m.bx(dark, [-0.86, 1.3, -0.86], [0.86, 1.5, 0.86]) },
   };
 }
