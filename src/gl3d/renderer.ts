@@ -149,10 +149,8 @@ export class SceneRenderer {
   #behind!: Behind;
   /** What is really behind the scene, see `colorBehind`, colour of the fog, then its start and its end, as they were last recorded. */
   protected readonly air = new Float64Array(AIR_FLOATS);
-  /** The sky of the simple rendering, worked out once for a frame, and what it was made from. */
+  /** Scratch colour of the sky in the simple rendering. */
   #sky: [number, number, number, number] = [0, 0, 0, 1];
-  #skyLook: SceneLook | undefined;
-  #skyTheme: Theme | null = null;
   /** What `mood` and `behind` were made from. */
   #lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   #eye = new Float64Array(4);
@@ -184,7 +182,7 @@ export class SceneRenderer {
   /** Between the last two frames that were drawn one after the other, or 0. */
   #interval = 0;
   /** Time of the last frame that was drawn, or 0 when the one before was not. */
-  #lastDrawn = 0;
+  protected lastDrawn = 0;
   /** Matrices and areas of the last frame, then its look and its theme. */
   #eyes = new Float32Array(0);
   protected shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
@@ -236,7 +234,7 @@ export class SceneRenderer {
   setup() {
     const { gl } = this;
     this.shown = null;
-    this.#lastDrawn = 0;
+    this.lastDrawn = 0;
     this.#disc = this.link(DISC_VERTEX, DISC_FRAGMENT);
     try {
       this.setupSolid();
@@ -267,17 +265,14 @@ export class SceneRenderer {
     const vertexArray = sent?.vertexArray ?? gl.createVertexArray();
     gl.bindVertexArray(vertexArray);
     const mould = known ?? { vertices: gl.createBuffer(), elements: gl.createBuffer() };
-    const { vertices, indices } = shape ?? sharedGeometry();
-    const usage = sent ? gl.STREAM_DRAW : gl.STATIC_DRAW;
     // A revision replaces the stores without changing the vertex array's buffer references.
-    for (const [target, buffer, data] of [
-      [gl.ARRAY_BUFFER, mould.vertices, vertices],
-      [gl.ELEMENT_ARRAY_BUFFER, mould.elements, indices],
-    ] as const) {
-      gl.bindBuffer(target, buffer);
-      if (changed) gl.bufferData(target, data, usage);
-    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, mould.vertices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mould.elements);
     if (changed) {
+      const { vertices, indices } = shape ?? sharedGeometry();
+      const usage = sent ? gl.STREAM_DRAW : gl.STATIC_DRAW;
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, usage);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, usage);
       mould.revision = revision;
       this.#moulds.set(shape, mould);
     }
@@ -306,33 +301,31 @@ export class SceneRenderer {
     const { gl, quality } = this;
     this.failure = undefined;
     this.#backdrop = null;
-    this.#skyTheme = null;
     this.maps = null;
-    if (!quality.lit) {
-      this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
-      return;
+    if (quality.lit) {
+      let solid: Program | null = null;
+      let backdrop: Program | null = null;
+      try {
+        solid = this.link(LIT_VERTEX, litFragment(quality));
+        backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
+        if (quality.taps > 0) this.maps = new Maps(gl);
+        this.#createGrain();
+        this.solid = solid;
+        this.#backdrop = backdrop;
+        return;
+      } catch (error) {
+        this.failure = error;
+        if (solid) gl.deleteProgram(solid.program);
+        if (backdrop) gl.deleteProgram(backdrop.program);
+        // The simple rendering uses neither, and the 2D renderer counts on the texture unit 0.
+        this.maps?.dispose();
+        this.maps = null;
+        if (this.#grain) gl.deleteTexture(this.#grain);
+        this.#grain = null;
+        gl.activeTexture(gl.TEXTURE0);
+      }
     }
-    let solid: Program | null = null;
-    let backdrop: Program | null = null;
-    try {
-      solid = this.link(LIT_VERTEX, litFragment(quality));
-      backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
-      if (quality.taps > 0) this.maps = new Maps(gl);
-      this.#createGrain();
-      this.solid = solid;
-      this.#backdrop = backdrop;
-    } catch (error) {
-      this.failure = error;
-      if (solid) gl.deleteProgram(solid.program);
-      if (backdrop) gl.deleteProgram(backdrop.program);
-      // The simple rendering uses neither, and the 2D renderer counts on the texture unit 0.
-      this.maps?.dispose();
-      this.maps = null;
-      if (this.#grain) gl.deleteTexture(this.#grain);
-      this.#grain = null;
-      gl.activeTexture(gl.TEXTURE0);
-      this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
-    }
+    this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
   }
 
   protected releaseSolid() {
@@ -377,7 +370,7 @@ export class SceneRenderer {
 
   /** Call it before the first frame of a round, the only one where the quality can go up. Returns true when it has changed. */
   newRound(): boolean {
-    this.#lastDrawn = 0;
+    this.lastDrawn = 0;
     return this.meter.begin() && this.changeSolid();
   }
 
@@ -391,12 +384,12 @@ export class SceneRenderer {
     return true;
   }
 
-  /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
+  /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality changes. */
   measure(now: number): boolean {
-    this.#interval = this.#lastDrawn > 0 ? now - this.#lastDrawn : 0;
+    this.#interval = this.lastDrawn > 0 ? now - this.lastDrawn : 0;
     const slower = this.#interval > 0 && this.meter.add(this.#interval, this.#clock.last);
     this.#clock.begin(now);
-    this.#lastDrawn = 0;
+    this.lastDrawn = 0;
     return slower && this.changeSolid();
   }
 
@@ -454,8 +447,6 @@ export class SceneRenderer {
   /** A game may write new numbers in the background and the fog of the same look: a sky that gets darker, a mist that comes. */
   #checkAir(look: SceneLook | undefined, theme: Theme) {
     const { air } = this;
-    // As new at each frame: the numbers of the same look may have changed.
-    this.#skyTheme = null;
     const behind = this.#colorBehind(look, theme);
     const fog = look?.fog;
     const color = fog?.color ?? behind;
@@ -507,7 +498,7 @@ export class SceneRenderer {
     }
     if (this.solids.length === 0 || moved) this.solids = batches.filter(isSolid);
     this.shown = { look, theme, camera: camera !== null };
-    this.#lastDrawn = now;
+    this.lastDrawn = now;
     if (camera) {
       this.chooseMood(look, theme, look?.follows ? headingOf(camera.views[0]) : 0);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
@@ -527,11 +518,7 @@ export class SceneRenderer {
   /** Under the backdrop it is never seen. The simple rendering has no backdrop: this colour is its whole sky. */
   #colorBehind(look: SceneLook | undefined, theme: Theme): Color {
     if (this.#backdrop) return look?.background ?? theme.background;
-    if (this.#skyLook !== look || this.#skyTheme !== theme) {
-      this.#skyLook = look;
-      this.#skyTheme = theme;
-      skyColorOf(look, theme, this.#sky);
-    }
+    skyColorOf(look, theme, this.#sky);
     return this.#sky;
   }
 
@@ -543,14 +530,18 @@ export class SceneRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!camera) return;
 
-    if (this.#backdrop) {
-      gl.viewport(0, 0, width, height);
-      gl.disable(gl.BLEND);
-      gl.useProgram(this.#backdrop.program);
-      gl.bindVertexArray(null);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
+    this.drawBackdrop(width, height);
     this.drawBatches(width, height, place, batches, camera.views);
+  }
+
+  protected drawBackdrop(width: number, height: number) {
+    if (!this.#backdrop) return;
+    const { gl } = this;
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.#backdrop.program);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   protected drawBatches(width: number, height: number, place: Placement, batches: readonly Batch[], views: readonly EyeView[]) {
@@ -752,7 +743,8 @@ export class SceneRenderer {
     const { gl } = this, { window, lights = [] } = this.#behind, halos = this.#halos, haloColors = this.#haloColors;
     gl.uniform3f(at.viewPlace, left, top, scale);
     gl.uniform4f(at.pane, window?.x ?? 0, window?.y ?? 0, window?.halfWidth ?? 0, window?.halfHeight ?? 1);
-    for (const [name, [r, g, b]] of [['paneTop', window?.top ?? NONE], ['paneBottom', window?.bottom ?? NONE]] as const) gl.uniform3f(at[name], r, g, b);
+    gl.uniform3f(at.paneTop, ...(window?.top ?? NONE));
+    gl.uniform3f(at.paneBottom, ...(window?.bottom ?? NONE));
     halos.fill(0);
     haloColors.fill(0);
     for (let i = 0; i < Math.min(lights.length, BACKDROP_LIGHTS); i++) {
@@ -820,11 +812,10 @@ export class SceneRenderer {
     gl.uniform1f(at.exposure, mood.exposure);
     gl.uniform1f(at.saturation, mood.saturation);
     gl.uniform1f(at.vignette, mood.vignette);
-    for (const [where, color] of [
-      [at.backTop, top], [at.backMiddle, middle], [at.backBottom, bottom], [at.glowColor, glow?.color ?? NONE],
-    ] as const) {
-      gl.uniform3f(where, ...color);
-    }
+    gl.uniform3f(at.backTop, ...top);
+    gl.uniform3f(at.backMiddle, ...middle);
+    gl.uniform3f(at.backBottom, ...bottom);
+    gl.uniform3f(at.glowColor, ...(glow?.color ?? NONE));
     gl.uniform2f(at.backShape, horizon, light ? 1 : 0);
     gl.uniform4f(at.glow, glow?.x ?? 0, glow?.y ?? 0, glow ? 1 / glow.radius : 1, glow ? 1 : 0);
   }
