@@ -95,6 +95,10 @@ describe('buildLicenceAssets', () => {
       // Strict CSP: no inline script, no inline style, no event handler attributes, and no external links.
       expect(html, name).not.toMatch(/<style|\s(style|on\w+)=|<script(?![^>]*\ssrc="\.\/back\.js")/i);
       expect(html, name).not.toMatch(/href="https?:/i);
+      expect(html, name).toContain('OpenStreetMap');
+      expect(html, name).toContain('ODbL 1.0');
+      expect(html, name).toContain('href="../scripts/streets/etoile.json"');
+      expect(html, name).toMatch(name === 'fr' ? /etoile\.json"[^>]*>[^<]*connexion requise/i : /etoile\.json"[^>]*>[^<]*internet required/i);
 
       // All exact shipped runtime package copyrights and versions from node_modules.
       for (const expected of [

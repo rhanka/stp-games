@@ -101,8 +101,12 @@ const garnier: Sites['sites'][number]['draw'] = (site, y, parts, rings, fronts) 
   figure(8, 39, -43, bronze, .83);
   const stage = frame(site, parts[11][1], y, parts[11][2], -15);
   stage.box(limestone, 0, 35.75, 0, 42, 22.5, 38);
-  stage.roof(slate, 0, 47, 0, 42.6, 38.5, 23, .11, .08);
-  if (close) row(11, 42, u => stage.bar(dim(slate, 1.28), u, 47, 19.34, u * .11, 70, 1.63, .12));
+  // In G and OS only a crest shows behind the dome. Keep the earlier
+  // envelope for the survey. The private study supplies its own roof.
+  if (site.theme?.id !== 'streetsDetail') {
+    stage.roof(slate, 0, 47, 0, 42.6, 38.5, 23, .11, .08);
+    if (close) row(11, 42, u => stage.bar(dim(slate, 1.28), u, 47, 19.34, u * .11, 70, 1.63, .12));
+  }
   roof(slate, 0, top, -17, 47, 22, 4, .89);
 };
 

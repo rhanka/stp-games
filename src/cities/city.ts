@@ -49,7 +49,7 @@ export class City {
   private readonly fronts: Front[][];
   private readonly middles: V[];
   /** For each step of the lap, on the left then on the right, the metres of ground up to where another street begins. */
-  private readonly room: Float32Array;
+  private readonly room: Uint8Array;
   private readonly made = new Map<number, Made>();
   /** Triangles of every model that was made once: it stays when the model goes. */
   private readonly sizes = new Map<number, number>();
@@ -80,7 +80,7 @@ export class City {
     this.wet = theme.road.wet !== null;
     this.middles = Array.from({ length: this.count }, (_, i) => this.at(((i + 0.5) * path.length) / this.count, 0, 0));
     this.fronts = this.middles.map(() => []);
-    this.room = this.findRoom();
+    this.room = new Uint8Array((Math.ceil(path.length / 6) + 1) * 2);
     place.plots.forEach(({ high, ring, sides, year }, id) => sides.forEach((kind, i) => {
       if (kind === 0) return;
       const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
@@ -132,22 +132,21 @@ export class City {
   }
 
   /** The ground of a street stops where another part of the circuit is nearer: two of them never lie one over the other. */
-  private findRoom(): Float32Array {
-    const { path } = this;
-    const steps = Math.ceil(path.length / 6) + 1;
-    const room = new Float32Array(steps * 2);
-    for (let i = 0; i < steps; i++) for (const side of [0, 1]) {
-      let reach = 8;
-      while (reach < 70) {
-        const next = reach + 5;
-        const [x, , z] = this.at(i * 6, (side ? 1 : -1) * next, 0);
-        if (this.nearest(x, z).far < next - 1.2) break;
-        reach = next;
-      }
-      room[i * 2 + side] = reach;
+  private findRoom = (s: number, side: number): number => {
+    // Same six-metre samples, computed with their district, never a
+    // whole lap of nearest-point searches in the constructor.
+    const i = Math.round(wrap(this.path.length, s) / 6);
+    const slot = i * 2 + Number(side > 0);
+    if (this.room[slot]) return this.room[slot];
+    let reach = 8;
+    while (reach < 70) {
+      const next = reach + 5;
+      const [x, , z] = this.at(i * 6, side > 0 ? next : -next, 0);
+      if (this.nearest(x, z).far < next - 1.2) break;
+      reach = next;
     }
-    return room;
-  }
+    return this.room[slot] = reach;
+  };
 
   /** The key of a model: the piece, the detail, and whether the road is wet. */
   private draftOf(key: number): Draft {
@@ -159,7 +158,7 @@ export class City {
     const site: Site = {
       m, theme, detail, from, to, wet, language: options.language ?? 'fr', glows: [], at: this.at, way: this.way, half: this.half, edge: this.edge,
       road: options.road ?? true, bare: options.bare ?? (() => false),
-      room: (s, side) => this.room[Math.round(wrap(path.length, s) / 6) * 2 + (side > 0 ? 1 : 0)],
+      room: this.findRoom,
     };
     const level = wet && detail > 0 ? this.middles[piece][1] : null;
     const shine = (draw: () => void) => () => {
@@ -287,7 +286,7 @@ export class City {
   }
 
   /** What the eye sees of the city when it is at `s` metres of the lap. With `warm`, more is made ready in each frame: when nobody races yet. */
-  draw(r3: Renderer3D, sight: Sight, s: number, warm: boolean): void {
+  draw(r3: Renderer3D, sight: Sight, s: number, warm: boolean, until = 0): boolean | void {
     const { place, path, theme, wanted, made } = this;
     const { level } = r3;
     this.frame++;
@@ -295,8 +294,24 @@ export class City {
     const wet = this.wet ? 4 : 0;
     wanted.length = 0;
     const piece = this.pieceAt(s);
+    let prepared = true;
     const show = (key: number, make: () => Draft) => {
       let known = made.get(key);
+      // A deadline means prepare only. Recheck the whole selection after
+      // measuring new triangle costs, before submitting any of it to GL.
+      if (until) {
+        if (!known) {
+          prepared = false;
+          if (performance.now() < until) {
+            if (this.draft?.key !== key) {
+              const draft = this.draft = make();
+              draft.site.defer = jobs => draft.tasks.push(...jobs.reverse());
+            }
+            this.work(until);
+          }
+        }
+        return;
+      }
       if (!known) {
         this.hurried++;
         known = this.make(make());
@@ -311,9 +326,11 @@ export class City {
     };
     for (const { piece: other, detail } of this.look(sight, piece, level)) {
       const key = (other << 3) + wet + detail;
-      wanted.push(key);
+      if (!until) wanted.push(key);
       // While the right one is made, the nearest that is ready.
-      const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
+      // For the initial grid, prepare the same cheaper fallback that the
+      // first live frame will use. A replacement needs its final tier.
+      const ready = this.exact || (until && !warm) ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
       show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
     const station = wrap(path.length, s);
@@ -323,6 +340,7 @@ export class City {
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
+    if (until) return prepared;
     theme.air?.(r3, sight);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
@@ -394,4 +412,4 @@ export class City {
 }
 
 export const createCity = (place: Place, theme: Theme, path: Path, options?: CityOptions): City => new City(place, theme, path, options);
-export const drawCity = (r3: Renderer3D, city: City, sight: Sight, s: number, warm: boolean): void => city.draw(r3, sight, s, warm);
+export const drawCity = (r3: Renderer3D, city: City, sight: Sight, s: number, warm: boolean): void => { city.draw(r3, sight, s, warm); };

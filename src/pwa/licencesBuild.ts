@@ -70,6 +70,7 @@ main {
   max-width: 50rem;
   margin: 0 auto;
   padding: 1.25rem 1rem 3rem;
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -479,6 +480,7 @@ ${packageItems}
 
     <h2 id="${ids.paris}">${escapeHtml(fr ? '2.5 Données géographiques de Paris' : '2.5 Paris geographic data')}</h2>
     <p>${fr ? 'L’Étoile · © les contributeurs d’OpenStreetMap' : 'Étoile · © OpenStreetMap contributors'} · ODbL 1.0 · openstreetmap.org/copyright</p>
+    <p class="file-list"><a href="../scripts/streets/etoile.json" download>${fr ? 'Télécharger la carte adaptée de l’Étoile (JSON, connexion requise)' : 'Download the adapted Étoile map (JSON, internet required)'}</a></p>
     <p>${escapeHtml(fr
       ? 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté (utilisées dans Gomme brûlée et ses variantes de Paris).'
       : 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted (used in Burnt Rubber and its Paris variants).')}</p>

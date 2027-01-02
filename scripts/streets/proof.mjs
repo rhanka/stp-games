@@ -1,3 +1,4 @@
+import { studies } from './studies.mjs';
 import { resolve,join } from 'node:path';
 import { existsSync,mkdirSync,readFileSync,writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -24,50 +25,6 @@ const pairs={
   iles:[[150,-42],[1500,-40],[2250,42]],
   montmartre:[[150,38],[900,-24],[1200,33]],
   invalides:[[150,-36],[1200,34],[2100,34]],
-};
-// Stay over the road. Use the high chase view to see over the parapets
-// in river studies. Eye height and vertical field of view go in views.json.
-const studies={
-  etoile:[
-    ['arc',539,[2.51,24.59],21,1,'W90150986'],
-    ['depart',552,[18.98,16],10,.37,'Depart'],
-    ['triomphe',564,[6.15,42.81],10,.37,'Triomphe'],
-    ['resistance',792,[-1.13,6.37],10,.42,'Resistance'],
-    ['paix',806,[-13.96,33.18],10,.41,'Paix'],
-  ],
-  opera:[
-    ['garnier',837,[-1.54,-601.63],16,1.05,'G'],
-    ['loggia',793,[-1.54,-601.63],13,.86,'OS'],
-    ['colonne',1291,[-188,-163.8],18,1.12,'VC'],
-    ['vendome',1288,[-242,-135],10,.98,'V3'],
-  ],
-  iles:[
-    ['notre-dame',514,[-78,81],38,1.19,'ND-S'],
-    ['fleche',472,[-62.18,89.83],64,.51,'Spire2025'],
-    ['tours',608,[-116.86,63.92],34,.64,'West2025'],
-    ['conciergerie',1266,[-389,-293],14,.83,'CON-N',3.15],
-    ['horloge',1230,[-340,-268],19,1.01,'CON-NE'],
-    ['ville',1770,[104,-230],14,1.24,'HV-S'],
-    ['dieu',1462,[-113,-168],11,1.06,'Dieu',3.15],
-    ['change',1256,[-135,-164],-7,.74,'BR-C',3.15],
-    ['marie',2245,[-79,73],-5,.68,'BR-M',3.15],
-    ['tournelle',2578,[333.02,395.75],1,.92,'BR-T',3.15],
-    ['michel',904,[-91,79],-4,.66,'BR-S',3.15],
-    ['seine',2522,[-79,73],-9,.57,'ND-E',3.15],
-  ],
-  montmartre:[
-    ['blute',384,[110.45,-203.07],7,.64,'CBlute'],
-    ['radet',459,[169.73,-174.91],7,1.13,'CRadet'],
-    ['sacre-coeur',751,[604.3,-93.8],84,.34,'Sacree'],
-    ['butte',718,[604.3,-93.8],84,.34,'Sacree'],
-    ['coupole',573,[604.3,-93.8],84,.31,'Sacree'],
-  ],
-  invalides:[
-    ['dome',2420,[3.17,386.24],44,.74,'W81661201'],
-    ['vauban',2305,[3.17,386.24],42,.84,'W33956121'],
-    ['cour',1542,[20.5,154.15],18,.69,'W25614885'],
-    ['eiffel',946,[-1320.76,26.65],215,.32,'Eiffel'],
-  ],
 };
 try{
   const page=await browser.newPage({viewport:{width:480,height:640},deviceScaleFactor:1});

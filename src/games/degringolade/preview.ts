@@ -14,3 +14,15 @@ export const typicalWindows = (id: string) => id === ETOILE
   ? review?.etoile ?? TYPICAL_ETOILE
   : !!review?.typical;
 export const mapCredit = texts.streets.credit + (review?.credit ?? '');
+
+// These names are part of the offline inventory, never carousel choices.
+export const finishes = ['arc', 'facades', 'sol', 'rues0', 'rues1', 'fond0', 'fond1'].map(name => ETOILE + '-' + name);
+
+/** The public build has no import path to unapproved measurements or models. */
+export async function reviewSites(id: string, base: import('./parts/streets/part').Sites) {
+  // Fold the import itself out of production before Vite adds its preload helper.
+  if (typeof __KART_REVIEW__ !== 'undefined' && __KART_REVIEW__ && review) {
+    return review.sites(id, base, () => import('./detail/load'));
+  }
+  return base;
+}

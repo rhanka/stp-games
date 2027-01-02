@@ -13,7 +13,11 @@ export const section = (name: string) => (files['./parts/' + name + '.ts'] ?? fi
 async function open(course: Course) {
   const part = await course.prepare(section);
   if (!part) throw new Error('Incomplete course');
-  return part;
+  // These geometry and driving checks exercise the complete scenery.
+  if (!part.refine) return part;
+  const detailed = await part.refine();
+  if (!detailed) throw new Error('Incomplete drawing');
+  return detailed;
 }
 export const [etoile, opera, iles, montmartre, invalides] = await Promise.all([star, palace, islands, hill, dome].map(open));
 

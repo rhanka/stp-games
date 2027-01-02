@@ -15,15 +15,15 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 468 |
-| STP Games Free Play Licence 1.0 | 2,965 |
-| ODbL 1.0 | 17 |
+| Apache 2.0 | 499 |
+| STP Games Free Play Licence 1.0 | 2,970 |
+| ODbL 1.0 | 23 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **4,110** |
+| **Total** | **4,152** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers original sounds, music and Paris scenery within mixed files. Those
@@ -51,7 +51,7 @@ applies. No file under `src/games/` is part of the engine.
 | `scripts` | `chromium.sh` `chromium.test.ts` `licence-map.test.ts` |
 | `scripts/cars` | `glb.mjs` |
 | `scripts/cities` | `route.mjs` |
-| `scripts/streets` | `check.mjs` `check.test.ts` `etoile.mjs` `geometry.mjs` `mesh.mjs` `pack.mjs` `page.mjs` `proof.mjs` `sightlines.mjs` `simplify.mjs` `sites.mjs` `source.mjs` `verify.mjs` `view.mjs` |
+| `scripts/streets` | `blocks.mjs` `check.mjs` `check.test.ts` `compare.mjs` `detail.mjs` `etoile.mjs` `fittings.mjs` `geometry.mjs` `mesh.mjs` `pack.mjs` `page.mjs` `proof.mjs` `race.mjs` `sightlines.mjs` `simplify.mjs` `sites.mjs` `source.mjs` `studies.mjs` `tones.mjs` `verify.mjs` `view.mjs` |
 | `scripts/music` | `loops.mjs` `piano-tails.mjs` |
 | `scripts/voice` | `resolve.mjs` |
 | `src/audio` | `guitar-amp.ts` `pitched-samples.ts` `pitched.ts` `recorded-file.ts` `recorded.ts` |
@@ -191,7 +191,7 @@ A reference that only selects an existing sound or score, such as a `music` or `
 ## Whole-path assignments
 
 A directory ending in `/**` covers its tracked descendants. A pattern ending
-in `/*.mp3` matches MP3s directly in its directory. The table includes
+in `/*.mp3`, `/*.ts` or `/*.json` matches that file type directly in its directory. The table includes
 accompanying records and notices. The explicit games entries record the
 additions through 0.2.194 alongside the games licence texts.
 
@@ -199,7 +199,8 @@ additions through 0.2.194 alongside the games licence texts.
 | --- | --- | --- |
 | `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
 | `src/games/degringolade/parts/paris-etoile-0.ts` `src/games/degringolade/parts/paris-etoile-1.ts` `src/games/degringolade/parts/paris-etoile-sites.ts` `src/games/degringolade/parts/paris-etoile.ts` `src/games/degringolade/review/**` `src/games/degringolade/parts/streets/arc.ts` `src/games/degringolade/parts/streets/architecture.ts` `src/games/degringolade/parts/streets/building.ts` `src/games/degringolade/parts/streets/course.ts` `src/games/degringolade/parts/streets/dial.ts` `src/games/degringolade/parts/streets/layout.ts` `src/games/degringolade/parts/streets/line.ts` `src/games/degringolade/parts/streets/monument.ts` `src/games/degringolade/parts/streets/part.ts` `src/games/degringolade/parts/streets/seine.ts` `src/games/degringolade/parts/streets/street.ts` `src/games/degringolade/parts/streets/surfaces.ts` | Apache 2.0 | Code. See Paris street inventory. |
-| `scripts/streets/etoile.json` `src/games/degringolade/parts/streets/data/**` | ODbL 1.0 | OpenStreetMap. See NOTICE for Copernicus. |
+| `src/games/degringolade/detail/*.ts` `src/games/degringolade/detail/data/etoile.ts` `src/games/degringolade/parts/paris-etoile-arc.ts` `src/games/degringolade/parts/paris-etoile-facades.ts` `src/games/degringolade/parts/paris-etoile-fond0.ts` `src/games/degringolade/parts/paris-etoile-fond1.ts` `src/games/degringolade/parts/paris-etoile-rues0.ts` `src/games/degringolade/parts/paris-etoile-rues1.ts` `src/games/degringolade/parts/paris-etoile-sol.ts` `src/games/degringolade/parts/streets/paving.ts` `src/games/degringolade/parts/streets/slice.ts` | Apache 2.0 | Code. See Paris street inventory. |
+| `scripts/streets/etoile.json` `src/games/degringolade/detail/data/etoile/**` `src/games/degringolade/detail/data/*.json` `src/games/degringolade/parts/streets/data/**` | ODbL 1.0 | OpenStreetMap. See NOTICE for Copernicus. |
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |

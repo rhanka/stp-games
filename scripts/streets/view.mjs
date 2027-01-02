@@ -66,7 +66,7 @@ export function approaches([x,z]){
   return [-65,0,65].map(delta=>(nearest+delta+length)%length);
 }
 
-export function draw(s,d=0,yaw=0,mode='B',landmark) {
+export function draw(s,d=0,yaw=0,mode="B",landmark,benchmark=false) {
   const {world,track}=modes[mode];
   if(Math.abs(d)>sideAt(track,s,Math.sign(d))-1.45)throw Error('camera outside race band at '+s);
   const {x,y,z}=placeAt({},track,s,d);
@@ -84,11 +84,12 @@ export function draw(s,d=0,yaw=0,mode='B',landmark) {
   const look={mood:world.mood,set:mode,whole:true,background:[.69,.82,.94,1],shadows:1,
     stage:{min:[x-43,y-9,z-43],max:[x+43,y+32,z+43]}};
   const camera={views:[{area:{x:0,y:0,width,height},view,projection}]};
-  for(let i=0;i<18;i++)renderer.record(scene=>{
+  for(let i=0;i<(benchmark?1:18);i++)renderer.record(scene=>{
     scene.begin(camera,look);
-    world.draw(scene,{x,z,lookX:Math.sin(heading),lookZ:-Math.cos(heading),wide:.67},s,true);
+    world.draw(scene,{x,z,lookX:Math.sin(heading),lookZ:-Math.cos(heading),wide:.67},s,!benchmark);
   },testTheme,false);
   renderer.draw(width,height,50,{left:0,top:0,scale:1});
+  if(benchmark){gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return}
   if(gl.getError())throw Error('WebGL '+s);
   const out=document.createElement('canvas');
   out.width=width;out.height=height;
@@ -98,7 +99,7 @@ export function draw(s,d=0,yaw=0,mode='B',landmark) {
   g.fillStyle='white';g.font='12px sans-serif';
   g.fillText('© les contributeurs d’OpenStreetMap · ODbL 1.0',9,height-10);
   g.textAlign='right';g.fillText(s+' m',width-10,height-10);
-  const label=mode==='A'?'A · Volumes':'B · Fenêtres types, non relevées';
+  const label=sites.house?"Reliefs · Parties estimées":mode==="A"?"A · Volumes":"B · Fenêtres types, non relevées";
   g.fillStyle='#10222ddd';g.fillRect(10,10,g.measureText(label).width+22,28);
   g.fillStyle='white';g.textAlign='left';g.fillText(label,21,28);
   return {jpg:out.toDataURL('image/jpeg',.94),webp:out.toDataURL('image/webp',.83),x,y,z,eye,heading,pitch,fov,s,mode};
