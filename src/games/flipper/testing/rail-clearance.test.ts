@@ -707,10 +707,11 @@ describe.each(shipped)('%s', (name) => {
 
   it.each(DRAWN)('shows each hole, and nothing that comes out of the ball once it lies there: %s', (level) => {
     const wrong: string[] = [];
-    const stage = open(name, level, states.at(-1)!, glass[level]);
-    const { label, round, scene, sim, world } = stage;
     const nearby = modelNear();
-    for (const { x, z, r, part: { id } } of world.holes) {
+    for (const { x, z, r, part: { id } } of compile(TABLES[name]).holes) {
+      // Opening this hole must not leave a hole from an earlier probe active.
+      const stage = open(name, level, states.at(-1)!, glass[level]);
+      const { label, round, scene, sim } = stage;
       unlock(round, id);
       round.left = [{ id, count: 0 }];
       stage.wait(90);
