@@ -1,6 +1,7 @@
-import { cap, dim, hex, type Paint, type V } from '../../../../cities/mason';
+import { cap, chance, dim, hex, mix, type Paint, type V } from '../../../../cities/mason';
 import type { Site } from '../../../../cities/street';
 import type { Building, Front, Point } from './layout';
+import { texture } from './surfaces';
 
 const iron = hex(0x303a41), glass = hex(0x465568), ivory = hex(0xefe9da);
 const wallKey = (p: Point, q: Point) => p + '/' + q;
@@ -16,7 +17,7 @@ export function neighbours(houses: Building[], bases: number[]) {
 }
 
 /** Read the street elevation from the observer's left, independently of driving direction. */
-function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number, front: Front, stone: Paint, roof: Paint, rise: number) {
+export function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number, front: Front, stone: Paint, roof: Paint, rise: number) {
   const [, bays, widths, levels, heads, balconies, shop, door, dormers] = front;
   const span = Math.hypot(u - x, v - z);
   const dx = (u - x) / span, dz = (v - z) / span, turn = Math.atan2(-dz, dx);
@@ -82,23 +83,71 @@ function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number,
   });
 }
 
-export function building(site: Site, b: Building, base: number, tops: Map<string, number>, ground: number) {
-  const { m } = site;
-  const wall = hex(b.wall), roof = hex(b.roof);
-  m.use('stone');
+export type Treatment = 'A' | 'B';
+/** B is typical, not surveyed. Bay positions come only from the wall length.
+ * A has no openings. On either drawing keep the same roof and ground floor. */
+export function courses(house: Building, span: number) {
+  const rise = house.rise || Math.min(3, house.height * .14);
+  const height = house.height - rise;
+  const levels = Math.abs(house.floors) || Math.max(1, Math.round((height - .8) / 3.15));
+  return { height, levels, bays: span < 2.1 || height / levels < 2 ? 0 : Math.max(1, Math.round(span / 3.05)) };
+}
+
+export function building(site: Site, b: Building, base: number, tops: Map<string, number>, ground: number, treatment?: Treatment) {
+  const { m, detail } = site;
+  const ordinary = b.ordinary && treatment;
+  const seed = chance(...b.rings[0][0]);
+  const wall = ordinary ? dim(mix(hex(b.wall), ivory, seed * .52), .91 + seed * .12) : hex(b.wall);
+  const roof = hex(b.roof);
+  m.use('felt');
   for (const ring of b.rings) ring.forEach(([x, z], i) => {
     const next = ring[(i + 1) % ring.length];
     const [u, v] = next;
     const outside: V = [v - z, 0, x - u];
     const neighbour = tops.get(wallKey(ring[i], next));
     const low = (neighbour ?? ground - 0.1) - base;
+    const span = Math.hypot(u - x, v - z);
+    const { height, levels, bays } = courses(b, span);
+    const f = ring === b.rings[0] && b.fronts?.find(([edge]) => edge === i);
+    // A documented building may have an unobserved return. Both modes
+    // give it a closed base and courses and leave its openings unknown.
+    const visible = treatment && !f && ring === b.rings[0] && neighbour === undefined;
+    const point = (t: number, h: number, d = 0): V =>
+      [x + (u - x) * t + outside[0] * d / span, base + h, z + (v - z) * t + outside[2] * d / span];
     const band = (bottom: number, top: number, colour: Paint) => {
       if (top > bottom) m.face(colour, outside, [x, base + bottom, z], [u, base + bottom, v], [u, base + top, v], [x, base + top, z]);
     };
-    const eaves = b.height - b.rise;
-    band(low, eaves, wall);
+    const eaves = ordinary || (visible && !b.fronts) ? height : b.height - b.rise;
+    if (visible && span > .8) {
+      const foot = Math.min(.62, eaves * .12);
+      const windows = ordinary === 'B' && bays > 0;
+      const count = Math.max(bays, 1);
+      const floor = (j: number) => foot + (eaves - foot) * j / levels;
+      m.use('matte');
+      band(low, foot, dim(wall, .68));
+      // The same subdivisions in A and B keep culling and LOD identical.
+      for (let k = 0; k < count; k += 3) for (let j = 0; j < levels; j += 6) {
+        const cols = Math.min(count - k, 3), rows = Math.min(levels - j, 6);
+        const l = k / count, r = (k + cols) / count;
+        const a = floor(j), c = floor(j + rows);
+        m.face(wall, outside, point(l, a), point(r, a), point(r, c), point(l, c));
+        texture(m, windows ? 1 : b.floors > 0 ? 385 : 769, 1,
+          cols * (windows || b.floors > 0 ? 128 : 128 / 3) - 2, rows * 128 - 2);
+      }
+      if (detail && span > 2) {
+        const ledge = (h: number, depth: number, thick: number) => {
+          m.face(dim(wall, .66), outside, point(0, h - thick), point(1, h - thick), point(1, h, depth), point(0, h, depth));
+          m.face(ivory, outside, point(0, h, depth), point(1, h, depth), point(1, h + thick), point(0, h + thick));
+        };
+        ledge(eaves, .16, .17);
+        if (levels > 1 && b.floors > 0) ledge(floor(1), .1, .085);
+        else if (detail > 1) ledge(foot, .07, .065);
+      }
+    } else band(low, eaves, wall);
+    m.use('satin');
     band(Math.max(low, eaves), b.height, roof);
-    const f = ring === b.rings[0] && b.fronts?.find(([edge]) => edge === i);
+    if (visible && eaves < b.height && low < b.height) texture(m, 898, 8, 124, 120);
+    m.use('felt');
     if (f && neighbour === undefined) elevation(site, next, ring[i], base, f, wall, roof, b.rise);
   });
   cap(m, b.rings, base + b.height, roof);

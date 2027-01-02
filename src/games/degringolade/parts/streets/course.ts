@@ -1,6 +1,7 @@
 import { shareOf } from '../../../../core/shares';
 import { assemble, type Sections } from './layout';
 import { streets } from './part';
+import { prepareSheet } from './surfaces';
 
 // Each survey section is an ordinary budgeted part in the game's existing
 // module registry. Finish the selected course before putting a kart on it.
@@ -17,5 +18,6 @@ export async function course(id: `paris-${string}`, count: number) {
     load = (await shares[shareOf(game, shares.length)]()).parts;
   }
   for (let i = 0; i < count; i++) sections.push(await load[directory + id + '-' + i + '.ts']());
+  await prepareSheet();
   return streets(id, assemble(sections as Sections));
 }

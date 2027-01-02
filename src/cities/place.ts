@@ -28,6 +28,8 @@ export interface Place {
   readonly monuments: Readonly<Record<string, Monument>>;
   /** The most stretches that are drawn at once: fewer where one sees far and other things take their share. */
   readonly most?: number;
+  /** Extra room for a full grid and race furniture in a dense city. */
+  readonly reserve?: number;
   /** A place that is no town builds its own road and sides: what to draw for a stretch, in small tasks. */
   readonly build?: (site: Site) => (() => void)[];
   /** And its own horizon, in place of the towers: once for the whole place. */

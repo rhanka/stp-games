@@ -3,27 +3,36 @@ import { piecesOf, type Place } from '../../../../cities/place';
 import type { Site } from '../../../../cities/street';
 import type { Theme } from '../../../../cities/theme';
 import { DAY } from '../../../../gl3d/moods';
-import { mapCredit } from '../../preview';
+import { mapCredit, typical } from '../../preview';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
-import { building, neighbours } from './building';
+import { building, elevation, neighbours, type Treatment } from './building';
 import { unpack, type Axis, type Pack, type Point } from './layout';
 import { camera, measure } from './line';
 import { piece } from './monument';
-import { prop, street } from './street';
+import { kerbEnds, prop, street } from './street';
 
-const stone = hex(0xc9c4ba), dark = hex(0x354157);
+const stone = hex(0xaaa499), dark = hex(0x354157);
 const empty = () => {};
 const daylight: Theme = {
   id: 'streets', year: 2027, night: false,
   mood: {
-    ...DAY, pool: undefined, key: { direction: [-0.54, 0.7, 0.47], color: [1.6, 1.45, 1.28], soft: 0.14 },
-    haze: { color: [0.67, 0.77, 0.87], density: 0.0028, start: 34, most: 0.87, sun: [0.16, 0.1, 0.04] },
-    backdrop: { top: [0.1, 0.34, 0.69], middle: [0.58, 0.76, 0.95], bottom: [0.92, 0.94, 0.97], horizon: 0.49 },
+    ...DAY, pool: undefined, key: { direction: [-.72, .64, .48], color: [2.45, 2.02, 1.56], soft: .24 },
+    shadow: .83, sky: [.43, .54, .71], bounce: [.37, .34, .31],
+    occlusion: { radius: .68, strength: .22 }, saturation: 1.02, vignette: .13,
+    haze: { color: [.67, .76, .84], density: .0022, start: 47, most: .86, sun: [.14, .09, .04] },
+    backdrop: { top: [.12, .34, .66], middle: [.66, .79, .91], bottom: [.87, .9, .91], horizon: .52 },
   },
   fog: { near: 40, far: 510, color: [0.8, 0.88, 0.95, 1] },
   road: { coat: [dark, 'stone'], pavement: [stone, 'stone'], line: null, glow: 0, wet: null },
-  extras: [], walls: [stone], wall: 'stone', glass: [dark], frame: stone, trim: stone, rail: dark,
+  air(r, { x, z }) {
+    for (let i = 0; i < 18; i++) {
+      const a = i * 2.4;
+      r.halo(x + 1100 * Math.cos(a), 185 + 82 * Math.sin(i * 5), z + 1100 * Math.sin(a),
+        420 + 110 * Math.cos(i), [1, .98, .95, .76], 'mist', 84 + 24 * Math.sin(i), i);
+    }
+  },
+  real: true, extras: [], walls: [stone], wall: 'stone', glass: [dark], frame: stone, trim: stone, rail: dark,
   house: { storey: 3, ground: 4, window: [1, 2], bay: 3, deep: 0, added: 0 },
   roof: { paints: [dark], high: 3, inset: 1, material: 'stone' }, lit: { share: 0, glow: 0, paints: [], shops: 0 },
   shops: { paints: [], awnings: 0, stripes: [] }, signs: { paints: [], glow: 0, hanging: false, words: { en: [], fr: [] } },
@@ -32,10 +41,10 @@ const daylight: Theme = {
 
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
-export function streets(id: `paris-${string}`, data: Pack): Part {
-  const { road, houses, street: objects, monuments, crossings, water, turns } = unpack(data);
+export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typical ? 'B' : 'A'): Part {
+  const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
-  const { x, z, high, length, half } = path;
+  const { x, z, high, length, half, wayX, wayZ } = path;
   const ground = Math.min(0, ...high);
   const count = piecesOf(length), size = length / count;
   const pieces = Array.from({ length: count }, (_, i) => i);
@@ -51,7 +60,7 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
   }
   const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
   const tops = neighbours(houses, owners.map(s => high[s]));
-  owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground)));
+  owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground, mode)));
   for (const o of objects) {
     const s = nearest(o.at);
     add(s, site => prop(site, o, high[s]));
@@ -65,26 +74,29 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
       a.map((v, k) => k === 2 || k === 4 ? v : v + (b[k] - v) * j / count) as Axis;
     for (let j = 0; j < count; j++) {
       const p = at(j), q = at(j + 1), r = at(j + 2);
-      add(stations[i] + length * (j + 0.5) / count, site => street(site, p, q, r, !j && crossings.includes(i)));
+      const station = stations[i] + length * (j + .5) / count;
+      const kerbs = kerbEnds(road, i, p, q);
+      add(station, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i), kerbs));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);
   const near = (a: number, b: number, reach: number) => pieces.filter(j => Math.hypot(x[centre(j)] - a, z[centre(j)] - b) < reach);
   const place: Place = {
-    id, credit: mapCredit, knots: [], plots: [], most: Math.max(1, Math.min(16, 17 - monuments.length)),
+    id, credit: mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - monuments.length)),
     sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },
     far({ m }) {
-      m.use('stone');
+      m.use('felt');
       // Keep the triangles under the camera small. A single kilometre-wide
       // plane loses depth precision when clipped to the phone's near plane.
-      for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
-        m.base = [i * 128, ground - 0.16, j * 128];
-        m.box(stone, m.base, [128, 0.2, 128], 0, 'u');
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        m.base = [i * 208, ground - 0.16, j * 208];
+        m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
       }
-      for (const ring of water) cap(m, [ring], -0.01, hex(0x45778c));
+      m.use('water');
+      for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
     },
     landmarks: monuments.map((parts, i) => {
       const [, x, z] = parts[0];
@@ -92,6 +104,12 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
     }),
     monuments: Object.fromEntries(monuments.map((parts, i) => [i, (site: Site) => {
       for (const p of parts) piece(site, p, place.landmarks[i].y);
+      for (const [a, b, colour, front] of elevations[i]) {
+        const y = place.landmarks[i].y, h = front[3].at(-1)!;
+        const at = ([x, z]: Point, dy: number) => [x, y + dy, z] as const;
+        site.m.face(hex(colour), [a[1] - b[1], 0, b[0] - a[0]], at(a, 0), at(b, 0), at(b, h), at(a, h));
+        elevation(site, a, b, y, front, hex(colour), stone, 0);
+      }
     }])),
   };
   // Reserve the whole approach to a corner. No launchers or boxes in a pinch.
@@ -101,13 +119,21 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
     rows.push(s / length);
     s += 135;
   }
+  // A hill made entirely of narrow streets has space for individual
+  // pickups on its straights, without a launch pad or a five-box row.
+  const boxes = rows.filter((_, i) => i % 2 === 0);
+  if (!boxes.length) for (let s = 70; s < length - 50; s += 10) {
+    if (half[s] < 2.5 || pace[s] < 20 || pace[s + 20] < 20 || Math.abs(wayX[s] * wayZ[s + 15] - wayZ[s] * wayX[s + 15]) > .1) continue;
+    boxes.push(s / length);
+    s += 240;
+  }
   const dark = paint(0x223754), bright = paint(0xffbb35), white = paint(0xf6f1dc);
   return {
-    place, theme: daylight, mood: daylight.mood,
+    place, theme: { ...daylight, id: 'streets' + mode }, mood: daylight.mood,
     circuit: {
       id, line: 0, knots: [], path, streets: { edge, pace, turns, camera },
       ramps: [], cuts: [], danger: rows[0] ?? 0,
-      boxes: rows.filter((_, i) => i % 2 === 0),
+      boxes,
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),
       nuts: rows.filter((_, i) => i % 4 === 3).map(s => [s, -0.4, 0.4]),
     },

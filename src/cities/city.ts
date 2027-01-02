@@ -266,7 +266,7 @@ export class City {
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
     const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
-    let total = LIGHTS + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
+    let total = LIGHTS + (this.place.reserve ?? 0) + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
