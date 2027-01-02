@@ -4,6 +4,7 @@
  */
 import { pathOf } from '../../cities/path';
 import { clamp } from './maths';
+import type { dial } from './parts/streets/dial';
 
 /** x, height, z, and the half width of the road where it is not the usual one. */
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
@@ -35,7 +36,7 @@ export interface Circuit {
   readonly path?: Line;
   /** Surveyed kerbs, braking profile, and named turns in lap order. */
   readonly streets?: {
-    dial: typeof import('./parts/streets/dial').dial;
+    dial: typeof dial;
     edge(s: number, side: number): number;
     camera(track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number];
     pace: Float64Array;
