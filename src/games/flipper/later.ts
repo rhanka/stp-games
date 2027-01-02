@@ -1,4 +1,4 @@
-/** The flat view and what is heard, in a file of their own: a round in 3D does not wait for it. Kept offline with the game from the start. */
+/** The flat view, sounds and shared 3D effects. The shell finishes this file before showing a pinball table. */
 import { createLamps, hold } from './lamps';
 import { FLAT } from './part';
 import { caveVeil, createDust, createShow, railLamps, smoke, snow, stars } from './show';

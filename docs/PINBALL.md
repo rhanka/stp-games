@@ -117,6 +117,7 @@ values for recorded rounds (`trace.json`), reference comparison and tutorial sce
 - **Feedback (`show.ts`):** gains of 1,000 × level or more float briefly above the part; while a chain of `×2` to `×5` is active, `×N` and a 4 s draining bar
   appear between the flippers.
 - `show.ts` is loaded by `later.ts` and must stay out of the `flipper` group of `vite.config.ts`, or its bytes go back to the main script.
+  The shell waits for this separate file before opening the chooser or enabling a round and retries a failed first load.
 
 ## 3. Space and camera
 
