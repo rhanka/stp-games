@@ -179,13 +179,17 @@ function casting(kind: number) {
     box(chalk,.757,.882,0,.047,.102,.199,'r');
     box(hex(0x8d352f),-.85,.596,0,.04,.096,.26,'l');
     m.face(hex(0x526074),[.85,.44,0],[.68,1,-.251],[.68,1,.251],[.39,1.43,.191],[.39,1.43,-.191]);
-  } else if (kind === 25 || kind === 26) {
+  } else if (kind === 25 || kind === 26 || kind === 30 || kind === 31) {
     // Parked outside the course. Plain saloon and hatchback outlines
     // with no plates or badges. Both share the same swept clearance.
-    const boot = kind===25 ? -1.03 : -1.5, top = kind===25 ? 1.34 : 1.49;
-    const coat = hex(kind===25 ? 0x3b4854 : 0xbebbb4), tyre = hex(0x222329), tint = hex(0x304553);
-    box(tyre,0,.035,0,3.79,.02,1.56,'u');
-    box(coat,0,.574,0,3.82,.575,1.6,'flrbu');
+    const saloon = kind===25 || kind===30;
+    const boot = saloon ? -1.03 : -1.5, top = saloon ? 1.34 : 1.49;
+    const coat = hex(kind===25 ? 0x39414a : kind===26 ? 0xcfc9bf : kind===30 ? 0x8a9097 : 0x303134);
+    const tyre = hex(0x181a1e), tint = hex(0x1d303e);
+    box(tyre,0,.044,0,3.94,.015,1.69,'u');
+    box(tyre,0,.262,0,3.72,.22,1.55,'flrb');
+    box(coat,0,.599,0,3.82,.515,1.6,'flrbu');
+    box(tyre,1.916,.536,0,.031,.174,.86,'r');
     const panel = (a: V,b: V,c: V,d: V,n: V) => m.face(tint,n,a,b,c,d);
     for (const s of [-1,1]) {
       const z = s*.76;
@@ -193,8 +197,10 @@ function casting(kind: number) {
       m.bar(coat,[-.19,.85,z],[-.21,top,s*.59],.087);
       const end = s>0 ? 1.22 : -1.55, rim = s>0 ? .61 : boot;
       panel([end,.857,-.76],[end,.857,.76],[rim,top,.59],[rim,top,-.59],[s,.32,0]);
+      box(dim(coat,.75),s*1.91,.379,0,.092,.115,1.56,'lrud');
+      box(coat,.873,1.013,s*.838,.21,.119,.184,'lrufb');
       for (const k of [-1,1]) {
-        box(s>0 ? chalk : hex(0xa32e29),s*1.922,.713,k*.55,.044,.16,.42,'lr');
+        box(s>0 ? glass : hex(0xaa312b),s*1.922,.713,k*.55,.044,.135,.42,'lr');
         const at = (j: number,r: number): V => [k*1.21+r*Math.cos(j*Math.PI/4),.32+r*Math.sin(j*Math.PI/4),s*.819];
         for (let i=0;i<8;i++) {
           m.face(tyre,[0,0,s],at(i,.32),at(i+1,.32),at(i+1,.17),at(i,.17));
@@ -217,7 +223,10 @@ export function fixtures(opera: boolean): NonNullable<Sites['fixtures']> {
       const walk = opera && o.kind===1 && x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35;
       if (!crown && !walk && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
       const [,y] = locate(o.at);
-      const kind = crown ? 27 : walk ? 28 : o.kind;
+      // Vary the colour within each row without adding a mesh per car.
+      const parked = o.kind===25 || o.kind===26;
+      const variation = Math.floor(Math.abs(2*x+z)) % 7;
+      const kind = crown ? 27 : walk ? 28 : parked && variation<3 ? o.kind+5 : o.kind;
       const turn = crown ? -.583 : walk ? -Math.atan(.49) : -o.angle*Math.PI/180;
       return [{ x,y,z,kind,turn,dist:0 }];
     });

@@ -11,18 +11,18 @@ const angle = (x: number,z: number) => Math.atan2(z,x)*180/Math.PI;
  * opposite Castiglione are always seen from beyond the garden wall. */
 export function garden(add: Parameters<NonNullable<Sites['banks']>>[0], trees: Point[]) {
   for (const p of trees) add(p, ({m})=>{
-    const [x,z]=p, h=10.2+chance(z,x)*3.4, r=3.8+chance(x,z)*1.7;
+    const [x,z]=p, h=9.5+chance(z,x)*5.3, r=3.8+chance(x,z)*1.7;
     const green=dim(hex(0x455d30),.86+.33*chance(-x,z));
     m.base=[x,0,z];
     m.use('wood');
     m.box(hex(0x54493a),[x,2.24,z],[.39,4.5,.44],0,'fb');
     m.use('leaf');
     m.round=[x,h*.63,z];
-    m.turn(i=>dim(green,.56+i*.27),m.base,[[0,3.4],[r*.79,4.1],[r*.84,h-1.8],[0,h]],5);
+    m.turn(i=>dim(green,.56+i*.27),m.base,[[0,1.52],[r*.79,2.6],[r*.84,h-1.8],[0,h]],5);
     for (let j=0;j<4;j++) {
       const a=j*Math.PI/2+.45;
       const point=(d: number,y: number): V => [x+r*(Math.sin(a)*d+.64*Math.cos(a)),y,z+r*(Math.cos(a)*d-.64*Math.sin(a))];
-      m.face(green,[Math.cos(a),0,-Math.sin(a)],point(-1,3),point(1,3),point(1,h+.9),point(-1,h+.9));
+      m.face(green,[Math.cos(a),0,-Math.sin(a)],point(-1,1),point(1,1),point(1,h+.9),point(-1,h+.9));
       texture(m,j*256+1,769,254,254);
     }
     m.round=null;
