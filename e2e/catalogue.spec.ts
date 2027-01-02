@@ -263,9 +263,8 @@ test.describe('catalogue on a phone', () => {
     await page.goto('./#/jeu/course');
     await expect(page.getByRole('heading', { name: 'Gomme brûlée' })).toBeVisible();
     const looks = page.getByRole('group', { name: 'Décor de Paris' });
-    await expect(page.getByRole('button', { name: /^(Télécharger|Reprendre) \(\d/ })).toBeVisible();
-    await downloadGame(page, page.getByRole('button', { name: 'Jouer', exact: true }));
     await expect(looks.getByRole('radio')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: /^(Télécharger|Reprendre) \(\d/ })).toHaveCount(0);
     const driver = new Driver(page, 'phone', 'degringolade');
     await driver.choose('1900');
     await expect(looks.getByText('Sens inverse et chrono à part.')).toBeVisible();

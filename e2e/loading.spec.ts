@@ -544,14 +544,17 @@ test.describe('without a connection', () => {
     await page.goto('./');
     await keepSmallGames(page);
     await page.goto('./#/jeu/degringolade');
-    // The small games may already have kept the shared 3D files.
-    await expect(button(page, /^(Télécharger|Reprendre) \(\d/)).toBeVisible();
-    await downloadGame(page, play);
+    await expect(play).toBeEnabled();
+    await expect(button(page, /^(Télécharger|Reprendre) \(\d/)).toHaveCount(0);
+    const extra = ['arc', 'facades', 'sol', 'rues0', 'rues1', 'fond0', 'fond1'].map(name =>
+      keptMark(test.info().project.use.baseURL!, 'degringolade/paris-etoile-' + name));
+    await expect(page.evaluate(async urls =>
+      (await Promise.all(urls.map(url => caches.match(url)))).some(Boolean), extra)).resolves.toBe(false);
     await race();
     const sections = ['', '-0', '-1', '-sites'].map(suffix =>
       keptMark(test.info().project.use.baseURL!, 'degringolade/paris-etoile' + suffix));
     await expect.poll(() => page.evaluate(async urls =>
-      (await Promise.all(urls.map(url => caches.match(url)))).every(Boolean), sections)).toBe(true);
+      (await Promise.all(urls.map(url => caches.match(url)))).every(Boolean), [...sections, ...extra])).toBe(true);
     await context.setOffline(true);
     await page.goto('./#/');
     await page.reload();
