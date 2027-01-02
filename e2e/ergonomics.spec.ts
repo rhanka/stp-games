@@ -71,9 +71,9 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
   await page.getByRole('button', { name: 'Jouer', exact: true }).tap();
   const track = page.locator('.flipper-carousel .carousel__track');
   const dots = page.locator('.flipper-carousel .carousel__dots button');
-  const tableCount = await track.locator(':scope > *').count();
   const title = page.locator('.flipper-selection-foot h2');
   await expect(title).toHaveText('L’Île au trésor');
+  const tableCount = await track.locator(':scope > *').count();
   await expect(page.locator('.flipper-preview')).toHaveCount(0);
   await expect(page.locator('.flipper-flat-picture img').first()).toBeVisible();
   await track.press('ArrowRight');
@@ -223,7 +223,6 @@ test('flipper confirms the visible title when the table is still sliding', async
   test.skip(!played.ergonomics.some(({ id }) => id === 'flipper'), 'Flipper is checked in another job.');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
-    localStorage.setItem('stp-games.view', JSON.stringify({ version: 1, views: { flipper: '2d' } }));
     const NativeObserver = ResizeObserver;
     window.ResizeObserver = class extends NativeObserver {
       constructor(callback: ResizeObserverCallback) {
@@ -245,6 +244,7 @@ test('flipper confirms the visible title when the table is still sliding', async
   const track = page.locator('.flipper-carousel .carousel__track');
   const title = page.locator('.flipper-selection-foot h2');
   await expect(title).toHaveText('L’Île au trésor');
+  await expect(page.locator('.flipper-preview')).toBeVisible();
   await expect(track).toHaveAttribute('data-initial-size-ready', '');
   await track.evaluate(node => {
     document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:nth-child(2)')!.click();
@@ -253,18 +253,23 @@ test('flipper confirms the visible title when the table is still sliding', async
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await track.press('Home');
   await expect(title).toHaveText('L’Île au trésor');
-  const confirmed = await track.evaluate(node => new Promise<string | null>(resolve => {
+  await settled(page);
+  const confirmed = await track.evaluate(node => new Promise<{ title: string | null; offset: number; destination: number }>(resolve => {
+    const [first, next] = node.children;
+    const destination = next.getBoundingClientRect().left - first.getBoundingClientRect().left;
     node.addEventListener('scroll', function confirmDuringScroll() {
-      if (node.scrollLeft < 25) return;
+      const offset = node.scrollLeft;
+      if (offset <= 0) return;
       node.removeEventListener('scroll', confirmDuringScroll);
       const title = document.querySelector('.flipper-selection-foot h2')!.textContent;
       document.querySelector<HTMLButtonElement>('[data-round-confirm="table"]')!.click();
-      resolve(title);
+      resolve({ title, offset, destination });
     });
     // The neighbour, not the last one: across ten tables a slow machine jumps over several titles in one frame.
     document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:nth-child(2)')!.click();
   }));
-  expect(confirmed).toBe('L’Île au trésor');
+  expect(confirmed.offset).toBeLessThan(confirmed.destination);
+  expect(confirmed.title).toBe('L’Île au trésor');
   await expect(page.locator('.g-capsule')).toContainText('Le coffre du marin');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('stp-games.view')!).views['flipper/table'])).toBe('ile-au-tresor');
 });
