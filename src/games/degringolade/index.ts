@@ -14,7 +14,7 @@ import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import type { Course } from './parts/streets/course';
-import { circuits, preview, review, streetSections } from './preview';
+import { circuits, finishes, preview, review, streetSections } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -35,7 +35,6 @@ const choicesOf = (labels: Readonly<Record<string, string>>, says?: Readonly<Rec
 
 const meta: GameMeta = {
   id: 'degringolade',
-  weight: 'large',
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
@@ -58,7 +57,7 @@ const meta: GameMeta = {
   parts: {
     option: 'circuit', first: 'paris',
     // Inventory includes every section. Only offered courses enter the carousel.
-    only: [...circuits, 'cartoon', 'paris1900', ...streetSections],
+    only: [...circuits, 'cartoon', 'paris1900', ...streetSections, ...finishes],
     variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] },
   },
   tutorial: createSteps(texts),
@@ -162,12 +161,19 @@ function create(ctx: GameContext): GameInstance {
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race, part);
-  const world = createWorld(part, track);
+  let world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
   const mood = review?.night ?? world.mood;
   const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
   const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  // Keep the original track, race and clock. Only the scenery can change.
+  if (!flat) void part.refine?.().then(next => {
+    if (next) {
+      world = createWorld(next, track);
+      look.mood = review?.night ?? world.mood;
+    }
+  });
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };

@@ -13,6 +13,8 @@ import { type Circuit, sideAt, type Track } from './track';
 
 /** What each file of `parts/` gives: where, in which light, and all that the race has there alone. */
 export interface Part {
+  /** Optional scenery for this same track. The race already has a complete view. */
+  refine?(): Promise<Part | undefined>;
   readonly place: Place;
   readonly theme: Theme;
   readonly mood: Mood;

@@ -1,4 +1,5 @@
-import { reviewSites, streetDrawing } from '../../preview';
+import { ETOILE, review, reviewSites } from '../../preview';
+import { star } from '../../detail/public';
 import type { Part } from '../../world';
 import { assemble, type Sections } from './layout';
 import { streets, type Sites } from './part';
@@ -12,7 +13,7 @@ export interface Course {
 // The chooser opens every section through the same checked loader as the
 // other races. A failed download leaves the course unbuilt for the retry.
 export async function course(id: `paris-${string}`, count: number): Promise<Course> {
-  const [drawing] = await Promise.all([streetDrawing(id), prepareSheet()]);
+  await prepareSheet();
   let ready: Part | undefined;
   return {
     get ready() { return ready },
@@ -26,9 +27,24 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
       }
       const base = await read(id + '-sites') as Sites | undefined;
       if (!base) return;
-      const sites = drawing ? drawing.star(base) : await reviewSites(id, base);
+      const sites = await reviewSites(id, base);
       await sites.prepare?.();
-      return ready ??= streets(id, assemble(sections as Sections), undefined, sites);
+      if (ready) return ready;
+      const packet = assemble(sections as Sections);
+      const plain = streets(id, packet, undefined, sites);
+      if (id === ETOILE && review?.etoile === undefined && !review?.drawing) {
+        // Ask only on an actual start. Failed optional files stay retryable
+        // on the next race, independently of the four required sections.
+        let pending: Promise<Part | undefined> | undefined;
+        const load = async () => {
+          const drawing = await star(base, read);
+          if (!drawing) return;
+          const view = streets(id, packet, undefined, drawing);
+          return ready = { ...view, circuit: plain.circuit };
+        };
+        plain.refine = () => pending ??= load().catch(() => undefined).finally(() => { pending = undefined; });
+      }
+      return ready = plain;
     },
   };
 }

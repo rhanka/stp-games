@@ -1,11 +1,17 @@
+import type arc from '../parts/paris-etoile-arc';
+import type decorate from '../parts/paris-etoile-facades';
+import type avenues from '../parts/paris-etoile-sol';
 import type { Sites } from '../parts/streets/part';
-import data from './data/etoile';
-import sculpt from './etoile';
-import { decorate, type Elevations } from './stone';
+import { finishes } from '../preview';
+import { survey } from './survey';
 
-/** A closed list for the public game pack. The study registry and its
- * other surveys are reachable only from the local review build. */
-export function star(base: Sites): Sites {
-  if (data.id !== 'etoile' || data.version !== 1) throw Error('Invalid street drawing');
-  return decorate(data as unknown as Elevations, sculpt(base));
+type Drawing = [typeof arc, typeof decorate, typeof avenues, unknown[], unknown[], number[][], number[][]];
+
+/** These are normal checked city sections. Never combine a partial
+ * drawing with the public map, even if only one file is missing. */
+export async function star(base: Sites, read: (name: string) => Promise<unknown>): Promise<Sites | undefined> {
+  const pieces = await Promise.all(finishes.map(name => read(name)));
+  if (pieces.some(piece => !piece)) return;
+  const [{ map, sculpt, fixtures }, relief, streets, a, b, c, d] = pieces as Drawing;
+  return relief(survey(map, a, b, c, d), sculpt(base), streets, fixtures);
 }
