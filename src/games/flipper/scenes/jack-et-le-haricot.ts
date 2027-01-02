@@ -52,7 +52,7 @@ function cottage(w: Pen) {
 }
 
 function hills(w: Pen, evening: boolean) {
-  const moss = hex(evening ? '3b5350' : '667b4d');
+  const moss = hex(evening ? '526640' : '667b4d');
   w.use('matte', moss, 1);
   w.box(0, -0.88, 17, 160, 0.2, 65);
   for (let i = 0; i < 16; i++) {
@@ -67,6 +67,18 @@ function hills(w: Pen, evening: boolean) {
   ground.fill([[-4.6, -1.9], [-3.85, -1.9], [-5.4, 1.22], [-6.75, 4.9], [-8.35, 8.5], [-8.98, 8.4], [-7.4, 4.44], [-6.07, 0.84]], hex('bd996d'));
   ground.fill([[4.5, -6.95], [10.1, -7.51], [18.3, 6.95], [6.61, 8.09]], SOIL);
   ground.fill([[-14.6, -3.28], [-8.7, -3.1], [-9.95, 7.94], [-21, 7.74]], hex('8f623f'));
+  if (evening) for (const side of [-1, 1]) {
+    ground.fill([[side * 6, 8.2], [side * 16.8, 7.3], [side * 18.4, 15.5],
+      [side * 11.4, 18.2], [side * 6.4, 14.9]], hex('69794c'));
+    ground.fill([[side * 9.1, 8.1], [side * 16.8, 7.3], [side * 18.4, 15.5],
+      [side * 14.7, 14.2], [side * 11.6, 10.6]], hex('647258'));
+    for (let i = 0; i < 7; i++) {
+      const x = side * (6.6 + i * 1.42);
+      const z = 8.28 + i * 0.16;
+      oval(w, hex(i % 3 ? '526b3c' : '82844e'), x, -0.71, z,
+        0.87 + i % 2 * 0.18, 0.25 + i % 3 * 0.06, 0.53);
+    }
+  }
   w.at(0, -0.764, 0, () => ground.draw(w, 'matte'));
   for (const side of [-1, 1]) for (let i = 0; i < 10; i++) {
     const x = side * (side > 0 ? 4.9 + i * 0.54 : 9.12 + i * 0.54);
