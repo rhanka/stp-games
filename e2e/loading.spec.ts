@@ -526,6 +526,40 @@ test.describe('with a first page whose own files are cut', () => {
 test.describe('without a connection', () => {
   test.use({ networkErrors: true });
 
+  test('Étoile starts again after closing the kart game and reloading offline', async ({ page, context }) => {
+    const play = button(page, 'Jouer');
+    const race = async () => {
+      await expect(play).toBeEnabled();
+      await settled(page);
+      await play.tap();
+      await button(page, 'Choisir').tap();
+      await expect(page.locator('[data-step="driver"]')).toBeVisible();
+      await button(page, 'Choisir').tap();
+      await expect(page.locator('[data-step="race"] .carousel__item')).toHaveCount(5);
+      await button(page, 'Précédent').tap();
+      await expect(page.locator('.kart-selection-info h2')).toHaveText('L’Étoile');
+      await button(page, 'Classique').tap();
+      await expect(page.locator('main.play .stage canvas')).toBeVisible();
+    };
+    await page.goto('./');
+    await keepSmallGames(page);
+    await page.goto('./#/jeu/degringolade');
+    // The small games may already have kept the shared 3D files.
+    await expect(button(page, /^(Télécharger|Reprendre) \(\d/)).toBeVisible();
+    await downloadGame(page, play);
+    await race();
+    const sections = ['', '-0', '-1', '-sites'].map(suffix =>
+      keptMark(test.info().project.use.baseURL!, 'degringolade/paris-etoile' + suffix));
+    await expect.poll(() => page.evaluate(async urls =>
+      (await Promise.all(urls.map(url => caches.match(url)))).every(Boolean), sections)).toBe(true);
+    await context.setOffline(true);
+    await page.goto('./#/');
+    await page.reload();
+    await takenByWorker(page);
+    await page.goto('./#/jeu/degringolade');
+    await race();
+  });
+
   test('par-les-cornes keeps its rider chooser and race offline after downloading', async ({ page, context }) => {
     test.setTimeout(150_000);
     await page.goto('./#/jeu/par-les-cornes');
