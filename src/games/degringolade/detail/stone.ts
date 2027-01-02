@@ -88,7 +88,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
       const foot = entrance ? bottom + .03 : sill, lo = u - w / 2, hi = u + w / 2;
       const arch = deep && ((!j && flags & 1) || (j === 1 && flags & 16) || entrance && heads[i] === 'b');
       const bow = arch ? Math.min(w * .5, tall * .32) : 0;
-      const timber = flags & 2048 ? hex(0x815134) : flags & 4096 ? hex(0x225168) : wood;
+      const timber = flags & 2048 ? hex(0x815134) : flags & 4096 ? hex(0x225168) : flags & 128 ? hex(0x212431) : wood;
       const colour = entrance ? timber : retail && gallery ? dim(white, .73) : white;
       pane(colour, lo, hi, foot, top, .036);
       if (!entrance) {
@@ -148,7 +148,35 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
             if (canopy) row(9, half * 2, p => bar(iron, u + p, v, face, u + p, v - fall, reach, .061));
           }
         }
-        if (entrance && (flags & 128)) oval(u, top + .35, .32, .48, .5, marble);
+        if (entrance && flags & 128) {
+          const v = top + .43, r = Math.min(.49, w * .32);
+          box(marble, u, v, .29, w + .31, 1.12, .12, 'f');
+          oval(u, v, .42, r, r * 1.16, heads[i] === 'p' ? iron : shadow);
+          if (heads[i] !== 'p') oval(u, v, .51, r * .61, r * .71, marble);
+          box(light, u, top + .08, .38, w + .52, .17, .46);
+          for (const side of sides) {
+            const x = u + side * (w / 2 + .16);
+            box(light, x, v / 2, .31, .27, v, .28, 'lrf');
+            box(shadow, x, .47, .32, .33, .86, .36);
+            box(marble, x, v, .36, .36, .42, .42);
+            if (!close) continue;
+            // Curved consoles under the upper sill and leaves flanking
+            // the cartouche. The shell is hidden behind this extra frame.
+            for (let k = 0; k < 5; k++) {
+              const t = k * Math.PI / 10;
+              const p = u + side * ((w / 2 + .16) * Math.cos(t));
+              const q = v + .68 * Math.sin(t);
+              m.turn(k % 2 ? marble : light, at(p, q, .45), [[.14, -.16], [.17, 0], [.04, .18]], 5);
+            }
+            for (const d of [.7, 1.79]) {
+              const p = u + side * w * .236, t = Math.min(.52, w * .34);
+              box(dim(timber, 1.48), p, d, .149, t, .91, .08, 'lrfu');
+              box(timber, p, d, .191, t * .84, .77, .075, 'lrfu');
+            }
+            box(brass, u + side * w * .245, .12, .19, w * .45, .12, .18, 'fu');
+            box(brass, u + side * w * .245, .98, .25, .25, .05, .08);
+          }
+        }
         if (entrance && close) for (const side of sides) {
           box(dim(timber, .68), u + side * w * .245, foot + .75, .1, .39 * w, 1.2, .094);
           box(brass, u + side * .14, foot + 1, .18, .05, .34, .09);
