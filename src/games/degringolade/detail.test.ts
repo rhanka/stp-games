@@ -41,10 +41,10 @@ for (const id of ['etoile', 'opera'] as const) {
     expect(study.paving?.(id === 'etoile' ? 550 : 1200)).toBe(id === 'etoile' ? 'fan' : 'square');
   });
 
-  if (id === 'etoile') it('keeps window courses on Serbie and both sides of its junction with George V', () => {
+  if (id === 'etoile') it('keeps window courses on Marceau, Serbie and both sides of the junction with George V', () => {
     const { houses } = unpack(packet);
     const rows = Object.entries(detailed.grids!);
-    expect(rows.map(([, g]) => g[1]).sort((a,b) => a-b)).toEqual([6,8,9,10,12]);
+    expect(rows.map(([, g]) => g[1]).sort((a,b) => a-b)).toEqual([6,6,8,9,10,12]);
     for (const [i, [height, levels, base, , ...edges]] of rows) {
       const house = houses[Number(i)];
       expect(height).toBeLessThan(35);
