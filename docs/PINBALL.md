@@ -1388,11 +1388,13 @@ can move the ball, but it cannot collect the object. A drain leaves the next sho
 lit. The first target takes one hit at all levels, and the harp is the last shot,
 keeping each climb while shortening the complete route.
 
-Jack, the cow, the giant, the hen, and the harp are original models. The climb
-unfolds the rear stem to the house. At the end it folds away in 0.65 seconds and
-the rail remains open during the usual pinball final. The background uses receding
-fields and hills with day and evening lighting. The table uses the existing pinball
-music.
+The farm sits below a castle in the clouds. The cottage, raised furrows and
+hedges frame the cow and Jack at ground level. With each climb the twisted stem
+takes Jack higher. The giant is seen by his boots and his hand before he leans
+over the cloud for the harp. At the end the stem falls behind the cabinet in
+0.65 seconds, leaving the playable rail open during the pinball final. The scoop,
+the gold egg and the harp have different silhouettes beside their shots. The
+harp strings light when the crossing is due. The table uses the existing pinball music.
 
 **Source.** Joseph Jacobs, *English Fairy Tales*, 1890. The table uses the exchange
 of the cow for beans, the beanstalk, the gold purse, the hen, the harp, and Jack’s

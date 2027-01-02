@@ -52,6 +52,8 @@ export interface Colors {
   readonly quiet: Color;
   /** Radius multiplier for the translucent glow around a lit floor arrow. */
   readonly arrowGlow?: number;
+  /** Emission of active goal arrows relative to the shared light. */
+  readonly goalLight?: number;
 }
 
 export interface Scenery {

@@ -118,7 +118,7 @@ export function arrowState(world: World, round: Round, out: Map<string, ArrowKin
   }
 }
 
-export function createLamps(world: World, round: Round, { brass, quiet, arrowGlow = 1 }: Colors) {
+export function createLamps(world: World, round: Round, { brass, quiet, arrowGlow = 1, goalLight = 1 }: Colors) {
   const { table, byId } = world;
   /** Every story goal way and every open floor way, once. */
   const ways = [
@@ -234,7 +234,7 @@ export function createLamps(world: World, round: Round, { brass, quiet, arrowGlo
         r.scale(EDGE, EDGE, 1);
         r.mesh(GLASS, 0, 0, 0, GLASS_DARK);
         r.pop();
-        r.glow(LIT * on);
+        r.glow(LIT * on * (wanted ? goalLight : 1));
         r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
         if (treasure) {

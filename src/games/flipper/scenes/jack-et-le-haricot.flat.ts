@@ -1,5 +1,6 @@
 import type { FlatTable, FlatTools } from '../flat';
 import { hex, LIP, sideAt, WIRE_GAUGE } from '../kit';
+import { arch, smooth } from '../motion';
 import { curve } from '../physics';
 import type { Place } from '../tables/types';
 import table from '../tables/jack-et-le-haricot';
@@ -48,52 +49,123 @@ export function jackFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
       return true;
     },
     behind(b, view) {
-      for (const [x, z, width] of [[-9.4, -0.4, 11], [1.4, -0.77, 9], [10, -0.25, 13]] as const) {
-        b.poly([x - width, 1.42, x - width * 0.28, z, x + width * 0.16, z + 0.09, x + width, 1.42], LEAF);
+      const { wide, step, since, time } = view;
+      const ground = hex('8b744a');
+      const roof = hex('944a40');
+      const clouds = hex('d7d7eb');
+      const shadow = hex('9aa9c3');
+      for (const side of [-1, 1]) {
+        b.poly([side * 5.48, 0.7, side * 12, -0.44, side * 17, 11, side * 6.2, 9.8], ground);
+        for (let i = 0; i < 8; i++) {
+          const x = side * (5.6 + i * 0.91);
+          b.line(x, 0.78 - 0.17 * i, x * 1.39, 10, 0.18, i % 2 ? hex('b08855') : CLAY);
+        }
+        for (let i = 0; i < 9; i++) b.disc(side * (5.76 + 0.41 * i), i * 0.22, 0.32, i % 2 ? LEAF : HEDGE);
       }
-      // In a wide view the house and the farm flank the cabinet, with room for the full figures.
-      const houseX = view.wide ? 6.3 : 0;
-      const houseZ = view.wide ? 4.1 : -0.8;
-      b.line(houseX + 0.6, houseZ + 0.25, houseX + 4.18, houseZ + 0.25, 0.47, LINEN);
-      b.line(houseX + 0.38, houseZ - 1.24, houseX + 4.35, houseZ - 1.24, 0.3, BLUE);
-      for (const x of [0.64, 4.1]) b.line(houseX + x, houseZ + 0.41, houseX + x, houseZ - 1.13, 0.28, LINEN);
-      shirt(b, houseX + 1.59, houseZ - 0.02, 0.88, true);
-      if (view.step === 2) {
-        b.disc(houseX + 3.02, houseZ + 0.01, 0.36, LINEN);
-        b.disc(houseX + 3.29, houseZ - 0.29, 0.19, LINEN);
-        b.disc(houseX + 3.26, houseZ - 0.47, 0.083, CLAY);
-        b.line(houseX + 3.42, houseZ - 0.28, houseX + 3.58, houseZ - 0.21, 0.093, GOLD);
-      } else if (view.step) tokens[view.step](place(b, houseX + 3.03, houseZ - 0.16, 1.09));
-      const farmX = view.wide ? -4.2 : 0;
-      const farmZ = view.wide ? 3.7 : -1.72;
-      const base = farmZ + 1.29;
-      const tip = base - 2.34 * growth(view);
-      const dx = 1.16 * fold(view);
-      b.line(farmX - 2.47, base, farmX - 2.46 - dx, tip, 0.18, HEDGE);
-      for (let i = 1; i <= view.step; i++) {
-        const z = base + (tip - base) * i / 3;
-        const x = farmX - 2.48 - dx * i / 3;
-        b.poly([x, z, x - 0.48, z - 0.18, x - 0.63, z - 0.58, x - 0.24, z - 0.38], LEAF);
+      const farmX = wide ? -4.24 : 0;
+      const farmZ = wide ? 5.88 : -1.66;
+      b.line(farmX - 4.28, farmZ + 0.62, farmX - 5.99, farmZ + 3.04, 0.47, hex('c4a170'));
+      b.poly([farmX - 5.7, farmZ + 0.7, farmX - 3.61, farmZ + 0.7,
+        farmX - 3.61, farmZ - 0.54, farmX - 5.7, farmZ - 0.54], LINEN);
+      b.poly([farmX - 5.93, farmZ - 0.45, farmX - 4.61, farmZ - 1.49, farmX - 3.38, farmZ - 0.45], roof);
+      b.line(farmX - 5.14, farmZ - 0.95, farmX - 5.14, farmZ - 1.68, 0.24, CLAY);
+      b.line(farmX - 4.63, farmZ + 0.58, farmX - 4.63, farmZ - 0.18, 0.37, INK);
+      for (const x of [-5.27, -3.95]) b.disc(farmX + x, farmZ + 0.02, 0.19, GOLD);
+
+      const stride = 0.12 * Math.sin(time * 2.1);
+      const cow = farmX - 3.8 + stride;
+      for (const d of [-1, 1]) {
+        b.line(cow + d * 0.43, farmZ + 1.69, cow + d * 0.45 - stride, farmZ + 2.2, 0.13, INK);
+        b.disc(cow + d * 0.29, farmZ + 1.56, 0.34, CLAY);
       }
-      b.line(farmX - 4.03, farmZ + 2.02, farmX - 4.03, farmZ + 2.35, 0.14, INK);
-      b.line(farmX - 3.35, farmZ + 1.83, farmX - 3.35, farmZ + 2.19, 0.14, INK);
-      b.line(farmX - 4.56, farmZ + 1.94, farmX - 3.29, farmZ + 1.75, 0.54, CLAY);
-      b.disc(farmX - 4.1, farmZ + 1.86, 0.19, LINEN);
-      b.disc(farmX - 3.23, farmZ + 1.61, 0.28, CLAY);
-      b.line(farmX - 3.01, farmZ + 1.6, farmX - 2.9, farmZ + 1.68, 0.15, skin);
-      b.disc(farmX - 3.12, farmZ + 1.51, 0.045, INK);
-      shirt(b, farmX - 1.78, base - 0.68 * growth(view), 0.58, false);
+      b.line(cow - 0.65, farmZ + 1.58, cow + 0.54, farmZ + 1.52, 0.57, CLAY);
+      b.disc(cow - 0.25, farmZ + 1.47, 0.21, LINEN);
+      b.disc(cow + 0.65, farmZ + 1.41 - stride, 0.28, CLAY);
+      b.line(cow + 0.79, farmZ + 1.62 - stride, cow + 1.02, farmZ + 1.58 - stride, 0.2, skin);
+      b.disc(cow + 0.79, farmZ + 1.36 - stride, 0.045, INK);
+      for (const x of [0.5, 0.79]) b.line(cow + x, farmZ + 1.25 - stride, cow + x + 0.1, farmZ + 1.08 - stride, 0.068, LINEN);
+
+      const x0 = wide ? -7 : -1.8;
+      const root = wide ? 5.4 : -0.6;
+      const gone = fold(view);
+      const length = (0.62 + 9.7 * (growth(view) - 0.15)) * (wide ? 0.7 : 1);
+      const pieces = 18;
+      let x = x0;
+      let z = root;
+      for (let i = 1; i <= pieces; i++) {
+        const u = i / pieces;
+        const a = x0 + 0.49 * Math.sin(u * 13) - gone * u * length * 0.8;
+        const c = root - u * length * (1 - 0.87 * gone);
+        b.line(x, z, a, c, 0.5 - u * 0.23, HEDGE);
+        b.line(x + 0.13, z, a + 0.13, c, 0.09 - u * 0.047, LEAF);
+        if (i % 3 === 0 && length > 1) {
+          const d = i % 2 ? -1 : 1;
+          b.poly([a, c, a + d * 0.87, c - 0.29, a + d * 1.31, c - 0.92, a + d * 0.48, c - 0.65], LEAF);
+        }
+        x = a;
+        z = c;
+      }
+      shirt(b, x0 + 0.74, root - Math.min(length * 0.44, 3.55) * (1 - gone), 0.68, false);
+
+      const skyX = wide ? -8.1 : 1.45;
+      const skyZ = wide ? 2.75 : -4.75;
+      const k = wide ? 0.78 : 1;
+      b.poly([skyX - 1.8 * k, skyZ, skyX - 1.8 * k, skyZ - 1.02 * k, skyX + 1.8 * k, skyZ - 1.02 * k, skyX + 1.8 * k, skyZ], shadow);
+      for (const [d, h] of [[-1.62, 1.24], [0.28, 1.58], [1.57, 1.35]] as const) {
+        const a = skyX + d * k;
+        const top = skyZ - h * k;
+        b.line(a, skyZ, a, top, 0.59 * k, LINEN);
+        b.poly([a - 0.37 * k, top, a + 0.37 * k, top, a, top - 0.65 * k], BLUE);
+        b.line(a, top + 0.35 * k, a, top + 0.64 * k, 0.073 * k, INK);
+      }
+      for (let i = 0; i < 7; i++) b.disc(skyX + (i - 3) * 0.51 * k, skyZ + (i % 2) * 0.17 * k, (0.58 + i % 3 * 0.074) * k, clouds);
+      if (step < 2) {
+        for (const d of [-1, 1]) {
+          const xx = skyX + d * 0.51 * k;
+          b.line(xx, skyZ - 1.38 * k, xx, skyZ - 0.42 * k, 0.56 * k, tunic);
+          b.line(xx, skyZ - 0.44 * k, xx + d * 0.23 * k, skyZ - 0.19 * k, 0.53 * k, INK);
+        }
+      } else {
+        for (let i = 0; i < 5; i++) b.line(skyX + (0.77 + i * 0.18) * k, skyZ - 0.3 * k,
+          skyX + (0.78 + i * 0.18) * k, skyZ + (0.29 + (i % 2) * 0.1) * k, 0.18 * k, skin);
+        if (step === 3) {
+          const size = (0.63 + 0.39 * smooth(since / 0.55)) * k;
+          const z = skyZ - 0.71 * k;
+          b.disc(skyX - 0.19 * k, z - 0.2 * k, 0.97 * size, tunic);
+          b.disc(skyX - 0.2 * k, z, 0.78 * size, skin);
+          b.line(skyX - 0.68 * size, z + 0.46 * size, skyX + 0.23 * size, z + 0.46 * size, 0.35 * size, tunic);
+          for (const d of [-1, 1]) b.disc(skyX - 0.2 * k + d * 0.28 * size, z - 0.12 * size, 0.077 * size, INK);
+        }
+      }
+
+      if (step) {
+        const a = wide ? 7.25 : 2.69;
+        const z = (wide ? 3.4 : -0.53) - 0.22 * arch(since / 0.55);
+        if (step === 2) {
+          b.disc(a, z, 0.52, LINEN);
+          b.disc(a + 0.38, z - 0.35, 0.24, LINEN);
+          b.disc(a + 0.35, z - 0.57, 0.094, CLAY);
+          b.line(a + 0.53, z - 0.32, a + 0.73, z - 0.24, 0.11, GOLD);
+          tokens[2](place(b, a + 0.74, z + 0.3, 0.65));
+        } else tokens[step](place(b, a, z, 1.45));
+      }
     },
     things(b, view) {
       if (view.on('seed')) tokens[0](place(b, ...table.parts.seed.at));
-      if (view.on('purse')) b.disc(...table.parts.purse.at, table.parts.purse.r + 0.062, GOLD, 0.087);
-      if (view.on('egg')) tokens[2](place(b, 0.56, 6.85, 0.55, 0.55, -0.37));
+      if (view.on('purse')) {
+        const { at: [x, z], r } = table.parts.purse;
+        b.disc(x, z, r + 0.062, GOLD, 0.087);
+        tokens[1](place(b, x, z - 1.13, 0.87));
+      }
+      if (view.on('egg')) tokens[2](place(b, 0.49, 6.27, 0.98));
       if (view.on('harp')) {
         const [[from, z], [to]] = table.parts.harp.p;
-        b.line(from, z, to, z, 0.066, GOLD);
-        for (let i = 0; i < 10; i++) {
-          const x = from + 0.15 + i * 0.23;
-          b.line(x, z, x, z + 0.26 + view.hit('harp') * 0.11, 0.041, LINEN);
+        tokens[3](place(b, (from + to) / 2, z, 2.26, 1.36));
+        if (view.left('stalk') === 0 && view.left('harp') > 0) {
+          for (let i = 0; i < 5; i++) {
+            const x = (from + to) / 2 + (-0.29 + 0.13 * i) * 2.26;
+            b.line(x, z + 0.5, x, z + (-0.07 - i * 0.082) * 1.36, 0.076, hex('ffe9a5'));
+          }
         }
       }
       if (!view.step) return;

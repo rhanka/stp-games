@@ -75,32 +75,26 @@ export function oval(w: Pen, color: Tone, x: number, y: number, z: number, a: nu
   w.at(x, y, z, () => w.scaled(a, b, c, () => w.lump(0, 0, 0, 1, 4, 14, 0.026)));
 }
 
-/** Wool, linen and work boots, shared proportions with a broader adult silhouette for the giant. */
-export function person(w: Pen, giant: boolean) {
-  const breadth = giant ? 1.47 : 1;
-  const coat = giant ? hex('694a58') : CLAY;
-  oval(w, coat, 0, 0.95, 0, 0.29 * breadth, 0.4, 0.2 * breadth);
+/** Jack's work clothes and round wool cap. */
+export function person(w: Pen) {
+  oval(w, CLAY, 0, 0.95, 0, 0.29, 0.4, 0.2);
   w.use('wood', HAIR, 2);
-  w.bar([-0.24 * breadth, 0.16], [0.24 * breadth, 0.16], 0.68, 0.083, 0.096);
+  w.bar([-0.24, 0.16], [0.24, 0.16], 0.68, 0.083, 0.096);
   w.use('brass', GOLD, 1);
-  w.box(0, 0.72, 0.222 * breadth, 0.1 * breadth, 0.075, 0.042, 0.015);
+  w.box(0, 0.72, 0.222, 0.1, 0.075, 0.042, 0.015);
   for (const d of [-1, 1]) {
-    const x = d * 0.14 * breadth;
-    oval(w, giant ? hex('574d3a') : BLUE, x, 0.42, 0, 0.113 * breadth, 0.31, 0.12);
-    oval(w, HAIR, x + d * 0.03, 0.12, 0.09, 0.123 * breadth, 0.12, 0.22);
+    const x = d * 0.14;
+    oval(w, BLUE, x, 0.42, 0, 0.113, 0.31, 0.12);
+    oval(w, HAIR, x + d * 0.03, 0.12, 0.09, 0.123, 0.12, 0.22);
     w.use('satin', LINEN, d);
-    w.rod([d * 0.25 * breadth, 1.14, 0], [d * 0.43 * breadth, giant ? 0.93 : 0.82, 0.15], 0.093, 9);
-    oval(w, SKIN, d * 0.43 * breadth, giant ? 0.9 : 0.77, 0.185, 0.093, 0.12, 0.105);
+    w.rod([d * 0.25, 1.14, 0], [d * 0.43, 0.82, 0.15], 0.093, 9);
+    oval(w, SKIN, d * 0.43, 0.77, 0.185, 0.093, 0.12, 0.105);
   }
-  oval(w, SKIN, 0, 1.45, 0.033, 0.216 * breadth, 0.252, 0.208);
-  oval(w, HAIR, -0.03, 1.6, -0.035, 0.25 * breadth, 0.157, 0.224);
-  oval(w, giant ? HAIR : HEDGE, 0, giant ? 1.298 : 1.665, giant ? 0.155 : -0.026, 0.20 * breadth, giant ? 0.137 : 0.079, 0.168);
-  for (const d of [-1, 1]) {
-    const x = d * 0.082 * breadth;
-    oval(w, INK, x, 1.461, 0.223, 0.029, 0.025, 0.021);
-    if (giant) oval(w, HAIR, x, 1.506, 0.219, 0.071, 0.018, 0.032);
-  }
-  oval(w, SKIN, 0, 1.408, 0.24, 0.055 * breadth, 0.048, 0.055);
+  oval(w, SKIN, 0, 1.45, 0.033, 0.216, 0.252, 0.208);
+  oval(w, HAIR, -0.03, 1.6, -0.035, 0.25, 0.157, 0.224);
+  oval(w, HEDGE, 0, 1.665, -0.026, 0.20, 0.079, 0.168);
+  for (const d of [-1, 1]) oval(w, INK, d * 0.082, 1.461, 0.223, 0.029, 0.025, 0.021);
+  oval(w, SKIN, 0, 1.408, 0.24, 0.055, 0.048, 0.055);
 }
 
 export function cow(w: Pen) {
@@ -111,6 +105,9 @@ export function cow(w: Pen) {
     oval(w, CLAY, x, 0.28, z, 0.09, 0.25, 0.09);
     oval(w, HAIR, x, 0.076, z + 0.019, 0.094, 0.074, 0.112);
   }
+}
+
+export function cowHead(w: Pen) {
   oval(w, CLAY, 0.55, 0.8, 0.14, 0.26, 0.28, 0.26);
   oval(w, SKIN, 0.74, 0.68, 0.325, 0.217, 0.13, 0.146);
   for (const d of [-1, 1]) {
@@ -119,6 +116,9 @@ export function cow(w: Pen) {
     w.use('satin', LINEN, 3);
     w.tube([[0.55 + d * 0.16, 0.97, 0.1], [0.55 + d * 0.22, 1.09, 0.092], [0.55 + d * 0.2, 1.17, 0.086]], (t) => 0.061 * (1 - t) + 0.009, 7);
   }
+}
+
+export function cowTail(w: Pen) {
   w.use('wood', HAIR, 1);
   w.tube([[-0.76, 0.78, -0.02], [-0.93, 0.56, -0.04], [-0.94, 0.31, 0]], 0.038, 7);
 }
@@ -140,13 +140,13 @@ export function hen(w: Pen) {
   }
 }
 
-export function harp(w: Pen) {
+export function harp(w: Pen, lit: boolean) {
   const neck = (x: number) => 0.58 + 0.47 * x + 0.19 * Math.cos((x + 0.34) * 5);
   w.use('wood', CLAY, 4);
   w.tube([[-0.57, 0.12, 0], [-0.5, 0.31, 0], [-0.32, neck(-0.32), 0], [0, neck(0), 0], [0.47, neck(0.47), 0]], 0.073, 10);
   w.rod([-0.57, 0.12, 0], [0.47, 0.12, 0], 0.092, 10);
   w.rod([0.47, 0.12, 0], [0.47, neck(0.47), 0], 0.07, 10);
-  w.use('brass', GOLD, 1);
+  w.use('brass', lit ? LINEN : GOLD, 1, lit ? 0.87 : 0);
   for (let i = 0; i < 10; i++) {
     const x = -0.44 + i * 0.094;
     w.rod([x, 0.16, 0.018], [x, neck(x), 0.018], 0.008 + (9 - i) * 0.0007, 5);
