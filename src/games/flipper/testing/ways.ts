@@ -25,11 +25,13 @@ function roll(sim: Sim, updates: number, see: (i: number) => void) {
   }
 }
 
-/** Places where a ball that rolls would go through something that is drawn. `turns`: where a thing is there to be turned by the ball, `since` seconds after
+/** What hangs over a ball starts here: it must leave its top free, for a cap of steel would come up through it. */
+const OVER = 0.46;
+/** Places where a ball that rolls would go through something that is drawn, or under something that is too low. `turns`: where a thing is there to be turned by the ball, `since` seconds after
  * one came out of a rail. */
 export function crossed(table: Table, level: Level, turns = (_x: number, _z: number, _since: number) => false) {
   const { view, sim, round } = open(table);
-  const near = onFloor(drawn(view, openScene(level)), 0.12, 0.6, 0.4);
+  const near = onFloor(drawn(view, openScene(level)), 0.12, 0.75, 0.4);
   const first = [...sim.on];
   const seen = new Set<string>();
   const wrong: string[] = [];
@@ -41,8 +43,11 @@ export function crossed(table: Table, level: Level, turns = (_x: number, _z: num
       // The flippers and the ropes of the slings come to the ball.
       if (rail || hole || z > 14 || turns(x, z, since) || seen.has(key) || sim.on.some((on, at) => on !== first[at])) continue;
       seen.add(key);
-      const gap = Math.min(...near(x, z).map((t) => apart(t, x, r, z)), 9);
-      if (gap < r - 0.13) wrong.push(`${x.toFixed(2)} ${z.toFixed(2)}: ${gap.toFixed(2)}`);
+      for (const t of near(x, z)) {
+        const gap = apart(t, x, r, z);
+        const over = Math.min(t[1], t[4], t[7]) > OVER;
+        if (gap < r - (over ? 0.07 : 0.13)) wrong.push(`${x.toFixed(2)} ${z.toFixed(2)}: ${gap.toFixed(2)}${over ? ' over it' : ''}`);
+      }
     }
   });
   return { over: round.over, places: seen.size, wrong };

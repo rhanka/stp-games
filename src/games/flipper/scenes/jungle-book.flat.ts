@@ -4,15 +4,15 @@
  * stepping back by 0.5 per hit before leaping over the far wall. Zero frame allocations.
  */
 import type { Color } from '../../../gl/types';
-import type { FlatTable, FlatTools } from '../flat';
+import type { Brush, FlatTable, FlatTools, FlatView } from '../flat';
 import { hex, lerp } from '../kit';
 import { arch, hour, left } from '../motion';
 import { curve } from '../physics';
 import table from '../tables/jungle-book';
 import type { Place, Point } from '../tables/types';
 import {
-  BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, wantedCue, WOLF_PLACES, wolfCheer, WOLVES,
+  ACROSS, BEAR, type Hands, hands, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, POT, SKIES, TIGER,
+  TIGER_BACK, tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, wantedCue, WOLF_PLACES, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EARTH, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LOTUS, MONKEY_FUR, MOSS, NIGHT, STONE, STRIPE, TEAK, TIGER_FUR,
@@ -52,6 +52,42 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
     for (let i = 0; i + 1 < pts.length; i++) b.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], width, color);
   };
 
+  const grip: Hands = { turn: 0, bent: 0, x: 0, y: 0, z: 0, wide: 0 };
+  /** Seen from above: a round back, a head that looks at the ball, and two arms up to the hands. */
+  const monkey = (b: Brush, { x, z }: { x: number; z: number }, { turn, x: hx, z: hz, wide }: Hands) => {
+    const [fx, fz] = [Math.sin(turn), Math.cos(turn)];
+    b.disc(x - 0.1 * fx, z - 0.1 * fz, 0.36, MONKEY_FUR);
+    for (const s of BOTH) {
+      const [sx, sz] = [x + s * ACROSS * fz, z - s * ACROSS * fx];
+      const [tx, tz] = [hx + s * wide * fz, hz - s * wide * fx];
+      const [ex, ez] = [(sx + tx) / 2 + 0.12 * s * fz, (sz + tz) / 2 - 0.12 * s * fx];
+      b.line(sx, sz, ex, ez, 0.16, MONKEY_FUR);
+      b.line(ex, ez, tx, tz, 0.15, MONKEY_FUR);
+      b.disc(tx, tz, 0.1, FACE);
+    }
+    for (const s of BOTH) b.disc(x + 0.12 * fx + s * 0.27 * fz, z + 0.12 * fz - s * 0.27 * fx, 0.1, MONKEY_FUR);
+    b.disc(x + 0.12 * fx, z + 0.12 * fz, 0.28, MONKEY_FUR);
+    b.disc(x + 0.24 * fx, z + 0.24 * fz, 0.18, FACE);
+    for (const s of BOTH) b.disc(x + 0.3 * fx + s * 0.08 * fz, z + 0.3 * fz - s * 0.08 * fx, 0.04, NIGHT);
+  };
+  /** The sign over what is wanted now. On the floor the ball goes over it: the current wolf, the lairs, a torch, the tiger plate. Or it is over a wire: the live exit of Kaa, the pot. */
+  const sign = (b: Brush, view: FlatView, wire: boolean) => {
+    const cue = wantedCue(view);
+    const high = cue === 'kaaL' ? KAA_LEFT_2D : cue === 'kaaR' ? KAA_RIGHT_2D : cue === 'pot' ? POT_CUE_2D : null;
+    if (!cue || wire !== (high !== null)) return;
+    const wolf = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
+    const torch = TORCHES.indexOf(cue as (typeof TORCHES)[number]);
+    const [x, z] = high ?? (wolf >= 0 ? WOLF_PLACES[wolf] : torch >= 0 ? TORCH_PLACES[torch] : cue === 'lairs' ? LAIRS : TIGER);
+    const big = torch < 0 && cue !== 'pot';
+    const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
+    const ring = (big ? 0.92 : 0.68) * pulse;
+    b.disc(x, z, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));
+    b.disc(x, z, ring, AMBER, big ? 0.12 : 0.09);
+    b.disc(x, z, big ? 0.64 : 0.48, NIGHT);
+    const brush = move(b, x, z, big ? 1 : 0.78);
+    brush.poly(BEACON_HEAD, AMBER);
+    brush.poly(BEACON_STEM, AMBER);
+  };
   return {
     far: hex(SKIES[0][0]), around: GROUND_COLOR, floor: EARTH, ink: NIGHT, frame: TEAK, trim: BAMBOO, shoulder: hex('745232'), wall: hex('6c5337'),
     target: BAMBOO, drop: STONE, door: STONE, bumper: LOTUS, bumperTop: AMBER, sling: MOSS, flipper: hex('c85a24'), band: CREAM,
@@ -75,17 +111,7 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.disc(fx, fz, 0.08, b.withAlpha(AMBER, 0.45 + 0.45 * Math.sin(time * 2.2 + i * 1.9)));
       }
       b.poly(GROUND, GROUND_COLOR);
-      // Four monkeys perched outside the arch, swinging their arms along `toss`.
-      for (let i = 0; i < MONKEYS.length; i++) {
-        const m = MONKEYS[i];
-        const swing = monkeySwing(view, i);
-        b.disc(m.x, m.z, 0.46, STONE);
-        b.disc(m.x, m.z, 0.3, MONKEY_FUR);
-        b.disc(m.x, m.z + 0.06, 0.16, FACE);
-        const reach = 0.28 + 0.24 * swing;
-        b.line(m.x - 0.18, m.z, m.x - 0.18 - Math.sin(m.turn) * reach, m.z + Math.cos(m.turn) * reach, 0.11, MONKEY_FUR);
-        b.line(m.x + 0.18, m.z, m.x + 0.18 - Math.sin(m.turn) * reach, m.z + Math.cos(m.turn) * reach, 0.11, MONKEY_FUR);
-      }
+      for (const { x, z } of MONKEYS) b.disc(x, z, 0.5, STONE);
     },
     ground: traced(earth),
     things(b, view) {
@@ -153,6 +179,12 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.line(tx - 0.34, tz + 0.06, tx + 0.34, tz + 0.14, 0.1, STRIPE);
         for (const s of BOTH) b.disc(tx + s * 0.14, tz + 0.24, 0.065, AMBER);
       }
+      sign(b, view, false);
+    },
+    // The four monkeys of the toss lean over the rim: under a ball on its rail, over all the rest. So is the sign over a wire.
+    carriers(b, view) {
+      for (let i = 0; i < MONKEYS.length; i++) monkey(b, MONKEYS[i], hands(view, i, grip));
+      sign(b, view, true);
     },
     // Everything higher than a ball on the floor: Kaa's climbing ramp body, BOTH return wires, and Kaa's turning head!
     over(b, view) {
@@ -183,28 +215,7 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.disc(ex, ez, 0.04, NIGHT);
       }
     },
-    // Bold wanted-target beacon across all four steps (current wolf, lairs/Kaa live exit, pot/torches, tiger plate) and Shere Khan leaping away when told.
     roofs(b, view) {
-      const cue = wantedCue(view);
-      if (cue) {
-        const wi = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
-        const [gx, gz] = wi >= 0 ? WOLF_PLACES[wi]
-          : cue === 'lairs' ? LAIRS
-          : cue === 'kaaL' ? KAA_LEFT_2D
-          : cue === 'kaaR' ? KAA_RIGHT_2D
-          : cue === 'pot' ? POT_CUE_2D
-          : cue === 'tiger' ? TIGER
-          : TORCH_PLACES[TORCHES.indexOf(cue as (typeof TORCHES)[number])];
-        const big = wi >= 0 || cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR' || cue === 'tiger';
-        const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
-        const ring = (big ? 0.92 : 0.68) * pulse;
-        b.disc(gx, gz, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));
-        b.disc(gx, gz, ring, AMBER, big ? 0.12 : 0.09);
-        b.disc(gx, gz, big ? 0.64 : 0.48, NIGHT);
-        const brush = move(b, gx, gz, big ? 1.0 : 0.78);
-        brush.poly(BEACON_HEAD, AMBER);
-        brush.poly(BEACON_STEM, AMBER);
-      }
       // Told: Shere Khan turns and leaps over the far wall unharmed in 700 ms.
       const leap = tigerLeap(view);
       if (leap > 0 && leap < 0.99) {

@@ -178,11 +178,12 @@ the share, the size of the ball, and a device that is turned during a round.
 
 **Under and over.** What is before the ball hides it, by its depth and by nothing else: no ring, no mark, no pale copy, in 3D and in 2D. The light of a ball lies flat on
 the floor or on its rail; turned to the eye, it would come out before what hides the ball. Nothing is drawn where a ball goes: it rolls under the plate of the near end,
-whose top is at 0.9, and into a door that is wider than itself. In 2D the ramps are opaque, and what stands higher than a ball is drawn after it: the plate and the
+whose top is at 0.9, and into a door that is wider than itself. What hangs lower than 0.72 leaves the top of a ball free (`crossed` in `testing/ways.ts`), and a
+door that opens one way only, as the wafer and the cage of Hansel, opens before a ball that comes from behind. In 2D the ramps are opaque, and what stands higher than a ball is drawn after it: the plate and the
 spinners by `view2d.ts`, the palms in the `roofs` of their table, the train, the steamer, the ram, the ship and the rock of the cave in `over` (`flat.ts`).
 `testing/over.test.ts` takes the bodies from the 3D, plays the whole 2D view, and names the three places where 2D shows a thing otherwise. The renderer brings a
-light that is turned to the eye nearer by its own size; `spot` in `view3d.ts` takes this back for the bubbles, the sparks and the bursts. The fires, songs and lanterns
-of the scenery still come nearer. Bubbles burst under a ramp, and a goal bursts on its lamp, not on the ball. At the
+light that is turned to the eye nearer by its own size. `halo` in `view3d.ts` takes this back for the bubbles, the sparks and the bursts, and `hold` in `lamps.ts` for
+every lamp that has a ball before it. Bubbles burst under a ramp, and a goal bursts on its lamp, not on the ball. At the
 flippers nothing hides it. Where a ball would be lost for long, the scenery opens. The ramp to the hatch of the Nautilus has treads with
 gaps, through which the ball under it is seen.
 
@@ -210,16 +211,36 @@ no more until it has moved.
 
 **A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends (0.6 for the plain shape of a table that nobody has drawn, `scenes/plain.ts`). The rest, 1.4 units to the floor, is still a line that the ball follows, but it has the shape of a fall: the ball nearly keeps its speed forward and comes
 down faster and faster. A ball on the floor, 0.72 high, passes under the end.
+
+**A ball has a weight, in the picture.** In the rules a ball has a height on a rail only: a ride holds it still at its start and throws it at its end, and a hole or a ramp puts it in their middle at once. The
+picture shows what a ball of steel would do between these places (`settle` in `view3d.ts`): 24 units/s² of film pull it down wherever nothing is under it. A hole throws it up into what carries it. There it rolls
+on with the speed that it had, and comes back to its place; it rolls up in the same way before it leaves, so its speed never changes at once. From the end of a ride or of a rail it falls with its speed. On a ramp and
+in a hole it rolls to the middle from where it came. What carries it, and the shadow, are drawn with that ball (`riding` of a scene gives it). `testing/ride.test.ts` follows the drawn ball through every ride, ramp and
+hole: nothing pushes it by more than 3.4 units/s from one update to the next, and in the air its weight alone does. Only two things throw it at once: a hole, and the hands of the monkeys.
+The 2D view has no height to show: it keeps the places of the rules, with a shadow that says how high the ball is.
+
 The most that its speed forward changes from its value at the end of the wire, with a ball that comes at 6 and at 12: 0.099 on Eighty Days, 0.094 on Twenty Thousand Leagues, 0.081 on Treasure Island, 0.080 on the Odyssey. It is a loss: a rail holds back a ball that goes faster than its `max` (8 or 9), and here it goes at 10 to 11. The test allows 0.35.
 
 **What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first against what is drawn, on every rail, at the first step of the story. It reads the second and the third in the shaders that are sent; `testing/over.test.ts` also follows the lights around the ball under what lies over it. How the last two look is seen in a browser only.
-- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `LIP` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow. The shadow comes down to the floor at that moment, because the ball does: without a rail it has no height in the rules, a bumper pushes it along the floor and not up, and the picture shows its fall in one step (0.4 at the end of the train, less elsewhere).
-- A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `LIP` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow, and falls on it. A ball that is thrown into what carries it has its shadow there.
+- A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. So does a ball, even nearer than that: once the picture is drawn, `hold` (`lamps.ts`) reads its balls and its lights, and takes from the step of each light what would bring it before a ball that is in front of its lamp. Beside the ball the light has its whole step again. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
 
 A thing that hides a ball must also be wide enough for it. The ship of Twenty Thousand Leagues lay with its axis on the rail of the ride, and the ball is carried 0.36 over that rail: near the two doors it came through the plates. The axis now goes near the middle of the ball, and `testing/order.test.ts` holds the ball 0.05 under the plates from one door to the other, which is more than the step back of the still picture.
 
 The last two are pieces of shader in `order3d.ts`, for this game alone.
+
+`testing/rail-clearance.test.ts` holds the other half: nothing comes into the ball. At each level of drawing, and for each rail, it takes the triangles of the whole scene and asks how far the nearest one comes into the ball:
+along the rail, on the ramp from any place of its mouth, on what carries it at every update, with the things that move by themselves in four of their places. The wires, their arms and their feet are checked in the same way, and so is
+the glass. So a weak device keeps all the places of a wire: fewer of them cut the bends, and the ball with them.
+
+It asks three more things of the floor, for the ball rolls there over things that were not always flat. A target that has fallen leaves nothing over 0.13 in the way of a ball: a stone goes down, a stake or a wolf lies half in the ground.
+And each hole is seen before a ball falls in it: its mouth has another colour than the ground around it, or it is the dark of a cave. What stands there is under the ball that lies in the hole, or wholly behind it.
+
+Last, the whole floor: at each step of the story, a ball is put at every place that it can reach, 0.1 apart. What stands beside it comes into it by 0.14 at most, what hangs over it by 0.07. An animal that stands where a ball can roll
+gives way before it: the tiger of the Jungle Book and the ram of the Odyssey leap over the ball, the flames of a torch lie down under it, and a one-way door opens.
+
+The colours of a floor are layers 0.0004 apart. A drawing by the processor mixes two of them when the lower one has triangles of several units: `rise` leaves room over such a ground, and under the mouth of a hole.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
@@ -270,7 +291,7 @@ climbs, a weak one rolls back, and it rolls back for real, because a rail keeps 
 | `rail` | ramp, wire, tunnel, flight or ride: the ball follows a line in space | arrived at the end |
 
 A rail with `ride` carries the ball in so many seconds whatever its speed: a ship, a train, a carpet. With `fork`, the flipper held at the end chooses among three
-ways. With `swap`, the ramp changes for another one after each ride. With `lands: 1` it ends on the second floor.
+ways. With `beats`, its `path` is not a few places for a curve: it is the place of the ball at equal times, because hands throw it under one weight (`toss` of the Jungle Book). With `swap`, the ramp changes for another one after each ride. With `lands: 1` it ends on the second floor.
 
 ### 4.4 Levels
 
@@ -349,7 +370,7 @@ Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-
 - [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
 - [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
 - [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
-- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, and see-through surfaces with `testing/rail-clearance.test.ts`.
+- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, see-through surfaces, fallen targets, holes and every place of the floor at each step with `testing/rail-clearance.test.ts`.
 - [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
 
 `READY` derives from the title maps, the part loader and test `PARTS` discover the French-named file, and the validator discovers the English-named reference. Vite handles pack and language splitting from the file layout and imports.
@@ -482,7 +503,7 @@ halos and sparks are left out.
 | `door` | shakes twice by 4°; opens as the table says when its goal is done | 200 ms; 500 ms | 10 sparks when it opens |
 | `lane`, `spot` | its lamp runs in the direction of the ball | 250 ms | |
 | `spinner` | turns by the angle of the physics | | a click for each turn, later |
-| `hole` | the ball sinks by 0.3; before it leaves, the edge glows for 200 ms | 120 ms | |
+| `hole` | the ball rolls to its middle and sinks by 0.3; before it leaves, the edge glows for 200 ms | 120 ms | |
 | `rail` | small lamps run along it ahead of the ball | 300 ms | |
 | A goal is reached | its lamp turns green, a tick is drawn on it | 200 ms | 10 sparks |
 | A step is done | the set piece of the table, at the far end | 1 to 2.5 s | then the new arrows light one after the other, every 90 ms |
@@ -491,7 +512,7 @@ halos and sparks are left out.
 | Push | the whole table, camera included, moves by 4 px in that direction and comes back | 180 ms | scenery on the frame trembles for 300 ms |
 
 **The ball** leaves a trail only above 22 units/s: 8 discs over 120 ms, amber in warm tables, cyan in cold ones. On a ramp it is lit by the lamps it passes. Its soft
-shadow on the floor stays under it while it climbs: it says how high it is.
+shadow lies on the first thing under it ([3.2](#32-camera)).
 
 **What a set piece may not do:** hide the part of the floor below z 9, change the light of the lower third, move the floor, or last after the ball comes back to the
 flippers.
@@ -670,7 +691,7 @@ the right flipper. Then she sails back empty in 4 s.
 | Each lock of the chest | the lid jumps by 6° in 140 ms and one lock falls open |
 | Step 1 done | the lid opens to 55° in 500 ms, the rolled map rises by 0.8 and unrolls; the dashes of the route light up on the floor, from the chest to the gangplank, in 900 ms |
 | Step 2 done | at the end of the crossing the cave starts to glow (0 to 0.45 in 600 ms); three gulls leave the hill |
-| Each stake | three posts fall back by 82° in 120 ms, a little dust; the rope between them goes slack |
+| Each stake | three posts fall back in 120 ms and lie half in the sand, so that a ball rolls over them; a little dust |
 | Step 3 done | the wind rose of the floor turns once in 1.2 s and stops on the red cross, which lights up |
 | The pit | sand jumps (8 discs), one single coin lies at the bottom |
 | Told | the 60 coins of the cave slide out by 0.4, the goat jumps twice, the flag goes up on the ship |
@@ -687,7 +708,7 @@ the right flipper. Then she sails back empty in 4 s.
 | Gangplank | on `plank` | planks of 1.12 x 0.08 every 0.3, each with its own tone, rope rails at 0.42, legs | wood `9a6236`, rope `e6d3a4` | 5,700 |
 | Schooner, moves | (-1.55, 0.5, -1.55) | 4.7 long, 1.35 wide, two masts, sails up to 4.8 | sail `f4e6c4`, varnish, a red flag | 4,100 |
 | Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 1.4 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
-| Cave | (1.72, 5.6) | mouth of 0.66 x 1.06 between nine stones, 60 coins | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
+| Cave | (1.72, 5.3), behind its hole | mouth of 0.66 x 1.06 between nine stones; 60 coins, in which the ball lies | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
 | Fort, moves | on the four `stake` | three posts for each, 0.95 to 1.03 high, two ropes | turned `9a6a3c` | 800 |
 | Barrels of apples, move | the three `barrel` | 0.62 wide, 1.0 high, hoops, red apples | wood `b9793a`, brass | 10,600: half is enough |
 | Ramp of wire | on `wire` | two rods of 0.045 that carry the ball, 0.4 apart, two that keep it in, 0.86 apart and 0.44 higher, opening at the end, hoops of 0.038 under them, half as many around the palms; four posts of 0.07 with a foot, one on the floor and three on the wall of the lane, each under a hoop that every level has. At every level a rod keeps the places of its hoops and of the bends; inside a bend tighter than the ramp it has a round corner. `testing/rods.test.ts` holds the ball inside and the posts on their hoops, on all the ramps of open wire, and keeps the lane of the launcher free on the five tables | the steel of the ball | 7,800 |
@@ -834,7 +855,8 @@ The map is seen from above the pole, so that a journey to the east goes round it
 even degrees, in `docs/design/pinball/coasts.mjs`; the game keeps them as letters, and a test compares the two. The passport lies between the slings, and the stamps print there: a sail, a
 temple, a palm. The station has a large clock over the leaves of the calendar: 1, 24, 57, 80 with the story, and 79 once it is told.
 
-The wagon comes down to the station for its ball, stays under it for the whole ride, leaves the engine at the end of the rails to take it down to the floor, and leans there to let it out. The
+The wagon waits high on its rails, comes down beside the station while the ball sinks, and is under it when the station throws it up. It stays under the ball for the whole ride, leaves the engine at the end of the rails to take it down to the
+floor, and leans there to let it out. These last rails stay over a ball on the floor as far as the wall, come down there with the wagon, and go up again before the mouth of the quay. The
 far part of the quay ramp is a bridge that stands up while the train passes under it, but never under a ball. A story that ends inside the last turn of the planet makes it five times faster:
 planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The quay has boards under its low part only, on the walls that stop the ball,
 and no posts further up: the ball rolls under it there. The gong
@@ -911,7 +933,7 @@ of Aeolus, the rams that go home, the two cliffs, the house of Ithaca with the a
 | Step | What carries the story |
 | --- | --- |
 | 1 | The bag is behind the target on the left: it swells at each hit, then the winds fly out of it in 24 strokes and it lies flat |
-| 2 | Two heads with round cheeks blow in turn, 4 units/s² for 5 s. The strokes lie down 0.4 s before the wind turns. The rock rolls up its hill, the ball rests 1.2 s in the cave, then goes out under a ram, that walks 2.8 s with it and comes home on its feet |
+| 2 | Two heads with round cheeks blow in turn, 4 units/s² for 5 s. The strokes lie down 0.4 s before the wind turns. The rock rolls up its hill, the ram leaps over the ball that rolls in, the ball rests 1.2 s in the cave, then goes out under the ram, that walks 2.8 s with it and comes home on its feet |
 | 3 | The ramp leads aboard a ship that crosses behind the arch in 3.4 s, its sail swollen, then comes back to the plank. Six necks with heads of puppies sway on the left, a whirl turns in the lane |
 | 4 | Twelve double axes come up two by two on the walls of their row, and ring one after the other |
 
@@ -1217,24 +1239,24 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 
 | When | What moves |
 | --- | --- |
-| A wolf | bows, then lies down; its eyes stay lit |
-| The city | a monkey catches the ball in the well of the ruins; four monkeys throw it to each other along `toss`, each arm swings with the curve, 4.2 s, then one of them drops it |
+| A wolf | bows, then lies flat, half in the ground, so low that a ball rolls over it; its eyes stay lit |
+| The city | the well of the ruins throws the ball up to the first of four monkeys. Each one reaches for it with both hands; its arms and its knees give with the weight for 0.13 s, it holds the ball for 0.09 s, throws it, and looks after it. The last one throws it back beside the well, where it rolls on. 4.2 s, five flights under one weight, up to 1.2 over the hands |
 | Kaa | see above |
 | The pot | shakes by 6°, embers jump |
-| A torch | is lit in 200 ms: three cones of flame that dance, light on the floor; the other torches still smoke |
+| A torch | is lit in 200 ms: three cones of flame that dance, light on the floor; the other torches still smoke. The flames lie down under a ball that rolls over them, and rise behind it |
 | Step 3 done | the leaves at (0.25, 8.3) move, two eyes, then the tiger steps out in 500 ms |
-| The tiger | steps back by 0.5 at each hit, growls without teeth; the torches flare up |
+| The tiger | steps back by 0.5 at each hit, growls without teeth; the torches flare up. He leaps over a ball that comes from behind him or from the side |
 | Told | he turns, jumps over the far wall in 700 ms, and the wolves on the rock lift their heads |
 
 | Thing | Place | Size, shape | Colour and material |
 | --- | --- | --- | --- |
 | Frame, shoulders | | bamboo tied with rope on carved teak; a fern on each shoulder | `a08a4a`, `5a3a22` |
 | Floor | | beaten earth, leaves, footprints of the animals that lead to their goals | `8a6a44`, `4a6a34` |
-| Ruined city | behind the arch and around `lairs` | arches, a broken dome, roots over the stones, 3.5 high | stone `9a9a84`, leaf |
+| Ruined city | behind the arch and around `lairs` | arches, a broken dome, roots over the stones, 3.5 high; the mouth of the well, 0.5, in a rim of 0.1 | stone `9a9a84`, `c2bda4`, leaf |
 | Trees | outside, both sides | five trunks with creepers, large leaves in front, kept under x -5.6 and over 5.6 | leaf `2f6a3a` `7fae4a` |
 | Council Rock, wolves, move | (-0.9, 6.4) | flat rock of 1.8, three wolves of 0.7 | stone, fur `7a8088` `9a8a78` `5f6470` |
 | Kaa, moves | on `kaaL` and `kaaR` | body from 0.62 to 0.45 thick, pattern of diamonds, head of 0.9 | `b08a34`, `4a5a2a`, eyes amber |
-| Monkeys, move | at the four high points of `toss` | 0.7 high, long arms | fur `8a7a6a` |
+| Monkeys, move | at the four catches of `toss`, each on a broken column outside the rim | 1.33 high; arms of two parts, whose hands hold the sides of the ball | fur `9c6540`, face and hands `e6c79c` |
 | Lotus, move | three `lotus` | flower of 0.62; its petals close when it is hit | `f09ab8`, leaf |
 | Torches, move | three `torch` | bamboo of 1.2 behind the spot | `a08a4a`, glow `ff7a1e` |
 | Fire pot, moves | on `pot` | clay pot of 0.9 with embers | `8a4a34`, glow |

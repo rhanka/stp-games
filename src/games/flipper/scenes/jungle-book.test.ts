@@ -13,7 +13,7 @@ import { crossed, hidden } from '../testing/ways';
 import { through } from '../show';
 import { createView3D } from '../view3d';
 import {
-  type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
+  type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
   tigerStepBack, TORCH_PLACES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer,
 } from './jungle-book.journey';
 
@@ -49,7 +49,7 @@ const open = (reducedMotion = false, level: LevelName = 'classic') => {
 };
 
 const jungle = (more: Partial<Jungle> = {}): Jungle => ({
-  time: 1, pace: LEVELS.classic.pace, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, ...more,
+  time: 1, pace: LEVELS.classic.pace, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, balls: [], ...more,
 });
 
 describe('the light of each step', () => {
@@ -220,6 +220,8 @@ describe('Kaa turning his head and alternating exits', () => {
     expect(wantedCue(jungle({ step: 3, left: (id) => (id === 'tiger' ? 2 : 0) }))).toBe('tiger');
     expect(wantedCue(jungle({ step: 3, left: () => 0 }))).toBeNull();
     expect(wantedCue(jungle({ step: 1, told: 0.1, left: () => 1 }))).toBeNull();
+    // None while the monkeys have the ball: it would stand before the last of them.
+    expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaL', left: (id) => (id === 'kaaL' ? 1 : 0), riding: (id) => (id === 'toss' ? ({} as never) : undefined) }))).toBeNull();
 
     const { round, sim, view, step } = open();
     step(5);
@@ -262,15 +264,7 @@ describe('Kaa turning his head and alternating exits', () => {
   });
 });
 
-it('swings the four monkeys in turn along the 4.2 s toss, closes lotus petals on hit, and lights the ordered torches', () => {
-  const peakAt = (share: number) => [0, 1, 2, 3].map((i) => monkeySwing(jungle({
-    riding: (rail) => (rail === 'toss' ? ({ s: share * 10, rail: { len: 10 } } as never) : undefined),
-  }), i));
-  expect(peakAt(0.24)[0]).toBeGreaterThan(0.9);
-  expect(peakAt(0.48)[1]).toBeGreaterThan(0.9);
-  expect(peakAt(0.66)[2]).toBeGreaterThan(0.9);
-  expect(peakAt(0.82)[3]).toBeGreaterThan(0.9);
-
+it('closes lotus petals on hit, and lights the ordered torches', () => {
   expect(lotusClose(0)).toBe(0);
   expect(lotusClose(0.18)).toBeCloseTo(1, 4);
   expect(lotusClose(0.4)).toBe(0);

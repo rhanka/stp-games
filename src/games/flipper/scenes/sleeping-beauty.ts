@@ -655,8 +655,8 @@ export function sleepingBeauty(world: World): Scenery {
       w.at(WHEEL[0], 0.08, WHEEL[1], () => w.scaled(0.9, 0.9, 0.9, () => wheelStandModel(w)), -0.72);
       // Stone turret stair climb + gleaming golden wire return rail back to the left flipper (ending at LIP = 0.88).
       towerStairRamp(w, climb);
-      // From an earlier point than it shows, so that its curve is the one that the ball follows.
-      wireRail(w, byId.tower.def.path!.slice(4), GOLD, [0.546, 0.765, 0.922], { x: -5, height: 0.85 }, undefined, 15);
+      // Start the curve before the visible wire, and keep its last support clear of the key.
+      wireRail(w, byId.tower.def.path!.slice(4), GOLD, [0.546, 0.765, 0.86], { x: -5, height: 0.85 }, undefined, 15);
     },
     around(w) {
       // Wide-view woodland trees strictly behind the cabinet arch line (z <= -1.2), never oversized cones beside the flippers.

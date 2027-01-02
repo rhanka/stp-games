@@ -1,6 +1,6 @@
 /**
- * What is behind stays behind: two pieces of shader that this game changes in those of the 3D part, for its tables alone. The third rule, the shadow
- * of the ball, is `drawShadow` in view3d.ts.
+ * What is behind stays behind: two pieces of shader that this game changes in those of the 3D part, for its tables alone. Two more rules are elsewhere: the
+ * lights beside a ball, `hold` in lamps.ts, and the shadow of the ball, `drawShadow` in view3d.ts.
  */
 
 /**
@@ -9,7 +9,8 @@
  */
 export const CLEAR = 0.5;
 
-const PULL = 'eP.xyz += min(size.x, 0.50) * ';
+/** `phase`, which only the lights of other kinds use, says how much of its way a light leaves out. */
+const PULL = 'eP.xyz += (min(size.x, 0.50) - own.y) * ';
 // The light fades towards the floor over a quarter of its size, or from its source down if it is lower.
 // The sky and the sea have no floor at 0.
 const ABOVE = `

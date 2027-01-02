@@ -126,13 +126,13 @@ function rainbow(w: Pen, line: readonly Vec3[], lit: number) {
   const at = (v: number) => Math.round(v * (line.length - 1));
   for (let i = 0; i < 7; i++) {
     w.use('enamel', i < lit ? RAINBOW[i] : FROSTED[i % 2], i);
-    w.sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.004), 1, line.length - 1);
+    w.mesh(sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.004), 1, line.length - 1)); // all its places on a weak device too, as the wires
   }
   for (const s of [-0.5, 0.5]) {
     w.use('brass', GOLD, 2);
     w.tube(w.thin(line.map((_, i) => on(i, s, 0.26))), 0.05, 6);
     w.use('varnish', colors.wall, 1);
-    w.tube(w.thin(line.map((_, i) => on(i, s, 0))), 0.07, 6);
+    w.tube(w.thin(line.map((_, i) => on(i, s, 0.06))), 0.07, 6); // a ball on the floor passes under it
     for (let i = 2; i < line.length; i += 5) w.rod(on(i, s, 0), on(i, s, 0.27), 0.04, 5);
   }
 }
@@ -184,7 +184,7 @@ function coil(w: Pen, half: number, high: number, thick: number) {
   w.use('ceramic', GREEN, 2);
   w.tube(w.thin(bow, 6), thick, 9);
   w.use('satin', GOLD, 1);
-  for (let i = 1; i < 12; i++) {
+  for (let i = 1; i < 12; i += w.cut > 1 ? 2 : 1) {
     const [x, y] = bow[i];
     w.at(x, y, 0, () => w.lathe(0, -0.03, 0, [[thick + 0.012, 0], [thick + 0.03, 0.03], [thick + 0.012, 0.06]], 9), 0, 0, Math.PI / 2 - Math.atan2(high * Math.cos((i * Math.PI) / 12), half * Math.sin((i * Math.PI) / 12)) + Math.PI / 2);
   }
@@ -247,7 +247,7 @@ export function norseMyths(world: World): Scenery {
     bridge: (w) => rainbow(w, way, bright),
     loop: (w) => coil(w, 1, 1.35, 0.4),
     hump: (w) => {
-      coil(w, 0.42, 0.72, 0.17);
+      coil(w, 0.4, 0.72, 0.16);
       w.use('ceramic', GREEN, 3);
       w.mesh(plate(times(9, (i) => [-0.42 * Math.cos((i * Math.PI) / 8), 0.7 * Math.sin((i * Math.PI) / 8) - 0.15] as const), 0.14, 0));
     },
@@ -335,7 +335,7 @@ export function norseMyths(world: World): Scenery {
       w.lathe(0.35, 0.5, 3.7, [[0.66, 0], [0.64, 0.02], [0, 0.03]], 18);
       for (const s of BOTH) {
         w.use('turned', BARK, 5);
-        w.tube([[0.35 + s * 0.5, 0.35, 4.3], [0.35 + s * 0.56, 0.16, 4.65], [0.35 + s * 0.52, 0.02, 5]], (t) => 0.13 - 0.06 * t, 7);
+        w.tube([[0.35 + s * 0.5, 0.35, 4.2], [0.35 + s * 0.56, 0.12, 4.45], [0.35 + s * 0.52, -0.05, 4.8]], (t) => 0.13 - 0.06 * t, 7);
       }
       for (let i = 0; i < 9; i++) {
         const a = (i * TURN) / 9;
