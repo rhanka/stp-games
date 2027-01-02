@@ -214,7 +214,7 @@ test.describe('without a worker', () => {
     const remove = kept.getByRole('button', { name: 'Retirer Par les cornes' });
     await expect(remove).toBeVisible();
     await remove.tap();
-    await expect(kept.getByRole('status')).toHaveText('Par les cornes est retiré de cet appareil.');
+    await expect(kept.getByRole('status')).toHaveText('Par les cornes est retiré de cet appareil. Tes notes et tes réglages restent.');
     await expect(remove).toHaveCount(0);
     await page.goto(`./#/jeu/${id}`);
     await expect(button(page, /^Télécharger \(\d/)).toBeVisible();
@@ -258,7 +258,7 @@ test.describe('without a worker', () => {
         cutConnection();
         const problem = page.getByRole('dialog', { name: english ? 'The riders didn’t arrive.' : 'Les personnages ne sont pas arrivés.' });
         const go = page.locator('.play-body .status');
-        const racing = english ? /Keep your thumb down|Hold Space/ : /Garde le pouce posé|Tiens Espace/;
+        const racing = english ? /Slide to turn|Arrow keys to turn/ : /Glisse pour tourner|Les flèches pour tourner/;
         if (scenario === 'fails twice') {
           await expect(go).toHaveText(racing);
           expect(attempts).toBe(3);
