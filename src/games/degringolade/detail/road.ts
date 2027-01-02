@@ -36,7 +36,16 @@ export function junctions(exits: number[][]): NonNullable<Sites['banks']> {
 
 /** The cuts follow the collision boundary. Paint and repairs use only
  * the drawing surface and do not change any collision or race data. */
-export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving, walks) => {
+type Profile = {
+  stripes: number[];
+  cycle: boolean;
+  parking: boolean;
+  widening: boolean;
+  fork?: { lane: number; at: number; spread: number; shift: number };
+};
+type Surface = NonNullable<Sites['surface']>;
+export const road = (...args: [...Parameters<Surface>, Profile?]) => {
+  const [site, a, b, c, crossing, station, , kerbs, paving, walks, profile] = args;
   const { m, detail } = site;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const vx = dx / length, vz = dz / length;
@@ -51,10 +60,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   const marceau = fan && a[2] === 10.8, george = fan && a[2] === 6.6;
   const serbie = fan && a[2] === 5.6;
   const vendome = paving === 'square';
-  const rivoli = !fan && a[2]===3, opera = !fan && a[2]===12;
-  const paix = !fan && a[2]===11, gallery = !fan && a[2]===9;
-  const echelle = !fan && station>2059 && station<2225;
-  const stripes = fan ? walks : [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
+  const { cycle: cycleway, widening, fork, stripes=walks } = profile ?? {};
   const offCrossing = (s: number, t: number) => !stripes.some(at => at>offset+s-2 && at<offset+t+2);
   const base = vendome ? hex(0xb4afa5) : fan ? hex(ring ? 0x787879 : 0x737477) : asphalt;
   const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
@@ -91,19 +97,17 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   if (!ring && paving !== 'square' && detail) {
     for (let j = 1; j < lanes; j++) {
       const u = left + j * lane;
-      if ((opera && j===2) || (gallery && j===1)) {
-        // Two converging strokes at the Opéra refuge and at the end
-        // of Castiglione. The latter is offset towards the gallery.
-        const axis = gallery ? u + 1.17 : u;
-        const fork = gallery ? 1473 : 445, spread = gallery ? .054 : .073;
+      if (j===fork?.lane) {
+        const axis = u + fork.shift;
+        const { at: split, spread } = fork;
         slab(stripe,axis-.067,axis+.067,.012);
-        if (offset<fork && offset+length>fork-22) {
-          const from=Math.max(0,fork-22-offset), to=Math.min(length,fork-offset);
-          const point=(s: number,d: number)=>at(s,axis+(fork-offset-s)*spread+d,.014);
+        if (offset<split && offset+length>split-22) {
+          const from=Math.max(0,split-22-offset), to=Math.min(length,split-offset);
+          const point=(s: number,d: number)=>at(s,axis+(split-offset-s)*spread+d,.014);
           m.face(stripe,up,point(from,0),point(from,.13),point(to,.13),point(to,0));
         }
       }
-      else if (!paix && !gallery && !serbie) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
+      else if (!profile?.parking && !serbie) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
         if (offCrossing(s,t)) slab(dim(stripe,.72+.21*chance(offset+s,j)), u-.074, u+.074, .014, s,t);
       });
     }
@@ -173,8 +177,8 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     } else m.face(sets ? dim(base,.74) : base, up, at(length,0,0), at(length,edge,0), end);
     const [from,to] = kerbs[sign < 0 ? 0 : 1];
     const edgeAt = (u: number) => edge + sign * u;
-    const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : rivoli && sign>0 ? 19 : vendome ? 36 : 9;
-    const pavingStone = champs || ring || vendome || gallery || opera || echelle;
+    const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : cycleway && sign>0 ? 19 : vendome ? 36 : 9;
+    const pavingStone = champs || ring || vendome || fork || widening;
     const surface = pavingStone ? dim(granite, ring ? .72 : .88) : walk;
     if (vendome) {
       // No raised gutter at the edge of the bollards. Run the same
@@ -189,9 +193,9 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     if (to - from < .03) continue;
     // Parking edge on Serbie and George V, cycle channel on the Champs.
     // The low separator stops at the section of the junction left open.
-    const parking = serbie || george || gallery || paix;
-    const cycle = rivoli && sign>0;
-    const wide = cycle ? 11.5 : champs ? 2.55 : parking ? 2.06 : echelle ? 2.45 : 0;
+    const parking = serbie || george || profile?.parking;
+    const cycle = cycleway && sign>0;
+    const wide = cycle ? 11.5 : champs ? 2.55 : parking ? 2.06 : widening ? 2.45 : 0;
     const line = (paint: Paint, l: number, r: number, h: number, s=from, t=to) => slab(paint,edgeAt(l),edgeAt(r),h,s,t);
     if (wide) {
       stones(Math.min(edge,edgeAt(wide)),Math.max(edge,edgeAt(wide)),-.012,dim(base,.89));
@@ -208,7 +212,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
         line(stripe,6.47,6.58,.012);
         if (detail) periodic(4.5,1.49,from,to,(s,t)=>line(stripe,8.76,8.89,.014,s,t));
       }
-      if (echelle && detail) periodic(3.61,1.11,from,to,(s,t)=>line(stripe,.05,.18,.014,s,t));
+      if (widening && detail) periodic(3.61,1.11,from,to,(s,t)=>line(stripe,.05,.18,.014,s,t));
       if (champs) {
         line(seam,.03,.5,.011);
         line(granite,.1,.42,.078);
@@ -247,7 +251,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       line(granite,2.03,2.35,.051);
     }
     line(dim(granite,1.25),l,l+.05,.134);
-    const strip = outer + (marceau && sign < 0 && station > 1090 ? 7.5 : rivoli && sign<0 ? .7 : 2.1);
+    const strip = outer + (marceau && sign < 0 && station > 1090 ? 7.5 : cycleway && sign<0 ? .7 : 2.1);
     line(dim(surface,.72),strip,strip+.54,-.008);
     line(granite,strip+.04,strip+.5,-.003);
     if (detail < 2) continue;
@@ -274,8 +278,8 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   for (const s of stripes) {
     const lo=Math.max(0,s-1.7-offset), hi=Math.min(length,s+1.7-offset);
     if (hi<=lo) continue;
-    const extra = echelle ? 2.45 : 0;
-    for (let u=left-extra+.31;u<right+(rivoli ? 11.5 : extra)-.52;u++)
+    const extra = widening ? 2.45 : 0;
+    for (let u=left-extra+.31;u<right+(cycleway ? 11.5 : extra)-.52;u++)
       slab(dim(stripe,.73+.24*chance(s,u)),u,u+.47,.026,lo,hi);
   }
 };

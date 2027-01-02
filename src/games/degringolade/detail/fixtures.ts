@@ -248,23 +248,19 @@ function casting(kind: number) {
   return m.model();
 }
 
-export function fixtures(opera: boolean): NonNullable<Sites['fixtures']> {
+type Fit = NonNullable<Sites['fixtures']>;
+export function fixtures(light?: (o: Parameters<Fit>[0][number]) => [kind: number, angle: number] | undefined): Fit {
   return (objects, locate) => {
-    // Only the Vendôme group carries six-metre standards in the Opéra
-    // survey. Keep the central light even beyond the instancing range.
     const points = objects.flatMap(o => {
-      const crown = opera && o.kind===1 && o.height===6;
       const [x,z] = o.at;
-      const walk = opera && o.kind===1 && x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35;
-      const plaza = opera && o.kind===1 && x>0 && x<43 && z< -484 && z> -564;
-      const clock = opera && o.kind===1 && Math.hypot(x-52.08,z+507.22)<.5;
-      if (!crown && !walk && !plaza && !clock && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
+      const override = o.kind===1 ? light?.(o) : undefined;
+      if (!override && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
       const [,y] = locate(o.at);
       // Vary the colour within each row without adding a mesh per car.
       const parked = o.kind===25 || o.kind===26;
       const variation = Math.floor(Math.abs(2*x+z)) % 7;
-      const kind = crown ? 27 : walk ? 28 : plaza ? 32 : clock ? 33 : parked && variation<3 ? o.kind+5 : o.kind;
-      const turn = crown ? -.583 : walk ? -Math.atan(.49) : plaza || clock ? .276 : -o.angle*Math.PI/180;
+      const kind = override?.[0] ?? (parked && variation<3 ? o.kind+5 : o.kind);
+      const turn = override?.[1] ?? -o.angle*Math.PI/180;
       return [{ x,y,z,kind,turn,dist:0 }];
     });
     return batchesFor(objects,points);

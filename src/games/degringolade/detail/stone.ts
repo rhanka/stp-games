@@ -438,7 +438,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length, grids: data.grids,
     objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
-    fixtures: data.objects ? fixtures(data.id === 'opera') : sites.fixtures,
+    fixtures: sites.fixtures ?? (data.objects ? fixtures() : undefined),
     banks: data.exits || data.islands || data.stairs || data.fences ? (add,path)=>{
       sites.banks?.(add,path);
       if (data.exits) junctions(data.exits)(add,path);
@@ -446,7 +446,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
         square(add,data.islands ?? [],data.stairs ?? [],data.fences ?? [],data.hedges);
       if (data.garden) garden(add,data.garden);
     } : sites.banks,
-    surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,
+    surface: data.id === 'etoile' ? road : sites.surface,
     canopy: data.id==='etoile' ? ([x,z])=>{
       // Keep surveyed stems and heights. Broader crowns meet above the
       // double ring of walks, while Marceau has a more open canopy.
@@ -456,8 +456,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
     paving(station) {
       if (data.id === 'etoile') return 'fan';
-      if (data.id === 'opera' && station > 1155 && station < 1345) return 'square';
-      return 'plain';
+      return sites.paving?.(station) ?? 'plain';
     },
     // A parcel may start on the far side of a block. Tie its mesh to the
     // middle of its street frontage so it stays in the driver's sight.
@@ -492,7 +491,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       if (faces && site.detail < 2) {
         // At the far end of the avenue the atlas already has the shadow
         // of each course. Omit the duplicate extruded bands on returns.
-        const shell = data.id==='opera' && site.detail ? { ...site, detail: 0 as const } : site;
+        const shell = sites.surface && site.detail ? { ...site, detail: 0 as const } : site;
         building(shell, { ...b, ordinary: true, fronts: undefined }, y, tops, ground, 'B');
         if (finish) for (const f of faces) if ((f[9] & 8) && (f[6].length || f[7] >= 0 || (site.detail && (f[9] & 524288))))
           facade(site,b,y,f,finish);

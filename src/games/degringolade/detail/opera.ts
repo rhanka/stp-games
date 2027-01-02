@@ -3,6 +3,8 @@ import type { Site } from '../../../cities/street';
 import { bronze, frame, gilt, limestone, row, shade, sides, slate, trim } from '../parts/streets/architecture';
 import data from '../parts/streets/data/operaSites.json';
 import type { Sites } from '../parts/streets/part';
+import { fixtures } from './fixtures';
+import { road } from './road';
 
 type Frame = ReturnType<typeof frame>;
 const iron = hex(0x263534), ash = hex(0x776b5a), glass = hex(0x394858);
@@ -266,9 +268,27 @@ function equestrian(site: Site, y: number) {
 }
 
 const views = [[0,930], [820,1575], [935,1528]];
+const stripes = [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
 
 export default (base: Sites): Sites => ({
   ...base,
+  fixtures: fixtures(({ height, at: [x,z] }) => {
+    if (height===6) return [27,-.583];
+    if (x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35) return [28,-Math.atan(.49)];
+    if (x>0 && x<43 && z< -484 && z> -564) return [32,.276];
+    if (Math.hypot(x-52.08,z+507.22)<.5) return [33,.276];
+  }),
+  paving: s => s>1155 && s<1345 ? 'square' : 'plain',
+  surface(...args) {
+    const width=args[1][2], station=args[5];
+    road(...args, {
+      stripes, cycle:width===3, parking:width===11 || width===9,
+      widening: station>2059 && station<2225,
+      // The central refuge on the avenue and the offset split beside the arcades.
+      fork: width===12 ? {lane:2,at:445,spread:.073,shift:0} :
+        width===9 ? {lane:1,at:1473,spread:.054,shift:1.17} : undefined,
+    });
+  },
   sites: [
     // The avenue and the rue de la Paix run back towards one another.
     // A radius alone draws Garnier behind the whole of the intervening
