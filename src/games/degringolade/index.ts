@@ -171,8 +171,10 @@ function create(ctx: GameContext): GameInstance {
   // A newer start owns the grid even before the older round is disposed.
   let ticket = flat ? 0 : ++latest;
   let candidate: typeof world | undefined;
-  const active = () => ticket === latest && race.time < 0;
-  if (!flat) void part.refine?.(active).then(next => {
+  const watch = part.watch?.();
+  let cold = !!watch;
+  const active = () => ticket === latest && race.time < 0 && watch?.allow !== false;
+  if (!flat && active()) void part.refine?.(active).then(next => {
     if (next && active()) candidate = createWorld(next, track);
   });
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
@@ -424,6 +426,16 @@ function create(ctx: GameContext): GameInstance {
       look.ambient = look.fog && 0.52;
       // Prepare the actual view in small steps. No late response can
       // replace a picture once the lights have changed.
+      if (ticket === latest) watch?.sample(r3, race.time >= 0 && mine.finish === null);
+      // Use the lead-in before the first numeral for the plain grid too.
+      // The race clock never waits for scenery.
+      if (cold && r3.resolution && race.time < -3) {
+        if (!world.city.draw(r3, camera.sight, mine.s, true, performance.now() + 3)) {
+          r3.begin(camera, look);
+          return;
+        }
+        cold = false;
+      }
       if (candidate && !active()) candidate = undefined;
       if (candidate && candidate.city.draw(r3, camera.sight, mine.s, false, performance.now() + 3)) {
         world = candidate;

@@ -328,7 +328,9 @@ export class City {
       const key = (other << 3) + wet + detail;
       if (!until) wanted.push(key);
       // While the right one is made, the nearest that is ready.
-      const ready = this.exact || until ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
+      // For the initial grid, prepare the same cheaper fallback that the
+      // first live frame will use. A replacement needs its final tier.
+      const ready = this.exact || (until && !warm) ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
       show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
     const station = wrap(path.length, s);

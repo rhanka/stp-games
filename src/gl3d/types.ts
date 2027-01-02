@@ -33,6 +33,8 @@ export interface Renderer3D {
    * the lights and the size of the picture do, and goes up before the first frame of a round only, in the same view.
    */
   readonly level: Level;
+  /** Linear resolution of the selected step, before device pixel limits. */
+  readonly resolution?: number;
 
   /** First call of a frame: chooses the camera and the look. Forgets everything drawn before. */
   begin(camera: Camera, look?: SceneLook): void;

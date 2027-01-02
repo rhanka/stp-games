@@ -15,6 +15,7 @@ import { type Circuit, sideAt, type Track } from './track';
 export interface Part {
   /** Optional scenery for this same track. The race already has a complete view. */
   refine?(active?: () => boolean): Promise<Part | undefined>;
+  watch?(): { allow: boolean; sample(r: Renderer3D, driving: boolean): void };
   readonly place: Place;
   readonly theme: Theme;
   readonly mood: Mood;

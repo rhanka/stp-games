@@ -13,6 +13,37 @@ export interface Course {
   prepare(read: (name: string) => Promise<unknown>): Promise<Part | undefined>;
 }
 
+/** One hint per open course. Only a subsequent simple run can earn a
+ * retry, over two seconds of driving at 60 Hz with room below 19 ms. */
+function sharpness(): NonNullable<Part['watch']> {
+  let protect = false;
+  return () => {
+    const simple = protect;
+    let first = 0, last = 0, count = 0;
+    return {
+      allow: !simple,
+      sample(r, driving) {
+        if (r.level === 'plain' || (r.resolution ?? 1) <= .6) {
+          protect = true;
+          this.allow = false;
+          count = 0;
+        } else if (simple && protect && driving && r.settled !== false) {
+          const now = performance.now();
+          if (!count || now - last > 34) {
+            first = now;
+            count = 0;
+          }
+          last = now;
+          if (++count === 121) {
+            protect = now - first > 120 * 17.2;
+            count = 0;
+          }
+        }
+      },
+    };
+  };
+}
+
 // The chooser opens every section through the same checked loader as the
 // other races. A failed download leaves the course unbuilt for the retry.
 export async function course(id: `paris-${string}`, count: number): Promise<Course> {
@@ -39,6 +70,7 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
       if (ready) return ready;
       if (id === ETOILE && review?.etoile === undefined && !review?.drawing) {
         grid = plain;
+        plain.watch = sharpness();
         // Only the section reads are shared while in flight. An abandoned
         // grid may leave a suspended survey, never a live modelling task.
         let files: ReturnType<typeof star> | undefined;
