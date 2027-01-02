@@ -155,6 +155,24 @@ function casting(kind: number) {
     m.bar(metal,[0,4.07,-.86],[0,4.47,-1.07],.106);
     m.bar(metal,[0,4.04,-.73],[0,4.26,-.43],.087);
     m.turn(i=>i===1 ? chalk : metal,[0,4.4,-1.07],[[.081,-.1],[.17,0],[.28,.49],[.31,.55],[0,.84]],6);
+  } else if (kind === 32 || kind === 33) {
+    if (kind===32) {
+      // Paired lower lights and a stepped base on the Opéra refuges.
+      m.turn(metal,[0,0,0],[[.39,0],[.35,.26],[.27,.34],[.19,1.25],[.27,1.29],[.14,1.42]],6);
+      for (const k of [-1,1]) {
+        m.bar(metal,[0,3.38,0],[.56*k,3.63,0],.122);
+        m.bar(metal,[.56*k,3.63,0],[.74*k,3.99,0],.082);
+        m.turn(i=>i===1 ? chalk : metal,[.74*k,3.97,0],[[.089,-.1],[.16,0],[.25,.51],[.32,.56],[0,.75]],5);
+      }
+    } else {
+      // The small clock on the east walk has hands but no lettering.
+      box(metal,0,3.32,0,.97,.73,.39);
+      for (const k of [-1,1]) {
+        box(chalk,0,3.32,.204*k,.836,.605,.031,'fb');
+        m.bar(metal,[0,3.32,.245*k],[k*.21,3.36,.245*k],.045);
+        m.bar(metal,[0,3.32,.245*k],[-k*.09,3.54,.245*k],.046);
+      }
+    }
   } else if (kind === 29) {
     // Parked two-wheelers outside the arcades of Castiglione. A stepped
     // seat, a swept leg shield and a small windscreen form the silhouette.
@@ -221,13 +239,15 @@ export function fixtures(opera: boolean): NonNullable<Sites['fixtures']> {
       const crown = opera && o.kind===1 && o.height===6;
       const [x,z] = o.at;
       const walk = opera && o.kind===1 && x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35;
-      if (!crown && !walk && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
+      const plaza = opera && o.kind===1 && x>0 && x<43 && z< -484 && z> -564;
+      const clock = opera && o.kind===1 && Math.hypot(x-52.08,z+507.22)<.5;
+      if (!crown && !walk && !plaza && !clock && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
       const [,y] = locate(o.at);
       // Vary the colour within each row without adding a mesh per car.
       const parked = o.kind===25 || o.kind===26;
       const variation = Math.floor(Math.abs(2*x+z)) % 7;
-      const kind = crown ? 27 : walk ? 28 : parked && variation<3 ? o.kind+5 : o.kind;
-      const turn = crown ? -.583 : walk ? -Math.atan(.49) : -o.angle*Math.PI/180;
+      const kind = crown ? 27 : walk ? 28 : plaza ? 32 : clock ? 33 : parked && variation<3 ? o.kind+5 : o.kind;
+      const turn = crown ? -.583 : walk ? -Math.atan(.49) : plaza || clock ? .276 : -o.angle*Math.PI/180;
       return [{ x,y,z,kind,turn,dist:0 }];
     });
     return batchesFor(objects,points);
