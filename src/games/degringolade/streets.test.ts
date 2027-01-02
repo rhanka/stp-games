@@ -186,6 +186,30 @@ for (const { circuit } of courses) for (const level of ['nuit', 'normal', 'fou']
 });
 
 const view = { width: 412, height: 915 };
+it('draws the Étoile minimap with fewer strokes and keeps the metre samples within 0.2 px', () => {
+  const race = createRace({ circuit: circuit.id, level: 'normal', karts: grid, laps: 1, seed: 217 }, track);
+  const r = createRecordingRenderer(view);
+  dial(track, [], race, 0, [])(r, { ...view, x: 0, y: 0 });
+  const segments = r.calls.filter(c => c.method === 'line').map(c => c.args);
+  expect(segments.length).toBeLessThan(track.length / 20);
+  expect(segments.at(-1)!.slice(2, 4)).toEqual(segments[0].slice(0, 2));
+  const { x, z } = track;
+  const left = Math.min(...x), right = Math.max(...x), north = Math.min(...z), south = Math.max(...z);
+  const scale = 67 / Math.max(right - left, south - north);
+  let worst = 0;
+  for (let i = 0; i < track.length; i++) {
+    const u = view.width - 50 + (x[i] - (left + right) / 2) * scale;
+    const v = 106 + (z[i] - (north + south) / 2) * scale;
+    const closest = Math.min(...segments.map(([a, b, c, d]) => {
+      const dx = c - a, dy = d - b;
+      const t = Math.max(0, Math.min(1, ((u - a) * dx + (v - b) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(a + t * dx - u, b + t * dy - v);
+    }));
+    worst = Math.max(worst, closest);
+  }
+  expect(worst).toBeLessThanOrEqual(.2);
+});
+
 it('warns both inside and outside drivers before Marceau and holds a completed split', () => {
   const race = createRace({ circuit: circuit.id, level: 'normal', karts: grid, laps: 3, seed: 217 }, track);
   const turns = circuit.streets!.turns;

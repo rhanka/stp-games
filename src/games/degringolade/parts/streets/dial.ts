@@ -16,6 +16,26 @@ export function dial({ x, z, length }: Line, turns: NonNullable<Circuit['streets
   const scale = 67 / Math.max(east - west, south - north);
   const ax = x.map(v => 40 + (v - (west + east) / 2) * scale);
   const az = z.map(v => 40 + (v - (north + south) / 2) * scale);
+  // Project once. On the 67 px map, join straight stretches only if every
+  // metre stays within a fifth of a pixel of the chord. Dots keep metre precision.
+  const route = [0];
+  function span(a: number, b: number) {
+    const dx = ax[b % length] - ax[a], dz = az[b % length] - az[a];
+    for (let i = a + 1; i < b; i++) {
+      const t = (i - a) / (b - a);
+      if (Math.hypot(ax[a] + t * dx - ax[i], az[a] + t * dz - az[i]) <= .2) continue;
+      const mid = Math.floor((a + b) / 2);
+      span(a, mid);
+      span(mid, b);
+      return;
+    }
+    route.push(b % length);
+  }
+  if (etoile) span(0, length);
+  else {
+    for (let i = 10; i < length; i += 10) route.push(i);
+    route.push(0);
+  }
   const white = hex(0xfff9ee), gold = hex(0xffc53d), blue = hex(0x93d7ee), ink = hex(0x122039, 0.76);
   return (r: Renderer, free: Area) => {
     const l = free.x + free.width - 90, t = free.y + 66;
@@ -23,8 +43,8 @@ export function dial({ x, z, length }: Line, turns: NonNullable<Circuit['streets
     const time = kart.finish ?? Math.max(0, race.time);
     const lap = time - (splits.at(-1) ?? 0);
     r.rect(l, t, 80, 100, ink, { radius: 11 });
-    for (let i = 0; i < length; i += 10) {
-      const j = i + 10 < length ? i + 10 : 0;
+    for (let k = 1; k < route.length; k++) {
+      const i = route[k - 1], j = route[k];
       r.line(l + ax[i], t + az[i], l + ax[j], t + az[j], 2, white);
     }
     const dot = (s: number, mine: boolean) => {

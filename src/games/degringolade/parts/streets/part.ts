@@ -131,9 +131,13 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const river = sites?.river?.(water, houses);
   const horizon = marks.some(mark => mark.spans?.length);
   const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
+  // Across the square many avenues fall in the same view. Limit distant
+  // blocks at Étoile while the Arc keeps its independent 560 m approach.
+  const etoile = id === ETOILE;
   const place: Place = {
-    id, credit: id === ETOILE ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
+    id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600,
+    most: etoile ? 11 : Math.max(1, Math.min(16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], etoile ? 340 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },
