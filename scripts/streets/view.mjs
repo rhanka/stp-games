@@ -9,9 +9,10 @@ import { createWorld } from '../../src/games/degringolade/world';
 import { streets } from '../../src/games/degringolade/parts/streets/part';
 import { assemble,unpack } from '../../src/games/degringolade/parts/streets/layout';
 import { building,neighbours } from '../../src/games/degringolade/parts/streets/building';
-import { id, sections } from 'review-data';
+import { id, sections, sites } from 'review-data';
 
 const packet=assemble(sections);
+export const ready=sites.prepare?.();
 
 // Compare the actual browser vertex buffers, including the canvas atlas.
 // Only the two UV coordinates on ordinary envelopes may differ.
@@ -40,7 +41,7 @@ export function compare(){
   return {documented,changed};
 }
 const setup=mode=>{
-  const part=streets('paris-'+id,packet,mode);
+  const part=streets('paris-'+id,packet,mode,sites);
   const track=buildTrack(part.circuit);
   return {track,world:createWorld(part,track)};
 };
@@ -73,9 +74,11 @@ export function draw(s,d=0,yaw=0,mode='B',landmark) {
   const [u,v]=landmark?.at??[goal.x,goal.z];
   const heading=Math.atan2(u-x,z-v)+yaw*Math.PI/180;
   const distance=Math.hypot(u-x,v-z);
-  const pitch=landmark?-.47*Math.atan2(landmark.height,distance):-.055-Math.atan2(goal.y-y,distance);
-  orbit(view,x,y+1.4,z,-heading,pitch,0);
-  perspective(projection,1.34,width/height,.2,1600);
+  const pitch=landmark?-Math.atan2(landmark.centre??landmark.height*.46,distance):-.055-Math.atan2(goal.y-y,distance);
+  const fov=landmark?.fov??1.34;
+  const eye=landmark?.eye??1.4;
+  orbit(view,x,y+eye,z,-heading,pitch,0);
+  perspective(projection,fov,width/height,.2,1600);
   const look={mood:world.mood,set:mode,whole:true,background:[.69,.82,.94,1],shadows:1,
     stage:{min:[x-43,y-9,z-43],max:[x+43,y+32,z+43]}};
   const camera={views:[{area:{x:0,y:0,width,height},view,projection}]};
@@ -96,5 +99,5 @@ export function draw(s,d=0,yaw=0,mode='B',landmark) {
   const label=mode==='A'?'A · Volumes':'B · Fenêtres types, non relevées';
   g.fillStyle='#10222ddd';g.fillRect(10,10,g.measureText(label).width+22,28);
   g.fillStyle='white';g.textAlign='left';g.fillText(label,21,28);
-  return {jpg:out.toDataURL('image/jpeg',.94),webp:out.toDataURL('image/webp',.83),x,y,z,heading,pitch,s,mode};
+  return {jpg:out.toDataURL('image/jpeg',.94),webp:out.toDataURL('image/webp',.83),x,y,z,eye,heading,pitch,fov,s,mode};
 }
