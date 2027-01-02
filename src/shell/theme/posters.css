@@ -10,14 +10,28 @@
   --cornes-rise: clamp(0px, 12rem - 19svh, var(--g-dock-lift, 0px));
   --cornes-size: clamp(11rem, 100svh - 23rem, min(100vw, 25rem));
   --cornes-at: center calc(50% - 6.25rem);
-  --cornes-halo: var(--cornes-at);
   --st-semantic-game-room-scene: none;
   --st-semantic-game-room-veil: rgb(17 18 60 / .52);
-  background:
-    linear-gradient(to top, #24205b var(--cornes-rise), transparent calc(var(--cornes-rise) + 4rem)),
-    var(--cornes-poster) var(--cornes-frame) no-repeat,
-    radial-gradient(circle calc(var(--cornes-size) / 2 - 1px) at var(--cornes-halo), transparent 71%, #24205b),
-    url("./pictures/box-par-les-cornes.webp") var(--cornes-at) / var(--cornes-size) auto no-repeat #24205b;
+  /* A coloured slope is visible even when neither picture can be loaded. */
+  background: linear-gradient(164deg, #24205b 52%, #394878 52%, #24205b 86%);
+
+  &::before {
+    height: 100%;
+    background:
+      linear-gradient(var(--st-semantic-game-room-veil), transparent) top / 100% 15.625rem no-repeat,
+      linear-gradient(to top, #24205b var(--cornes-rise), transparent calc(var(--cornes-rise) + 4rem)),
+      var(--cornes-poster) var(--cornes-frame) no-repeat;
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    content: "";
+    background: url("./pictures/box-par-les-cornes.webp") var(--cornes-at) / var(--cornes-size) auto no-repeat;
+    mask: radial-gradient(closest-side, #000 70%, transparent) var(--cornes-at) / var(--cornes-size) var(--cornes-size) no-repeat;
+    pointer-events: none;
+  }
 }
 
 @media (orientation: portrait) {
@@ -36,7 +50,13 @@
   .g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
     --cornes-size: min(26vw, 74svh);
     --cornes-at: 1vw center;
-    --cornes-halo: calc(1vw + var(--cornes-size) / 2) center;
+  }
+}
+
+/* The download panel takes the middle of a short, narrow screen. */
+@media (width < 42rem) and (height < 40rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]):has(> .loading)::after {
+    display: none;
   }
 }
 
