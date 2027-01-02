@@ -6,8 +6,6 @@ export const look: GameLook = {
   ages: ['7-10', '11-14', '15'],
   notFor: ['3-6'],
   band: '#3b1f7a',
-  place: 'garden',
-  figure: true,
   // Already heard in two other games of snow and road: docs/MUSIC.md.
   music: 'poudreuse',
 };

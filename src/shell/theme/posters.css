@@ -1,0 +1,89 @@
+/* The box already in view on the shelf stays behind the download and under the
+   larger print. The public pin carries the game id even before its code arrives. */
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+  --cornes-poster: var(--cornes-wide, none);
+  --cornes-caption: #181644db;
+  /* The wide print is 2:1. Keep its extra sky on a 4:3 tablet, crop the
+     top fifth on a wide screen, always keeping both edges covered. */
+  --cornes-frame: center bottom var(--cornes-rise) / auto clamp(max(100%, 50vw), 73vw, 125%);
+  /* Follow the lift of the dock only where it would cover the board. */
+  --cornes-rise: clamp(0px, 12rem - 19svh, var(--g-dock-lift, 0px));
+  --cornes-size: clamp(11rem, 100svh - 23rem, min(100vw, 25rem));
+  --cornes-at: center calc(50% - 6.25rem);
+  --st-semantic-game-room-scene: none;
+  --st-semantic-game-room-veil: rgb(17 18 60 / .52);
+  /* A coloured slope is visible even when neither picture can be loaded. */
+  background: linear-gradient(164deg, #24205b 52%, #394878 52%, #24205b 86%);
+
+  &::before {
+    height: 100%;
+    background:
+      linear-gradient(var(--st-semantic-game-room-veil), transparent) top / 100% 15.625rem no-repeat,
+      linear-gradient(to top, #24205b var(--cornes-rise), transparent calc(var(--cornes-rise) + 4rem)),
+      var(--cornes-poster) var(--cornes-frame) no-repeat;
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    content: "";
+    background: var(--cornes-box, none) var(--cornes-at) / var(--cornes-size) auto no-repeat;
+    mask: radial-gradient(closest-side, #000 70%, transparent) var(--cornes-at) / var(--cornes-size) var(--cornes-size) no-repeat;
+    pointer-events: none;
+  }
+}
+
+@media (orientation: portrait) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+    --cornes-poster: var(--cornes-tall, none);
+    /* The board sits three quarters down the print. Leave room for the raised
+       controls, keeping at least the width of the 13:20 picture. */
+    --cornes-rise: clamp(0px, 11.5rem - 25svh, var(--g-dock-lift, 0px));
+    --cornes-frame: center calc(75% - var(--cornes-rise)) / auto max(154vw, 100% - var(--cornes-rise) / .75);
+    --st-semantic-game-room-veil: rgb(17 18 60 / .9);
+  }
+}
+
+/* On a low phone the download is in the middle. Leave the riders beside it. */
+@media (min-width: 42rem) and (max-height: 39.99rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+    --cornes-size: min(26vw, 74svh);
+    --cornes-at: 1vw center;
+  }
+}
+
+/* The download panel takes the middle of a short, narrow screen. */
+@media (width < 42rem) and (height < 40rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]):has(> .loading)::after {
+    display: none;
+  }
+}
+
+/* A returning rider also sees a time under the title. The wide print has
+   extra snow at both edges so it can sit lower without stretching. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]):has(.g-kept) {
+    --cornes-frame: center bottom / auto max(100%, 50vw, 125% - 5rem);
+  }
+}
+
+/* Chips and notices have their own opaque faces. Their captions and the
+   messages below the title would otherwise be written directly on snow. */
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) :is(.g-kept, .minutes-left, .long-play, .g-chips legend, .g-note) {
+  color: var(--st-semantic-game-room-text);
+  text-shadow: none;
+  background: var(--cornes-caption);
+  border-radius: .25rem;
+  box-shadow: 0 0 0 .25rem var(--cornes-caption);
+}
+
+/* With settings and restart beside it, keep all of « Reprendre » on the brass. */
+.g-start:has(.g-bar [data-pin="par-les-cornes"]) .g-dock .g-round + .g-round + .g-play {
+  font-size: clamp(1rem, 12vw - 1.5rem, 1.5625rem);
+}
+
+/* An age can put the box in front of a standard background. Here it is already there. */
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) .g-boxed {
+  display: none;
+}

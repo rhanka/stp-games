@@ -101,6 +101,9 @@ const isGame = (path: string, name: string) => path.replaceAll('\\', '/').endsWi
 /** The file that begins with this module. */
 const startOf = (bundle: Bundle, name: string) => Object.keys(bundle).find((path) => isGame(bundle[path].facadeModuleId ?? '', name));
 
+/** The four CSS background prints that ship with the ski race. */
+export const CORNES_PRINT = /^assets\/place-(?:descent|turn)-(?:light|dark)-[\w-]{8}\.webp$/;
+
 /**
  * The files of each part of the games, by `<game>/<value>`: what neither the shell nor the game itself has. A file that two parts share is in
  * both lists. The build stops when the game carries the code of a part, or when no option names it.
@@ -147,7 +150,12 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
     const stories = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}`));
     const exhibit = showcase ? startingWith(bundle, '/src/shell/Showcase.tsx') : [];
     if (showcase && !exhibit.length) throw new Error(`The showcase of ${id} needs its own file`);
-    return [id, [...rest, ...(code.length > 0 ? [code[shareOf(id, code.length)]] : []), ...allWordsOf(bundle, id), ...reach(bundle, [...stories, ...exhibit, start], true, core)]];
+    const own = reach(bundle, [...stories, ...exhibit, start], true, core);
+    // The artwork belongs with the race even if the bundler omits CSS URLs from chunk metadata.
+    if (id === 'par-les-cornes') {
+      for (const path of Object.keys(bundle)) if (CORNES_PRINT.test(path)) own.add(path);
+    }
+    return [id, [...rest, ...(code.length > 0 ? [code[shareOf(id, code.length)]] : []), ...allWordsOf(bundle, id), ...own]];
   }));
   const firsts = new Set(games.map(({ id, parts }) => `${id}/${parts?.first}`));
   for (const [name, files] of findParts(bundle, games)) {
@@ -398,7 +406,10 @@ export function checkBudgets(
     const without = (light: string) => images.filter((path) => !new RegExp(`-${light}-[\\w-]{8}\\.\\w+$`).test(path));
     table.push(line('  painted, by day', sum(without('dark')), PAINTED.all), line('  painted, in the evening', sum(without('light')), PAINTED.all));
   }
-  for (const path of images) {
+  // A place delivered with a game still has the same per-picture limit.
+  // Its bytes (all lights and crops) are already in that game's total below.
+  const gamePlaces = all.filter((path) => path.startsWith('assets/place-') && path.endsWith('.webp'));
+  for (const path of new Set([...images, ...gamePlaces])) {
     const kind = /^assets\/([a-z]+)-/.exec(path)?.[1] ?? '';
     const limit = Object.hasOwn(PAINTED, kind) && kind !== 'all' ? PAINTED[kind as keyof typeof PAINTED] : 0;
     if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);

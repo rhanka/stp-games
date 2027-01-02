@@ -11,8 +11,8 @@ export const painted = signal<Readonly<Record<string, string>> | null>(null);
 export const inThisLight = (name: string): string | undefined => painted.value?.[`${name}-${dark.value || ageLook.value ? 'dark' : 'light'}`];
 
 /** The same, as the value of a CSS variable. */
-export function groundOf(name: string): string | undefined {
-  const address = inThisLight(name);
+export function groundOf(name: string, light: 'room' | 'fixed' = 'room'): string | undefined {
+  const address = light === 'fixed' ? painted.value?.[name] : inThisLight(name);
   // Another address for the browser, but the same file: it asks again for a picture that this page has cut.
   return address && `url("${address}${stops.value ? `#${stops.value}` : ''}")`;
 }

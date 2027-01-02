@@ -35,6 +35,11 @@ afterAll(() => vi.unstubAllEnvs());
 const original = ['', '-0', '-1', '-sites'].map(suffix => 'degringolade/paris-etoile' + suffix);
 const extras = ['arc', 'facades', 'sol', 'rues0', 'rues1', 'fond0', 'fond1'].map(name => 'degringolade/paris-etoile-' + name);
 const streetPacks = [...original, ...extras].sort();
+const skiPrints = (files: Bundle) => ['descent-light', 'descent-dark', 'turn-light', 'turn-dark'].map((name) => {
+  const paths = Object.keys(files).filter(path => new RegExp(`^assets/place-${name}-[\\w-]{8}\\.webp$`).test(path));
+  expect(paths, name).toHaveLength(1);
+  return paths[0];
+});
 
 /** Check the files served to players, including copied assets, credits and the worker.
  * Also recognise a renamed or inlined map by a sample from each actual data file. */
@@ -142,6 +147,11 @@ it('excludes private Paris circuits and stores both offline languages with every
     expect(drawings.length).toBeGreaterThanOrEqual(extras.length);
     const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
     const kept = new Set(stored.map(([path]: [string, string]) => path));
+    for (const path of skiPrints(files)) {
+      const url = './' + path;
+      expect(kept.has(url), path).toBe(false);
+      expect(Object.keys(downloads).filter(id => downloads[id].some(([file]) => file === url)), path).toEqual(['par-les-cornes']);
+    }
     expect(downloads.degringolade).toBeUndefined();
     for (const path of packs.get('degringolade')!) expect(kept.has('./'+path), path).toBe(true);
     for (const path of drawings) {
@@ -295,10 +305,16 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(horizons).toHaveLength(1);
   expect(horizons.filter((path) => core.has(path))).toEqual([]);
   expect(owners.get(horizons[0])).toEqual(['par-les-cornes']);
-  const painted = Object.keys(files).filter((path) => path.endsWith('.webp') && !mountain.test(path) && !horizon.test(path));
+  const prints = skiPrints(plan(files));
+  for (const path of prints) {
+    expect(core.has(path), path).toBe(false);
+    expect(later, path).not.toContain(path);
+    expect(owners.get(path), path).toEqual(['par-les-cornes']);
+  }
+  const painted = Object.keys(files).filter((path) => path.endsWith('.webp') && !mountain.test(path) && !horizon.test(path) && !prints.includes(path));
   expect(painted.length).toBeGreaterThan(20);
   expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
-  expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));
+  expect(later).toEqual(expect.arrayContaining(painted));
 
   // Every world of Petit Saut is kept with the app, whole. The parts of the other games wait for the player.
   const kept = findKept(plan(files), games);

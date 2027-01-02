@@ -4,7 +4,7 @@ import { shareOf, sharesFor } from '../core/shares.ts';
 import { servedPath } from '../voice/hop.ts';
 import type { Pack } from './pack.ts';
 import { PRIVACY_STYLES, privacyPages } from './privacy.ts';
-import { type Bundle, checkBudgets, checkRecordedMusic, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findInstrumentSamples, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, checkRecordedMusic, coreSize, CORNES_PRINT, DEBUGGER, DRAWN, findCards, findCities, findCode, findInstrumentSamples, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -97,6 +97,12 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
   const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path) && !onDemand.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const published = await listFiles(fs, directory);
+  for (const path of published.filter((path) => CORNES_PRINT.test(path))) {
+    const owners = large.filter(([, files]) => files.some(([url]) => url === inPage(path)));
+    if (owners.length !== 1 || owners[0][0] !== 'par-les-cornes') {
+      throw new Error(`${path} must be downloaded only with par-les-cornes`);
+    }
+  }
   const paths = published.filter((path) => {
     const url = inPage(path);
     return isStored(path) && !isRecording(path) && !apart.has(url) && !onDemand.has(url);
