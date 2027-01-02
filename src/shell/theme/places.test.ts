@@ -43,7 +43,7 @@ it('shows the letters of the language on the boxes that have some', async () => 
 });
 
 /** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
-const WITHOUT_PICTURE = ['bocaux-de-sable-cols', 'bocaux-de-sable-dunes', 'bocaux-de-sable-hauts', 'bocaux-de-sable-secrets', 'echecs-apprendre', 'echecs-emo', 'echecs-salon', 'la-barque-coincee-jour', 'labyrinthe-foret', 'petit-saut-marche', 'petit-saut-midi', 'petit-saut-port', 'petit-saut-toits', 'petit-saut-vallee', 'petit-saut-village', 'ponts-et-ilots-bay', 'ponts-et-ilots-doubles', 'ponts-et-ilots-straits'];
+const WITHOUT_PICTURE = ['bocaux-de-sable-cols', 'bocaux-de-sable-dunes', 'bocaux-de-sable-hauts', 'bocaux-de-sable-secrets', 'echecs-apprendre', 'echecs-emo', 'echecs-salon', 'la-barque-coincee-jour', 'degringolade-paris-etoile-arc', 'degringolade-paris-etoile-facades', 'degringolade-paris-etoile-fond0', 'degringolade-paris-etoile-fond1', 'degringolade-paris-etoile-rues0', 'degringolade-paris-etoile-rues1', 'degringolade-paris-etoile-sol', 'labyrinthe-foret', 'petit-saut-marche', 'petit-saut-midi', 'petit-saut-port', 'petit-saut-toits', 'petit-saut-vallee', 'petit-saut-village', 'ponts-et-ilots-bay', 'ponts-et-ilots-doubles', 'ponts-et-ilots-straits'];
 
 it('has a picture for each part of a game, the same in both lights, and no other', () => {
   expect(parts.length).toBeGreaterThan(1);
