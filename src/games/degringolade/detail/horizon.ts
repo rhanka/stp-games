@@ -33,10 +33,9 @@ function draw({ m }: Site, rows: number[][]) {
     // The round corners on the place de l'Opéra are a chain of 1.6–2 m
     // chords. Dropping one opening per chord left a blank cylinder.
     const windows = !(flags & 1) && w > 1.48 && height > 5;
-    const shop = windows && !!(flags & 4), foot = shop ? Math.min(eaves * .3, 4.6) : 0;
+    const shop = windows && !!(flags & 4), foot = shop ? Math.min(eaves * .3, 4.15) : 0;
     const bays = Math.max(1, Math.round(w / 3.3)), n = Math.ceil(bays / 3);
     if (shop) {
-      m.face(hex(0x38383d), out, at(0,-.1), at(1,-.1), at(1,foot), at(0,foot));
       for (const h of [foot, eaves-3.4]) {
         m.face(dim(tint,.51),out,at(0,h,.16),at(1,h,.16),at(1,h+.46,.16),at(0,h+.46,.16));
       }
@@ -44,6 +43,10 @@ function draw({ m }: Site, rows: number[][]) {
     for (let j = 0; j < n; j++) {
       const lo = j / n, hi = (j + 1) / n;
       const low = shop ? foot : -.1;
+      if (shop) {
+        m.face(hex(0xe9e2db),out,at(lo,-.1),at(hi,-.1),at(hi,foot),at(lo,foot));
+        texture(m,897,722,Math.round(bays/n)*42,43);
+      }
       m.face(tint, out, at(lo, low), at(hi, low), at(hi, eaves), at(lo, eaves));
       if (windows)
         texture(m, 1, 1, Math.round(bays / n) * 128 - 2, Math.max(1, Math.min(6, Math.round((eaves-foot) / 3.2))) * 128 - 2);
