@@ -58,6 +58,11 @@ function draw({ m }: Site, rows: number[][]) {
         if (windows) texture(m, 1, 1, Math.round(bays / n) * 128 - 2, count * 128 - 2);
       }
     }
-    m.face(dim(hex(0x52627a), .82 + .32 * chance(z, x)), out, at(0, eaves), at(1, eaves), at(1, top), at(0, top));
+    // Behind the gardens the dormers still break up the long dark band
+    // of slate. Use the existing roof face. Keep flat and recent envelopes plain.
+    const attic = windows && !floors && w >= 2.8 && height >= 12;
+    const slate = attic ? hex(0xf5f2ea) : hex(0x52627a);
+    m.face(dim(slate, .82 + .32 * chance(z, x)), out, at(0, eaves), at(1, eaves), at(1, top), at(0, top));
+    if (attic) texture(m, 897, 420, Math.min(6, Math.round(w / 4.1)) * 21 - 1, 31);
   }
 }

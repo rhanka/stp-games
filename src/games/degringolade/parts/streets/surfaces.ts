@@ -74,6 +74,22 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
     }
   }
   granite(g);
+  // The gap between the two paving patterns holds six slate bays for
+  // the distant roofs only. The garden elevations use solid dormers.
+  fill('#505d6e', 896, 417, 128, 37);
+  fill('#a1adb7', 896, 418, 128, 4);
+  fill('#e5dbca', 896, 448, 128, 5);
+  for (let i = 0; i < 6; i++) {
+    const x = 900 + 21 * i;
+    fill('#313e4c', x + 4, 429, 12, 19);
+    fill('#d8cdbb', x, 428, 12, 19);
+    fill('#303d4f', x + 2, 430, 8, 15);
+    fill('#93a0ab', x + 2, 431, 8, 4);
+    for (let j = 0; j < 4; j++) {
+      const d = i % 2 ? j * 2 : j;
+      fill('#eee5d6', x - 1 + d, 427 - j, 14 - 2 * d, 1);
+    }
+  }
   // Reflected roofline, sky and the warm interior of an unlettered shop.
   for (let i = 0; i < 3; i++) {
     const x = 898 + i * 42;
@@ -104,7 +120,7 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
     g.beginPath();
     g.rect(896, top, 128, 256);
     g.clip();
-    g.fillStyle = fan ? '#a4a4a2' : '#a6a49e';
+    g.fillStyle = fan ? '#aeaeac' : '#b5b3ae';
     g.fillRect(896, top, 128, 256);
     g.translate(896, top);
     const rows = fan ? 30 : 18, columns = fan ? 60 : 36;
@@ -128,7 +144,7 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
       g.lineTo(y + .26, z + dz - .22);
       g.closePath();
       g.fill();
-      g.strokeStyle = fan ? '#393c4247' : '#43413c4f';
+      g.strokeStyle = fan ? '#393c423a' : '#43413c3a';
       g.lineWidth = fan ? .31 : .45;
       g.stroke();
       g.strokeStyle = '#fffff33d';

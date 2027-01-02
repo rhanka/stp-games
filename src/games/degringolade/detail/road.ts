@@ -108,7 +108,12 @@ export const road = (...args: [...Parameters<Surface>, Profile?]) => {
         }
       }
       else if (!profile?.parking && !serbie) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
-        if (offCrossing(s,t)) slab(dim(stripe,.72+.21*chance(offset+s,j)), u-.074, u+.074, .014, s,t);
+        // Unlike the approach to Marceau, the markings up the Champs
+        // have mostly worn away across the granite.
+        const strength = chance(offset+s,j);
+        if (offCrossing(s,t) && (!champs || strength>.39)) {
+          slab(dim(stripe,champs ? .24+.23*strength : .62+.26*strength), u-.069, u+.069, .014, s,t);
+        }
       });
     }
     if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
