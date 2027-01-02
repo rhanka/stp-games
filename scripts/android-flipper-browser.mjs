@@ -112,6 +112,9 @@ try {
       await expect(chooser.getByText(note)).toBeVisible();
       await expect(chooser.locator('[data-round-confirm]')).toHaveCount(0);
       await expect(chooser.getByRole('button', { name: label })).toBeVisible();
+      const picture = chooser.locator('.carousel__item:not([inert]) img');
+      await expect(picture).toBeVisible();
+      await picture.evaluate(image => image.decode());
       await page.screenshot({ path: `tmp/android/flipper-locked-${lang}.png` });
       if (lang === 'fr') {
         await chooser.getByRole('button', { name: label }).tap();
