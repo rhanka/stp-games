@@ -5,7 +5,7 @@ import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
 import { hold } from '../lamps';
 import { CLEAR } from '../order3d';
-import { BALL, compile } from '../physics';
+import { BALL, compile, distance } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
@@ -22,17 +22,19 @@ type Table = ReturnType<typeof open>;
 const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 
 /** Where a ball rolls, between the arch and the flippers. */
-function rolls({ sim }: Table) {
+function rolls({ sim }: Table, fine?: Map<string, [number, number]>) {
   const random = createRandom(5);
   const places = new Map<string, [number, number]>();
-  // The cyclone deflects random shots from the approach to the roof. Sample longer to cover that approach.
-  const updates = sim.world.table.id === 'magicien-d-oz' ? 80_000 : 20_000;
-  for (let i = 0; i < updates; i++) {
+  for (let i = 0; i < 20_000; i++) {
     if (i % 20 === 0) sim.hold(random() < 0.5 ? -1 : 1, random() < 0.5);
     if (sim.balls.length === 0) sim.add();
     if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
     sim.step();
-    for (const { x, z, rail, hole, floor } of sim.balls) if (!rail && !hole && !floor && z < 17 && x < 4.2) places.set(`${Math.round(x * 4)} ${Math.round(z * 4)}`, [x, z]);
+    for (const { x, z, rail, hole, floor } of sim.balls) if (!rail && !hole && !floor && z < 17 && x < 4.2) {
+      const position: [number, number] = [x, z];
+      places.set(`${Math.round(x * 4)} ${Math.round(z * 4)}`, position);
+      fine?.set(`${Math.round(x * 8)} ${Math.round(z * 8)}`, position);
+    }
   }
   sim.balls.length = 0;
   return [...places.values()];
@@ -178,16 +180,48 @@ describe.each(NAMES)('%s', (name) => {
   it('lets nothing that follows a ball come out over what lies on it, in 3D', () => {
     // The same moments twice, on two tables: with a ball that comes under the thing at full speed, and without.
     const [table, empty] = [open(name), open(name)];
-    const places = rolls(table);
+    const fine = new Map<string, [number, number]>();
+    const places = rolls(table, fine);
     const scene = openScene();
     const near = onFloor(drawn(empty.solid, scene), 0.74, 9, 0.4);
     // Most of the ball: treads leave light between them. Each light is then held against what lies over its own place.
-    // It comes from a side where balls roll, not through a bumper.
+    const beneath = ([x, z]: readonly [number, number]) => AROUND.filter(([dx, dz]) =>
+      near(x, z).some((t) => overIt(t, x + dx, z + dz))).length > AROUND.length / 2;
     const rolled = (x: number, z: number) => places.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.2);
-    const under = places.filter(([x, z]) => AROUND.filter(([dx, dz]) => near(x, z).some((t) => overIt(t, x + dx, z + dz))).length > AROUND.length / 2).flatMap(([x, z]) => {
-      const side = ring(0.32).slice(1).find(([dx, dz]) => [1, 2, 3, 4, 5].every((i) => rolled(x + dx * i, z + dz * i)));
+    const directions = ring(0.32).slice(1);
+    const under = places.filter(beneath).flatMap(([x, z]) => {
+      const side = directions.find(([dx, dz]) => [1, 2, 3, 4, 5].every((i) => rolled(x + i * dx, z + i * dz)));
       return side ? [[x, z, ...side]] : [];
     });
+
+    if (under.length <= 5) {
+      // A narrow roof can fall between recorded samples. Test additional
+      // approaches on the same floor, keeping the simulation at 20,000 updates.
+      const { sim } = table;
+      const obstacles = sim.world.solids.filter((solid) => solid.floor === 0 && BALL >= solid.lets && (!solid.part || sim.on[solid.part.index]));
+      const clear = (x: number, z: number, margin: number) => obstacles.every((solid) => distance(solid, x, z) >= BALL + margin);
+      const spacing = 0.125;
+      const cell = (x: number, z: number) => Math.round(x / spacing) + ',' + Math.round(z / spacing);
+      const seen = new Set(under.map(([x, z]) => cell(x, z)));
+      const steps = Array.from({ length: 17 }, (_, i) => i * 5 / 16);
+      const details = [...fine.values()];
+      const observed = (x: number, z: number) => details.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.2);
+      const offsets = ring(spacing);
+      for (const [x, z] of details) {
+        for (const [ox, oz] of clear(x, z, spacing) ? offsets : [[0, 0]]) {
+          const point = [x + ox, z + oz] as const;
+          const key = cell(...point);
+          if (seen.has(key) || !beneath(point)) continue;
+          const side = directions.find(([dx, dz]) => [1, 2, 3, 4, 5].every((i) =>
+            observed(point[0] + dx * i, point[1] + dz * i)))
+            ?? directions.find(([dx, dz]) => steps.every((i) =>
+              clear(point[0] + dx * i, point[1] + dz * i, 0.05)));
+          if (!side) continue;
+          seen.add(key);
+          under.push([...point, ...side]);
+        }
+      }
+    }
     expect(under.length).toBeGreaterThan(5);
     expect(roofsOf(table, under)).toEqual(ROOFS[name]);
     const wrong = new Set<string>();

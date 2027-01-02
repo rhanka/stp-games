@@ -789,10 +789,11 @@ it.each(['hansel-and-gretel', 'momotaro'] as const)('reaches late multiball in a
   expect(seen).toMatchObject({ ended: 96, shared: 0, early: 0 });
 }, 60_000);
 
-it.each(LEVELS)('reaches late multiball on Jack at %s', (level, who) => {
+it.each((['jack-et-le-haricot', 'magicien-d-oz'] as const).flatMap((name) =>
+  LEVELS.map(([level, who]) => [name, level, who] as const)))('reaches late multiball on %s at %s', (name, level, who) => {
   const rounds = 96;
   // Play the story until the ramp is ready, then aim for the waiting ball.
-  const seen = playSeries('jack-et-le-haricot', who, rounds, level, true);
+  const seen = playSeries(name, who, rounds, level, true);
   // A round lost before the gate never had a shot at multiball. Guard both rates.
   expect(seen.reachedGate, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
   expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(Math.ceil(seen.reachedGate * 5 / 6));
