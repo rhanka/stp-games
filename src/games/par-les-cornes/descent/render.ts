@@ -41,10 +41,6 @@ export class RunRenderer extends SteppedRenderer {
     return { ...super.quality, taps: 0, reads: 0 };
   }
 
-  override pixelRatioFor(width: number, height: number, device: number) {
-    return super.pixelRatioFor(width, height, device) * this.meter.ratio;
-  }
-
   override setImage(image: SceneInit['image']) {
     const changed = image !== this.meter.image;
     if (changed) this.interruptTiming();
@@ -153,7 +149,8 @@ export class RaceRenderer extends RunRenderer {
   static override readonly beside = (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
 
   override pixelRatioFor(width: number, height: number, device: number) {
-    const ratio = super.pixelRatioFor(width, height, device);
+    // Only the race scales down with the saved step. A single rider already has a small pixel budget.
+    const ratio = super.pixelRatioFor(width, height, device) * this.meter.ratio;
     const short = Math.min(width, height);
     if (this.meter.software || this.meter.image === 'belle' || short * device < 720) return ratio;
     return Math.max(720 / short, Math.min(ratio, Math.sqrt(MOST_PIXELS / (width * height))));

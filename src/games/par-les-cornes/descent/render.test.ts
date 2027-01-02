@@ -5,7 +5,7 @@ import type { SessionState } from '../../../core/session';
 import { testTheme } from '../../../core/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { setup, VIEW } from '../../../gl3d/testContext';
-import { RunRenderer } from './render';
+import { RaceRenderer, RunRenderer } from './render';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -13,14 +13,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function atFloor() {
+function atFloor(Renderer: typeof RunRenderer = RaceRenderer) {
   let now = 100;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => key.endsWith('.par-les-cornes') ? JSON.stringify({ step: 4, wait: 9 }) : null,
     setItem: () => {},
   });
-  const canvas = setup(true, undefined, undefined, VIEW, RunRenderer);
+  const canvas = setup(true, undefined, undefined, VIEW, Renderer);
   const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, ...VIEW } });
   let x = 0;
   const draw = () => canvas.renderer.frame(() => {}, r3 => {
@@ -29,6 +29,16 @@ function atFloor() {
   });
   return { ...canvas, draw, advance(ms: number) { now += ms; } };
 }
+
+it('uses the full pixel budget of an isolated rider even with a saved race floor', () => {
+  const { renderer, canvas } = atFloor(RunRenderer);
+  try {
+    renderer.resize(480, 360, .95);
+    expect([canvas.width, canvas.height]).toEqual([456, 342]);
+  } finally {
+    renderer.dispose();
+  }
+});
 
 it.each(['pause', 'new round', 'context restore', 'hidden tab', 'a backward clock jump'] as const)('draws again at the floor after %s', moment => {
   const { renderer, canvas, draw, named, advance } = atFloor();
