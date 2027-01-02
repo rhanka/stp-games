@@ -136,7 +136,12 @@ export function compile(dir) {
         sheet.faces.push({...header,plain:true});
         continue;
       }
-      const result = design(span,b,face,additions,near);
+      let result;
+      try {
+        result = design(span,b,face,additions,near);
+      } catch (cause) {
+        throw new Error(`${id} ${record.id} wall ${edge} (survey edges ${sourceEdges})`,{cause});
+      }
       for(const key of result.evidence) assert(refs[key],record.id+' unknown reference '+key);
       sheet.faces.push({...header,...result});
       const {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys}=result.values;

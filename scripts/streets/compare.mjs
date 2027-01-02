@@ -3,7 +3,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 import {build} from 'vite';
-import {studies} from './studies.mjs';
+import {details,studies} from './studies.mjs';
 
 const [,,folder,pass='before',task='views',first='0',last='9999'] = process.argv;
 const dir=resolve(folder), read=p=>JSON.parse(readFileSync(p,'utf8')), id=read(join(dir,'route.json')).id;
@@ -23,7 +23,7 @@ const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error'
       (sculpt?'import model from "/'+detail+id+'.ts";':'const model=b=>b;')+
       (build?'import {decorate} from "/'+detail+'stone.ts";import data from "/'+file+'";export const sites=decorate(data,model(base));':'export const sites=model(base);')+
       'export const id='+JSON.stringify(id)+',sections='+JSON.stringify(sections);
-  }}],build:{write:false,target:'es2022',lib:{entry:resolve('scripts/streets/view.mjs'),formats:['iife'],name:'Study'}}});
+  }}],build:{write:false,target:'es2022',lib:{entry:resolve(task==='race'?'scripts/streets/race.mjs':'scripts/streets/view.mjs'),formats:['iife'],name:'Study'}}});
 const code=(Array.isArray(result)?result[0]:result).output.find(f=>f.type==='chunk').code;
 const browser=await chromium.launch({executablePath:process.env.BROWSER||resolve(process.env.HOME,'.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell'),
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-networking','--mute-audio']});
@@ -35,10 +35,10 @@ try {
   await page.addScriptTag({content:code});
   await page.evaluate(()=>Study.ready);
   const length=await page.evaluate(()=>Study.length);
-  if(task==='speed'){
+  if(task==='speed'||task==='race'){
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:6});
-    const times=await page.evaluate(({length,frames})=>{
+    const times=task==='race'?await page.evaluate(n=>Study.run(n),+first||120):await page.evaluate(({length,frames})=>{
       const ms=[];
       for(let i=-12;i<frames;i++){
         const start=performance.now();
@@ -48,10 +48,10 @@ try {
       return ms;
     },{length,frames:+first||150});
     const sorted=times.slice().sort((a,b)=>a-b);
-    const summary={id,pass,length,method:'Chromium SwiftShader, CPU ×6, 480 × 640, single city frame and readPixels, 12 warmup frames, uniform stations, no karts',
+    const summary={id,pass,length,method:task==='race'?'Chromium SwiftShader, CPU ×6, 480 × 640, 3D chase view with grid and readPixels, default karts, 12 warmup frames, 100 s or finish':'Chromium SwiftShader, CPU ×6, 480 × 640, single city frame and readPixels, 12 warmup frames, uniform stations, no karts',
       n:times.length,p50:sorted[Math.ceil(times.length*.5)-1],p95:sorted[Math.ceil(times.length*.95)-1]};
     console.log(summary);
-    writeFileSync(join(out,'speed.json'),JSON.stringify({...summary,times},null,2));
+    writeFileSync(join(out,task+'.json'),JSON.stringify({...summary,times},null,2));
   } else {
     const shots=[];
     const take=async (name,s,landmark,key,yaw=0)=>{
@@ -62,7 +62,7 @@ try {
       save(name+'.jpg',jpg);
     };
     if(task!=='sites')for(let s=0;s<length;s+=50)await take(String(s).padStart(4,'0'),s);
-    if(task!=='road')for(const [name,s,at,centre,fov,key,eye=1.4] of studies[id])await take(name,s,{at,centre,fov,eye},key);
+    if(task!=='road')for(const [name,s,at,centre,fov,key,eye=1.4] of [...studies[id],...details[id]??[]])await take(name,s,{at,centre,fov,eye},key);
     writeFileSync(join(out,task+'-'+first+'.json'),JSON.stringify({id,pass,length,shots},null,2));
     console.log(id,pass,task,shots.length);
   }

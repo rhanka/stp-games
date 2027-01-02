@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest';
+import { createCity, SHARE } from '../../cities/city';
+import { advance, createTestContext, testTheme } from '../../core/testing';
+import { createPerspectiveCamera } from '../../gl3d/camera';
+import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
+import { sceneStats } from '../../gl3d/testing';
+import { detail } from './detail/load';
+import game from './index';
+import { assemble, type Sections, unpack } from './parts/streets/layout';
+import { streets, type Sites } from './parts/streets/part';
+import { reviewSites } from './preview';
+import { section } from './testStreets';
+import { buildTrack } from './track';
+
+const view = { width: 412, height: 915 };
+
+for (const id of ['etoile', 'opera'] as const) {
+  const name = `paris-${id}` as const;
+  const base = await section(name + '-sites') as Sites;
+  const packet = assemble(await Promise.all([section(name + '-0'), section(name + '-1')]) as Sections);
+  const detailed = await detail(id, base);
+  const part = streets(name, packet, undefined, detailed);
+  const track = buildTrack(part.circuit);
+
+  it(id + ' attaches only the matching drawing and preserves the undecorated survey', async () => {
+    expect(await reviewSites(name, base)).toBe(base);
+    expect(await detail('missing', base)).toBe(base);
+    expect(base.house).toBeUndefined();
+    expect(detailed.house).toBeDefined();
+    expect(detailed.houses).toBe(unpack(packet).houses.length);
+    expect(detailed.sites[0].draw).not.toBe(base.sites[0].draw);
+    expect(() => streets(name, packet, undefined, { ...detailed, houses: -1 })).toThrow(/does not match/);
+    expect(part.theme.id).toBe('streetsDetail');
+  });
+
+  it(id + ' builds finite vertices in every district and level of detail', () => {
+    const city = createCity(part.place, part.theme, track);
+    let high = 0, low = 0;
+    for (let i = 0; i < city.count; i++) for (const tier of [0, 1, 2, 3] as const) {
+      const { model } = city.build(i, tier);
+      // Positions are float32. The two normals and the colour are raw byte
+      // vectors (opaque white has a NaN bit pattern if read as float32).
+      const { vertices, indices } = model, halves = new Uint16Array(vertices.buffer, vertices.byteOffset, vertices.length * 2);
+      const bytes = new Uint8Array(vertices.buffer, vertices.byteOffset, vertices.byteLength);
+      expect(vertices.length % MODEL_FLOATS).toBe(0);
+      expect(indices.every(v => v < vertices.length / MODEL_FLOATS)).toBe(true);
+      for (let p = 0; p < vertices.length; p += MODEL_FLOATS) {
+        for (let j = p; j < p + 3; j++) if (!Number.isFinite(vertices[j])) throw Error('Non-finite coordinate');
+        if (bytes[p * 4 + 23] !== 255) throw Error('Non-opaque masonry');
+        for (let j = p * 2 + 12; j < (p + MODEL_FLOATS) * 2; j++) {
+          if ((halves[j] & 0x7c00) === 0x7c00) throw Error('Non-finite material or texture coordinate');
+        }
+      }
+      if (tier === 0) low += model.indices.length;
+      if (tier === 3) high += model.indices.length;
+    }
+    expect(high).toBeGreaterThan(low);
+  });
+
+  for (const level of ['high', 'medium', 'low', 'plain'] as const) {
+    it(id + ' fits the city budget every five metres in both directions at ' + level, () => {
+      const city = createCity(part.place, part.theme, track);
+      const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
+      const camera = createPerspectiveCamera(scene, { distance: 9 });
+      let peak = 0, calls = 0, station = 0;
+      for (let s = 0; s < track.length; s += 5) for (const sign of [-1, 1]) {
+        scene.reset();
+        scene.begin(camera);
+        city.draw(scene, { x: track.x[s], z: track.z[s], lookX: sign * track.wayX[s], lookZ: sign * track.wayZ[s], wide: .82 }, s, false);
+        const { triangles, drawCalls } = sceneStats(scene);
+        if (triangles > peak) { peak = triangles; station = s }
+        calls = Math.max(calls, drawCalls);
+      }
+      console.info(id, level, { peak, station, calls });
+      expect(peak).toBeLessThanOrEqual(SHARE[level]);
+      expect(calls).toBeLessThanOrEqual(25);
+    });
+    it(id + ' completes a race with the full grid at ' + level, () => {
+      const ctx = createTestContext({ seed: 2, meta: game.meta });
+      const race = game.create({ ...ctx, options: { ...ctx.options, circuit: name, tours: '1' }, part });
+      const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
+      let peak = 0, calls = 0;
+      try {
+        for (let i = 0; i < 180 && !race.outcome.value; i++) {
+          scene.reset();
+          race.render3d!(scene);
+          const { triangles, drawCalls } = sceneStats(scene);
+          peak = Math.max(peak, triangles);
+          calls = Math.max(calls, drawCalls);
+          advance(race, 1);
+        }
+        console.info('race', id, level, { peak, calls });
+        expect(race.outcome.value?.result).toBe('finished');
+        expect(peak).toBeLessThanOrEqual(level === 'high' ? 100_000 : level === 'medium' ? 60_000 : 35_000);
+        expect(calls).toBeLessThanOrEqual(40);
+      } finally { race.dispose?.() }
+    });
+  }
+}
