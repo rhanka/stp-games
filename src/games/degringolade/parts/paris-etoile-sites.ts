@@ -5,7 +5,7 @@ import { piece } from './streets/monument';
 import studies from './streets/reliefs.json';
 import type { Sites } from './streets/part';
 
-// Cropped tonal studies credited in NOTICE. Keep the original aspect of
+// Cropped tonal studies credited in reliefs.json. Keep the original aspect of
 // the measured stone panels, without projecting the photographer's sky,
 // framing, cornices or masonry onto the rest of the monument.
 const tone = (i: number, x: number, y: number) => {
@@ -20,7 +20,7 @@ async function prepare() {
   canvas.height = 80;
   const g = canvas.getContext('2d')!;
   for (let i = 0; i < 4; i++) for (let x = 0; x < 64; x++) for (let y = 0; y < 80; y++) {
-    const v = 58 + 28 * tone(i, x, y);
+    const v = 92 + 23 * tone(i, x, y);
     g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
     g.fillRect(i * 64 + x, y, 1, 1);
   }

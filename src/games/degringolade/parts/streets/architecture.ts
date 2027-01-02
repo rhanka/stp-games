@@ -51,17 +51,17 @@ function ink(canvas: HTMLCanvasElement | OffscreenCanvas) {
       }
       rect('#b9aa90', 0, 18, 256, 7);
     } else if (i === 7) {
-      rect('#658b81', 0, 0, 256, 256);
-      for (let j = 0; j < 20; j++) {
-        const x = j * 13, y = Math.sin(j * 7) * 37 + 83;
-        rect('#284642', x, y, 12, 183 - y);
-        rect('#93aa91', x, y, 3, 146 - y);
-        ring(x + 3, y - 10, 4, 6, '#859e8a');
-        rect('#1b4137', x, 180, 5, 48);
-        rect('#a0b296', x, 136, 7, 6);
+      rect('#578384', 0, 0, 256, 256);
+      for (let j = 0; j < 8; j++) {
+        const x = j * 32, y = Math.sin(j * 7) * 32 + 95;
+        rect('#294242', x, y, 28, 183 - y);
+        rect('#82a699', x, y, 8, 174 - y);
+        ring(x + 13, y - 12, 8, 8, '#83a695');
+        rect('#253f3e', x, 180, 12, 48);
+        rect('#93aaa4', x, 136, 18, 6);
       }
-      rect('#91b2a6', 0, 0, 256, 14);
-      rect('#162e2c', 0, 14, 256, 19);
+      rect('#b2ccba', 0, 0, 256, 29);
+      rect('#162e2c', 0, 29, 256, 20);
     } else {
       const gothic = i === 2, flat = i === 1;
       for (const d of [0, 7, 15, 22]) {
@@ -113,7 +113,8 @@ export function motif({ m }: Site, index: number) {
     ink(canvas);
     atlas = canvas.transferToImageBitmap();
   }
-  if (atlas) m.tile(atlas, index % 4 * 256 + 2, Math.floor(index / 4) * 256 + 2, 252, 252);
+  if (atlas && index === 7) m.tile(atlas, 788, 271, 216, 227);
+  else if (atlas) m.tile(atlas, index % 4 * 256 + 2, Math.floor(index / 4) * 256 + 2, 252, 252);
 }
 
 /** Local metres, x to the observer's right, z towards the observer.

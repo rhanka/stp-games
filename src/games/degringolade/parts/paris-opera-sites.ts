@@ -63,7 +63,12 @@ const garnier: Sites['sites'][number]['draw'] = (site, y, parts, rings, fronts) 
       figure(u, 25.82, 0, gilt, 1.07);
     } else {
       panel(6, u, 20.83, .39, 2.44, 2.4);
-      if (close) for (const k of sides) bar(trim, u + k * 1.22, 21.32, .44, u + k * 3, 22.87, .38, .35);
+      if (close) for (const k of sides) {
+        const x = u + k * 1.59;
+        box(trim, x, 21.92, .42, .53, 2.63, .39);
+        box(gold, x, 23.15, .51, .89, .36, .53);
+        bar(shade, x, 21.82, .48, u + k * 3.31, 21.29, .36, .28);
+      }
     }
   });
   for (const k of sides) {
@@ -72,7 +77,7 @@ const garnier: Sites['sites'][number]['draw'] = (site, y, parts, rings, fronts) 
     figure(k * 23.1, .56, 1.08, shade, .94);
   }
   if (close) {
-    row(35, 55, u => box(gold, u, 24.69, .4, .65, .49, .58));
+    row(35, 55, u => box(gold, u, 24.39, .89, .81, .63, .74));
     row(64, 55, u => box(shade, u, 23.47, .89, .39, .57, .67, 'fud'));
   }
   function figure(u: number, h: number, d: number, color: Paint, scale: number) {
@@ -106,7 +111,7 @@ const garnier: Sites['sites'][number]['draw'] = (site, y, parts, rings, fronts) 
 const column: Sites['sites'][number]['draw'] = (site, y, parts) => {
   const { m, detail } = site, [, x, z, w, , h, , angle] = parts[0];
   const { box, at, bar } = frame(site, x, y, z, angle);
-  const patina = hex(0x40746a), dark = dim(bronze, .59);
+  const patina = hex(0x315454), dark = dim(bronze, .59);
   m.use('satin');
   box(bronze, 0, h / 2, 0, w, h, w);
   for (const [height, width, tall] of [[.3, 6.3, .69], [.96, 5.81, .48], [5.72, 5.64, .3], [6.36, 6.17, .58], [36.43, 4.45, .74], [37.23, 4.05, .83]])
@@ -114,7 +119,7 @@ const column: Sites['sites'][number]['draw'] = (site, y, parts) => {
   for (let i = 0; i < 4; i++) {
     const f = frame(site, x, y, z, angle + i * 90);
     f.box(dark, 0, 3.37, 2.65, 4.83, 3.54, .13);
-    if (detail > 1) row(8, 4.79, u => f.panel(7, u, 1.68, 2.76, .61, 3.31, trim));
+    if (detail > 1) f.panel(7, 0, 1.68, 2.76, 4.79, 3.31, hex(0x8fabb5));
   }
   const n = detail > 1 ? 18 : 9;
   m.turn(bronze, at(0, 0), [[2.37, h], [2, 7.5], [1.71, 7.91], [1.46, 35.52], [1.97, 36.14]], n);
@@ -123,9 +128,11 @@ const column: Sites['sites'][number]['draw'] = (site, y, parts) => {
     const r = 1.79 - (b - 7.8) * .009;
     return at(Math.sin(t * 6.2831853) * r, b, Math.cos(t * 6.2831853) * r);
   };
+  m.use('matte');
+  const metal = hex(0x8199a6);
   for (let j = -n; j < 21 * n; j++) {
     const p = point(j, 0), q = point(j + 1, 0);
-    m.face(trim, [p[0] - x, 0, p[2] - z], p, q, point(j + 1, 1), point(j, 1));
+    m.face(metal, [p[0] - x, 0, p[2] - z], p, q, point(j + 1, 1), point(j, 1));
     motif(site, 7);
   }
   m.turn(patina, at(0, 0), [[1.71, 37.6], [1.4, 38.86], [.72, 40.2], [0, 40.22]], n);
