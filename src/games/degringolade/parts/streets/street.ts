@@ -127,14 +127,17 @@ function tree({ m, detail }: Site, base: V, h: number) {
   const shade = mix(hex(0x465630), hex(0x93a656), random(3) * .74);
   m.use('leaf');
   m.round = [x, y + h * .61, z];
-  m.turn((i, j) => dim(shade, .54 + i * .19 + random(j) * .14), base,
+  // Spend the distant crown's triangles on cutouts. Even at the lowest
+  // setting, no solid polyhedron should show through the foliage.
+  if (detail > 1) m.turn((i, j) => dim(shade, .54 + i * .19 + random(j) * .14), base,
     [[0, h * .39], [r * .72, h * .51], [r * .81, h * .72], [r * .57, h * .89], [0, h * .97]], 4 + detail);
   // Overlapping sprays on the outside of the crown. Radial normals keep
   // sunlight continuous between the woody volume and its irregular fringe.
-  const count = [6, 16, 32, 54][detail];
+  const count = [18, 31, 32, 54][detail];
   for (let i = 0; i < count; i++) {
     const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81);
-    const d = r * (.77 + random(i) * .27) * Math.sqrt(4 * t * (1 - t));
+    const shell = detail > 1 ? .77 : i % 3 ? .62 : .12;
+    const d = r * (shell + random(i) * .27) * Math.sqrt(4 * t * (1 - t));
     const at = (u: number, v: number): V => [
       x + Math.cos(a) * d - Math.sin(a) * u * size, y + h * (.4 + t * .52) + v * size, z + Math.sin(a) * d + Math.cos(a) * u * size,
     ];
