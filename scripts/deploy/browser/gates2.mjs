@@ -247,12 +247,24 @@ try {
     ),
   ]);
   const bad = [];
-  for (const [id, title] of list) {
+  const titled = (title) =>
+    p
+      .waitForFunction((t) => document.querySelector('h1')?.textContent.includes(t), title, { timeout: 8000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  const shown = new Set(list.map(([id]) => id));
+  const unseen = [...largeGames].filter((id) => !shown.has(id));
+  check('the catalogue shows the large games', list.length > 0 && unseen.length === 0, unseen.join(' '));
+  // The large games come last: their download needs the network, which could bring what another game misses.
+  const order = [...list].sort(([x], [y]) => largeGames.has(x) - largeGames.has(y));
+  for (const [id, title] of order) {
     await go(p, '#/jeu/' + id);
     if (largeGames.has(id)) {
       // Offline, a large game that is not on the device says so. Downloaded once, it opens offline like the others.
       const download = p.getByRole('button', { name: /^(Télécharger|Reprendre) \(/ });
-      const offered = await appears(download, 15000);
+      const offered = (await titled(title)) && (await appears(download, 15000));
       check(`large game ${id}: offline and not downloaded, its page offers the download`, offered);
       off = false;
       // A page that has just come ignores a press for a moment (SETTLE_MS), against a second tap.
@@ -262,15 +274,10 @@ try {
       off = true;
       await p.reload();
     }
-    const h = await p
-      .waitForFunction((t) => document.querySelector('h1')?.textContent.includes(t), title, { timeout: 8000 })
-      .then(
-        () => true,
-        () => false,
-      );
+    const h = await titled(title);
     if (!h || !(await appears(p.getByRole('button', { name: /^(Jouer|Reprendre)$/ }), 8000))) bad.push(id);
   }
-  check(`every game offline: ${list.length - bad.length} of ${list.length}`, bad.length === 0, bad.join(' '));
+  check(`every game offline: ${list.length - bad.length} of ${list.length}`, list.length > 0 && bad.length === 0, bad.join(' '));
   await mix('offline');
   const stored = await p.evaluate(async () =>
     Promise.all(
