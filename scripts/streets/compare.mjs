@@ -1,5 +1,4 @@
 // Offline WebGL studies. Photos are read by the reviewer only, after a game frame has been exported.
-import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
@@ -8,24 +7,16 @@ import {studies} from './studies.mjs';
 
 const [,,folder,pass='before',task='views',first='0',last='9999'] = process.argv;
 const dir=resolve(folder), read=p=>JSON.parse(readFileSync(p,'utf8')), id=read(join(dir,'route.json')).id;
-const out=resolve(dir,'../detail',id,pass), base=pass==='before', root='src/games/degringolade';
+const out=resolve(dir,'../detail',id,pass), base=pass.startsWith('before'), root='src/games/degringolade';
 const sections=[];
 for(let i=0;existsSync(root+'/parts/streets/data/'+id+i+'.json');i++) sections.push(read(root+'/parts/streets/data/'+id+i+'.json'));
 mkdirSync(out,{recursive:true});
-const old='1a73b01ff';
 const modulePath=p=>'/'+root+'/'+p;
 const detail=root+'/detail/', file=detail+'data/'+id+'.json';
 const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error',publicDir:false,
   plugins:[{name:'private-data',enforce:'pre',resolveId(name){
     if(name==='review-data')return '\0'+name;
-    if(base && name.endsWith('/streets/reliefs.json'))return '\0old-reliefs';
   },load(name){
-    // Only the old research capture can read the previous, withdrawn Arc model.
-    if(base && (name==='\0old-reliefs'||name.endsWith('/paris-etoile-sites.ts'))){
-      const json=name==='\0old-reliefs';
-      const code=execFileSync('git',['show',old+':'+root+'/parts/'+(json?'streets/reliefs.json':'paris-etoile-sites.ts')],{encoding:'utf8'});
-      return json?'export default '+code:code;
-    }
     if(name!=='\0review-data')return;
     const sculpt=!base && existsSync(detail+id+'.ts'), build=!base && existsSync(file);
     return 'import base from "'+modulePath('parts/paris-'+id+'-sites.ts')+'";'+

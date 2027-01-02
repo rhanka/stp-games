@@ -90,7 +90,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   for (const o of objects) {
     const s = nearest(o.at);
     add(s, site => {
-      prop(site, o, high[s]);
+      prop(site, o, high[s], !!sites?.house);
       sites?.furniture?.(site, o.kind, o.at, high[s]);
     });
   }
@@ -140,9 +140,11 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const river = sites?.river?.(water, houses);
   const horizon = marks.some(mark => mark.spans?.length);
   const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
+  const dense = !!sites?.house;
   const place: Place = {
-    id, credit: id === ETOILE ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
+    id, credit: id === ETOILE ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600,
+    most: Math.max(1, Math.min(dense ? 11 : 16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], dense ? 315 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },

@@ -113,7 +113,7 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
   if (crossing) for (let d = left + .55; d < right - .55; d++) strip(cream, d, d + .45, .022, -1.6, 1.6);
 }
 
-function tree({ m, detail }: Site, base: V, h: number) {
+function tree({ m, detail }: Site, base: V, h: number, compact: boolean) {
   const [x, y, z] = base, random = (i: number) => chance(x, z, i);
   const r = Math.min(4, h * (.25 + random(1) * .09));
   const bark = dim(hex(0x776e5c), .79 + .36 * random(2));
@@ -133,9 +133,9 @@ function tree({ m, detail }: Site, base: V, h: number) {
     [[0, h * .39], [r * .72, h * .51], [r * .81, h * .72], [r * .57, h * .89], [0, h * .97]], 4 + detail);
   // Overlapping sprays on the outside of the crown. Radial normals keep
   // sunlight continuous between the woody volume and its irregular fringe.
-  const count = [18, 31, 32, 54][detail];
+  const count = (compact ? [10, 15, 21, 32] : [18, 31, 32, 54])[detail];
   for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81);
+    const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81) * (compact ? 1.08 : 1);
     const shell = detail > 1 ? .77 : i % 3 ? .62 : .12;
     const d = r * (shell + random(i) * .27) * Math.sqrt(4 * t * (1 - t));
     const at = (u: number, v: number): V => [
@@ -147,12 +147,12 @@ function tree({ m, detail }: Site, base: V, h: number) {
   m.round = null;
 }
 
-export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number) {
+export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number, compact = false) {
   const { m, detail } = site;
   const base: V = [x, y - .1, z];
   m.base = base;
   const turn = -angle * Math.PI / 180;
-  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)));
+  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)), compact);
   m.use('matte');
   if (kind === 7) {
     for (let i = -2; i <= 2; i++) {
