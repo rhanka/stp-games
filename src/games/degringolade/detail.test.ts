@@ -41,6 +41,23 @@ for (const id of ['etoile', 'opera'] as const) {
     expect(study.paving?.(id === 'etoile' ? 550 : 1200)).toBe(id === 'etoile' ? 'fan' : 'square');
   });
 
+  if (id === 'etoile') it('keeps window courses on Serbie and both sides of its junction with George V', () => {
+    const { houses } = unpack(packet);
+    const rows = Object.entries(detailed.grids!);
+    expect(rows.map(([, g]) => g[1]).sort((a,b) => a-b)).toEqual([6,8,9,10,12]);
+    for (const [i, [height, levels, base, , ...edges]] of rows) {
+      const house = houses[Number(i)];
+      expect(height).toBeLessThan(35);
+      expect((height-base)/(levels-1)).toBeGreaterThan(2.5);
+      expect(detailed.frontage!(Number(i), house)).toBeDefined();
+      for (let j=0; j<edges.length; j+=2) {
+        expect(house.rings[0][edges[j]]).toBeDefined();
+        expect(edges[j+1]).toBeGreaterThan(0);
+      }
+      if (levels===12) expect(edges).toEqual([9,9,8,1,7,1,5,1,4,1,3,12]);
+    }
+  });
+
   if (id === 'etoile') it('loads the George V entrance when passing its court, even looking sideways', () => {
     const fronts: number[] = [];
     const study = streets(name, packet, undefined, { ...detailed, house(_site, i, b) {
