@@ -12,7 +12,7 @@ import { StarIcon } from '../../shell/theme/Icon';
 import { painted, useCutPicture } from '../../shell/theme/painted';
 import type { TablePart } from './part';
 import { ParentPurchase, parentLabel } from './purchase/ParentPurchase';
-import { canPlayTable } from './purchase/play';
+import { canPlayTable } from './purchaseAccess';
 import { SelectionStage } from './SelectionStage';
 import { chooser as words } from './selection/texts';
 import { tableIndex, tableSlots } from './selectionWindow';

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { language } from '../../../core/i18n';
 import { Unlock } from '../../../shell/learning/Unlock';
 import { learning } from '../../../shell/learning/store';
-import { buyTables, canPlayTable, playPrice, restoreTables } from './play';
+import { canPlayTable } from '../purchaseAccess';
+import { buyTables, playPrice, restoreTables } from './play';
 
 const words = {
   en: {

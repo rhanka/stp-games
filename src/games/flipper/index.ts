@@ -5,7 +5,7 @@ import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile } from './physics';
 import { VIEW } from './place';
-import { canPlayTable, purchaseEnabled } from './purchase/play';
+import { canPlayTable, purchaseEnabled } from './purchaseAccess';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
