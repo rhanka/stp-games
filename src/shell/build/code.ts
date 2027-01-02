@@ -39,7 +39,11 @@ export function gameCode(): Plugin {
     config(_, { command, mode, isPreview }) {
       // A build always uses the public parts, even if given the local server's mode.
       review = command === 'serve' && !isPreview && mode === 'paris-review';
-      return { define: { __KART_REVIEW__: JSON.stringify(review) } };
+      return {
+        define: { __KART_REVIEW__: JSON.stringify(review) },
+        // Keep the private server on loopback and scan the game page alone, outside the workshop.
+        ...(review && { server: { host: '127.0.0.1' }, optimizeDeps: { entries: ['index.html'] } }),
+      };
     },
     configResolved(config) {
       root = config.root;
