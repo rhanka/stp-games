@@ -272,16 +272,14 @@ export function momotaroTable(world: World): Scenery {
       });
       for (const { id, at: [x, z] } of bumpers) stand(r, show.stamp, x, 0, z, 0, 0, 0, squash(view.age(id)));
       if (view.on('peach')) stand(r, show.peachMark, PEACH[0], 0.014, PEACH[1]);
-      if (view.step === 1) {
-        const next = CUPS.find(({ id }) => view.left(id) > 0)?.id;
-        stand(r, show.dashes, 0, 0.021, 0);
-        for (const { id, at: [x, z] } of CUPS) {
-          if (!view.on(id)) continue;
-          const lit = next === id;
-          stand(r, lit ? show.litBowl : show.bowl, x, 0.013, z);
-          stand(r, show[id], x + 0.01, 0.014, z - 0.91, 0, 0, 0, 0.62, lit ? 0.4 : 0);
-          if (lit) stand(r, show[id], -0.25, 1.57, -1.1, 0, Math.PI / 2, 0, 0.93);
-        }
+      const next = CUPS.find(({ id }) => view.left(id) > 0)?.id;
+      if (view.step === 1) stand(r, show.dashes, 0, 0.021, 0);
+      for (const { id, at: [x, z] } of CUPS) {
+        if (!view.on(id)) continue;
+        const lit = next === id;
+        stand(r, lit ? show.litBowl : show.bowl, x, 0.013, z);
+        stand(r, show[id], x + 0.01, 0.014, z - 0.91, 0, 0, 0, 0.62, lit ? 0.4 : 0);
+        if (lit) stand(r, show[id], -0.25, 1.57, -1.1, 0, Math.PI / 2, 0, 0.93);
       }
       if (view.on('gate')) show.plate(r);
       if (view.on('chest')) stand(r, show.chestCup, CHEST[0], 0.012, CHEST[1]);

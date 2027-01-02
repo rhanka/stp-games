@@ -29,9 +29,8 @@ export function momotaroFlat({ traced, placing }: FlatTools): Partial<FlatTable>
     ground,
     drawRail(b, id) {
       if (id !== 'road') return false;
-      const plank = b.withAlpha(WOOD, 0.6);
       for (let i = 1; i < climb.length; i++) {
-        b.poly([...left[i - 1], ...right[i - 1], ...right[i], ...left[i]], plank);
+        b.poly([...left[i - 1], ...right[i - 1], ...right[i], ...left[i]], WOOD);
         b.line(...left[i], ...right[i], 0.033, GOLD);
       }
       for (const edge of wire) for (let i = 1; i < edge.length; i++) b.line(...edge[i - 1], ...edge[i], 0.056, GOLD);
