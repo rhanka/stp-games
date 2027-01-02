@@ -25,7 +25,9 @@ const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 function rolls({ sim }: Table) {
   const random = createRandom(5);
   const places = new Map<string, [number, number]>();
-  for (let i = 0; i < 20_000; i++) {
+  // The cyclone deflects random shots from the approach to the roof. Sample longer to cover that approach.
+  const updates = sim.world.table.id === 'magicien-d-oz' ? 80_000 : 20_000;
+  for (let i = 0; i < updates; i++) {
     if (i % 20 === 0) sim.hold(random() < 0.5 ? -1 : 1, random() < 0.5);
     if (sim.balls.length === 0) sim.add();
     if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
@@ -110,7 +112,7 @@ const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, 
 
 /** The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here. */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL', 'kaaR'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'], theseus: ['ship'], momotaro: ['road'], 'jack-et-le-haricot': ['stalk'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL', 'kaaR'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'], theseus: ['ship'], momotaro: ['road'], 'jack-et-le-haricot': ['stalk'], 'magicien-d-oz': ['road'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 

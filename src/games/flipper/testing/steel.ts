@@ -59,6 +59,7 @@ export const UNDER = {
   'livre-de-la-jungle': { earth: '8a6a44', dark: '6d5031', moss: '3c5b2b', leaf: '4a6a34', river: '48847c', stone: '8f8f7a', bamboo: 'a08a4a', teak: '5a3a22' },
   'hansel-et-gretel': { floor: '214c49', dark: '173836', moss: '2c6053', earth: '7d6040', path: '8a6748', stream: '2b6b7d', ginger: 'b05439', iron: '3e4a52', night: '162226' },
   'belle-au-bois-dormant': { floor: '273e49', dark: '1b2d36', slate: '3d5b68', flagstone: '6c7e84', stone: '8c8279', briar: '26463c', leaf: '386552', rose: '99455b', runner: '4f3a46', night: '152028' },
+  'magicien-d-oz': { floor: '215448', rows: '2c6250', grass: '285b4e', ink: '18392f', wheat: 'c8ab6c' },
   'jack-et-le-haricot': { floor: '264a41', hedge: '377052', wood: 'a5613f', ink: '172e2d' },
   momotaro: { floor: '234666', deep: '254e66', water: '32647b', current: '729394', bank: '395a50', wood: '774631' },
   'thesee-et-le-minotaure': { floor: 'cfa66c', slab: 'b98a52', line: 'a1713f', pale: 'e6c891', clay: 'a9502c', sea: '2b8f9b', foam: 'e9f2ec' },

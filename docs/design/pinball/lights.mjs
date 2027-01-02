@@ -149,4 +149,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [-4.12, 0.18, -1.75], color: [0.38, 0.26, 0.19], reach: 1.75 }], trail: 'ddbf5f',
   },
+  'magicien-d-oz': {
+    mood: mood({
+      key: { direction: [-0.53, 0.74, 0.43], color: [2.05, 1.87, 1.62], soft: 0.1 }, sky: [0.42, 0.56, 0.66], bounce: [0.3075, 0.2805, 0.243],
+      rim: { direction: [0.53, 0.4, -0.8], color: [0.84, 1.12, 1.32] }, window: { direction: [0.2, 0.75, -0.6], outer: 0.86, inner: 0.985, color: [2.05, 1.87, 1.62] },
+      shadow: 0.92, occlusion: { radius: 0.5, strength: 0.85 }, exposure: 1.06, saturation: 1.12, vignette: 0.15, shine: 0.1,
+      backdrop: { top: [0.1453, 0.3017, 0.4528], middle: [0.4384, 0.6560, 0.6673], bottom: [0.9213, 0.7962, 0.5795], horizon: 0.24, glow: { x: 0.23, y: 0.53, radius: 0.3, color: [1, 0.83, 0.58] } },
+    }),
+    lamps: [{ at: [-4.22, 0.43, -2.08], color: [0.23, 0.16, 0.11], reach: 1.8 }], trail: 'f2d36b',
+  },
 };

@@ -31,6 +31,7 @@ export const fr: ChooserTexts = {
     'thesee-et-le-minotaure': 'Suis le fil pour sortir du labyrinthe.',
     momotaro: 'Partage le millet avec trois compagnons.',
     'jack-et-le-haricot': 'Grimpe au haricot de Jack et rapporte trois trésors.',
+    'magicien-d-oz': 'Passe le cyclone et retrouve le Kansas.',
   },
 };
 
@@ -51,6 +52,7 @@ export const en: ChooserTexts = {
     'thesee-et-le-minotaure': 'Follow the thread out of the maze.',
     momotaro: 'Share the millet with three friends.',
     'jack-et-le-haricot': 'Climb Jack’s beanstalk and bring home three treasures.',
+    'magicien-d-oz': 'Ride out the cyclone and get back to Kansas.',
   },
 };
 

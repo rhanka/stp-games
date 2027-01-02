@@ -11,6 +11,7 @@ import { tablePreviews } from './SelectionStage';
 import belle from './parts/belle-au-bois-dormant';
 import hansel from './parts/hansel-et-gretel';
 import jack from './parts/jack-et-le-haricot';
+import oz from './parts/magicien-d-oz';
 import momotaro from './parts/momotaro';
 import theseus from './parts/thesee-et-le-minotaure';
 import island from './parts/ile-au-tresor';
@@ -21,7 +22,7 @@ import odyssey from './parts/odyssee';
 import world from './parts/tour-du-monde';
 import leagues from './parts/vingt-mille-lieues';
 
-const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus, momotaro, jack];
+const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus, momotaro, jack, oz];
 const camera = createPerspectiveCamera(VIEW, { target: [0, -1, 0], distance: 40, pitch: 0.6, fov: 0.47 });
 
 class MeasuredRenderer extends SceneRenderer {
@@ -213,6 +214,7 @@ it.each([
   [9, theseus, ['coast', 'dolphin'], 'ship'],
   [10, momotaro, ['banks', 'night'], 'leftPeach'],
   [11, jack, ['dayHills', 'eveningHills'], 'cow'],
+  [12, oz, ['fieldDay', 'fieldEvening', 'cyclone', 'girlFarm'], 'bumper'],
 ] as const)('omits room figures from table %i and keeps its playfield models', (at, part, outside, fixture) => {
   const renderer = new RecordingRenderer3D({ reducedMotion: true });
   const still = vi.spyOn(renderer, 'still').mockImplementation(() => {});

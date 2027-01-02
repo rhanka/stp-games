@@ -21,6 +21,7 @@ export const fr: ShowTexts = {
     'thesee-et-le-minotaure': 'Plusieurs billes dans le dédale !',
     momotaro: 'Les billes voyagent ensemble !',
     'jack-et-le-haricot': 'Les billes grimpent ensemble !',
+    'magicien-d-oz': 'Les billes suivent la route !',
   },
   final: {
     'ile-au-tresor': 'Le partage du trésor',
@@ -35,6 +36,7 @@ export const fr: ShowTexts = {
     'thesee-et-le-minotaure': 'La voile au large',
     momotaro: 'Le retour de Momotarō',
     'jack-et-le-haricot': 'Au pied du haricot',
+    'magicien-d-oz': 'Les champs du Kansas',
   },
   commonFinal: 'Le grand final',
 };
@@ -53,6 +55,7 @@ export const en: ShowTexts = {
     'thesee-et-le-minotaure': 'More balls in the maze!',
     momotaro: 'The balls travel together!',
     'jack-et-le-haricot': 'The balls climb together!',
+    'magicien-d-oz': 'The balls follow the road!',
   },
   final: {
     'ile-au-tresor': 'Sharing the treasure',
@@ -67,6 +70,7 @@ export const en: ShowTexts = {
     'thesee-et-le-minotaure': 'Out to sea',
     momotaro: 'Momotarō comes home',
     'jack-et-le-haricot': 'At the foot of the stalk',
+    'magicien-d-oz': 'The fields of Kansas',
   },
   commonFinal: 'The grand finale',
 };

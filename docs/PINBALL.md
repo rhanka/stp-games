@@ -1406,6 +1406,37 @@ classic adult median was 88 seconds, with 95% told. The validator found no stopp
 balls. Its rain test released 22,797 balls across the four story states and all
 returned to the flippers.
 
+### 10.16 Les Souliers d’argent · The Silver Shoes
+
+<img src="design/pinball/plans/magicien-d-oz.svg" width="270" align="right" alt="Plan of The Silver Shoes pinball table">
+
+The cyclone pushes the ball away from three marked centres. Cross all three
+to reach the road. Hit the left silver-shoe target, then climb the yellow
+ramp in still air. The same fields now pull the ball toward the centres.
+Meet the scarecrow on the right, the tin woodman in the middle, then the
+lion on the left. Shoot up the right lane and catch the ball at the cottage
+in either order. The catch holds the ball briefly, then sends it right and
+down toward the flippers. The story closes with three heel clicks, and the
+pinball round continues.
+
+The cottage stays fixed behind the arch. Dorothy and Toto watch the cyclone,
+set out along the brick road and meet the three companions. The city rises
+along the horizon before the prairie returns. On the playfield, the field
+chevrons point out for the cyclone and in for the companions. The click
+sequence changes three green strips to wheat. The table has day and evening
+lighting and uses the existing pinball music fallback.
+
+**Source.** L. Frank Baum, *The Wonderful Wizard of Oz*, 1900, chapters I–VI
+and XXIII–XXIV. The title comparison, sources and trademark status are
+in the design notes. [Design notes](design/pinball-oz.md)
+
+The reference robots played 96 seeds per player and level. The classic child
+told 68% of the stories and took 108 seconds at the median. The classic adult
+told 94% and took 94 seconds. Across all three levels, 68,868 grid drops
+returned to the flippers. All 21 pull strengths left the launcher in every
+chapter at every level. The live robot tests found no side losses in their
+sample.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
@@ -1426,5 +1457,7 @@ come from our own data, and the lower third is ours too, since it has no outer l
 | Hansel & Gretel | Grimm Tales digital anthology (partial search) | two stacked door-to-hole locks, parting wafer roof leaves, white duck two-crossing finish; no oven, no harm |
 | Sleeping Beauty | Grimm Tales digital anthology (partial search) | two angled one-way rose gates hiding uphill lanes, rose-by-rose briar hedge, sleeping court spots, tower climb awakening; no dragon, no kiss, no harm |
 | Theseus & the Minotaur | none found (no new search made) | floor marks passed in order along two diagonals, a thread that the ball lays down and winds up, a maze of terraces where a figure walks as far as the ball; no fight |
+
+| The Silver Shoes | [Jersey Jack Pinball’s Wizard of Oz](https://jerseyjackpinball.com/collections/classic-pinball-machines) uses a spinning house and witch effects | a stationary cottage and three field centres whose direction reverses along with the shot order |
 
 If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.
