@@ -127,10 +127,10 @@ export function square(add: Parameters<NonNullable<Sites['banks']>>[0], islands:
         box(stone,width/2,.2,0,width,.48,.42,'ufb');
         box(pale,width/2,.47,0,width,.09,.56,'ufb');
         for(const v of [.56,1.87]) box(iron,width/2,v,0,width,.075,.08,'ufb');
-        const n=Math.ceil(width/(hedges ? [.9,.72,.44,.25] : [.63,.54,.3,.17])[site.detail]);
+        const n=Math.ceil(width/(hedges ? [1.2,.87,.56,.37] : [.63,.54,.3,.17])[site.detail]);
         row(n,width,(t,k)=>{
           box(iron,width/2+t,1.22,0,k%12?.049:.107,1.57,.06,'fb');
-          if (site.detail===3) box(hedges ? iron : gilt,width/2+t,2.03,0,.071,.13,.071,'fb');
+          if (site.detail===3 && !hedges) box(gilt,width/2+t,2.03,0,.071,.13,.071,'fb');
         });
         if (hedges ? (i===1 && j===0 || i===line.length-1 && j===count-1) : w>24 && (j===0 || j===count-1)) {
           const u=j===0?0:width;

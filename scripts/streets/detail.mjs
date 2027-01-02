@@ -177,6 +177,7 @@ export function compile(dir) {
       const reach = near.street==='Place Charles de Gaulle' ? 89 : near.street==='Place Vendôme' ? 80 :
         id==='opera' && near.street!=="Place de l'Opéra" && !face && !additions ? 22 : 55;
       const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad && near.metres<reach) +
+        (result.values.stoneRail && near.metres>53 ? 524288 : 0) +
         features.reduce((v,key,i)=>v+(result.values[key] ? 16 << i : 0),0);
       const drawing=[edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys];
       if (additions?.fronts) {
