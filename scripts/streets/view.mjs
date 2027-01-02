@@ -1,15 +1,52 @@
-// Offline driver studies use the production part, ordinary cache and WebGL renderer.
+// Offline driver studies use the production street builder, cache and WebGL renderer.
 import { SceneRenderer } from '../../src/gl3d/renderer';
+import { MODEL_FLOATS } from '../../src/cities/engine';
+import { Mason } from '../../src/cities/mason';
 import { orbit,perspective } from '../../src/gl3d/matrix';
 import { testTheme } from '../../src/core/testing';
-import { buildTrack, placeAt } from '../../src/games/degringolade/track';
+import { buildTrack, placeAt, sideAt } from '../../src/games/degringolade/track';
 import { createWorld } from '../../src/games/degringolade/world';
-import part from 'review-part';
+import { streets } from '../../src/games/degringolade/parts/streets/part';
+import { assemble,unpack } from '../../src/games/degringolade/parts/streets/layout';
+import { building,neighbours } from '../../src/games/degringolade/parts/streets/building';
+import { id, sections } from 'review-data';
 
-const track=buildTrack(part.circuit);
-export const length=track.length;
-const width=412,height=915;
-const world=createWorld(part,track);
+const packet=assemble(sections);
+
+// Compare the actual browser vertex buffers, including the canvas atlas.
+// Only the two UV coordinates on ordinary envelopes may differ.
+export function compare(){
+  const {houses}=unpack(packet),tops=neighbours(houses,houses.map(()=>0));
+  let changed=0,documented=0;
+  for(const house of houses){
+    if(house.fronts)documented+=house.fronts.length;
+    const model=mode=>{
+      const m=new Mason();
+      building({m,detail:3},house,0,tops,0,mode);
+      return m.model();
+    };
+    const a=model('A'),b=model('B');
+    if(a.indices.length!==b.indices.length||a.indices.some((n,i)=>n!==b.indices[i]))throw Error('changed topology');
+    const left=new Uint32Array(a.vertices.buffer),right=new Uint32Array(b.vertices.buffer);
+    if(left.length!==right.length)throw Error('changed vertex count');
+    let alternate=false;
+    for(let i=0;i<left.length;i++)if(left[i]!==right[i]){
+      if(!house.ordinary||house.fronts||i%MODEL_FLOATS!==8)throw Error('changed survey or geometry');
+      alternate=true;
+    }
+    if(alternate)changed++;
+  }
+  if(!changed||!documented)throw Error('missing façade treatment');
+  return {documented,changed};
+}
+const setup=mode=>{
+  const part=streets('paris-'+id,packet,mode);
+  const track=buildTrack(part.circuit);
+  return {track,world:createWorld(part,track)};
+};
+const modes={A:setup('A'),B:setup('B')};
+export const length=modes.A.track.length;
+const width=480,height=640;
 const canvas=document.createElement('canvas');
 canvas.width=width;
 canvas.height=height;
@@ -17,18 +54,34 @@ const gl=canvas.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true,anti
 gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 const renderer=new SceneRenderer(gl,{view:{width,height},theme:testTheme,reducedMotion:false,level:'high'});
 
-export function draw(s,d=0,yaw=0) {
-  const {x,y,z,wayX,wayZ}=placeAt({},track,s,d);
+// Turn the driver's head towards a mapped landmark without shifting the eye.
+export function approaches([x,z]){
+  const track=modes.A.track;
+  const distance=s=>Math.hypot(track.x[s]-x,track.z[s]-z);
+  let nearest=0;
+  for(let i=1;i<length;i++)if(distance(i)<distance(nearest))nearest=i;
+  return [-65,0,65].map(delta=>(nearest+delta+length)%length);
+}
+
+export function draw(s,d=0,yaw=0,mode='B',landmark) {
+  const {world,track}=modes[mode];
+  if(Math.abs(d)>sideAt(track,s,Math.sign(d))-1.45)throw Error('camera outside race band at '+s);
+  const {x,y,z}=placeAt({},track,s,d);
   const view=new Float32Array(16),projection=new Float32Array(16);
-  const heading=Math.atan2(wayX,-wayZ)+yaw*Math.PI/180;
-  orbit(view,x,y+1.12,z,-heading,-.024,0);
-  perspective(projection,1.38,width/height,.18,1600);
-  const look={mood:world.mood,set:'review',whole:true,background:[.69,.82,.94,1],shadows:1,
-    stage:{min:[x-46,y-8,z-46],max:[x+46,y+32,z+46]}};
+  // Look through the next junction. The eye stays exactly on its station.
+  const goal=placeAt({},track,s+17);
+  const [u,v]=landmark?.at??[goal.x,goal.z];
+  const heading=Math.atan2(u-x,z-v)+yaw*Math.PI/180;
+  const distance=Math.hypot(u-x,v-z);
+  const pitch=landmark?-.47*Math.atan2(landmark.height,distance):-.055-Math.atan2(goal.y-y,distance);
+  orbit(view,x,y+1.4,z,-heading,pitch,0);
+  perspective(projection,1.34,width/height,.2,1600);
+  const look={mood:world.mood,set:mode,whole:true,background:[.69,.82,.94,1],shadows:1,
+    stage:{min:[x-43,y-9,z-43],max:[x+43,y+32,z+43]}};
   const camera={views:[{area:{x:0,y:0,width,height},view,projection}]};
-  for(let i=0;i<14;i++)renderer.record(scene=>{
+  for(let i=0;i<18;i++)renderer.record(scene=>{
     scene.begin(camera,look);
-    world.draw(scene,{x,z,lookX:Math.sin(heading),lookZ:-Math.cos(heading),wide:.42},s,true);
+    world.draw(scene,{x,z,lookX:Math.sin(heading),lookZ:-Math.cos(heading),wide:.67},s,true);
   },testTheme,false);
   renderer.draw(width,height,50,{left:0,top:0,scale:1});
   if(gl.getError())throw Error('WebGL '+s);
@@ -36,9 +89,12 @@ export function draw(s,d=0,yaw=0) {
   out.width=width;out.height=height;
   const g=out.getContext('2d');
   g.drawImage(canvas,0,0);
-  g.fillStyle='#10222dda';g.fillRect(0,height-25,width,25);
+  g.fillStyle='#10222df0';g.fillRect(0,height-28,width,28);
   g.fillStyle='white';g.font='12px sans-serif';
-  g.fillText('© les contributeurs d’OpenStreetMap · ODbL 1.0',10,height-9);
-  g.textAlign='right';g.fillText(s+' m',width-10,height-9);
-  return out.toDataURL('image/jpeg',.95);
+  g.fillText('© les contributeurs d’OpenStreetMap · ODbL 1.0',9,height-10);
+  g.textAlign='right';g.fillText(s+' m',width-10,height-10);
+  const label=mode==='A'?'A · Volumes':'B · Fenêtres types, non relevées';
+  g.fillStyle='#10222ddd';g.fillRect(10,10,g.measureText(label).width+22,28);
+  g.fillStyle='white';g.textAlign='left';g.fillText(label,21,28);
+  return {jpg:out.toDataURL('image/jpeg',.94),webp:out.toDataURL('image/webp',.83),x,y,z,heading,pitch,s,mode};
 }
