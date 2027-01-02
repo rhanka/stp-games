@@ -126,25 +126,7 @@
 .kart-map svg { display: block; position: absolute; width: 100%; }
 .kart-landmarks { height: 82%; inset: 0; }
 .kart-route { height: 64%; bottom: 1%; }
-.kart-marker-plane {
-  position: absolute;
-  inset: 35% 0 1%;
-  transform-origin: 0 0;
-  visibility: hidden;
-}
-
-.kart-marker-moving {
-  position: absolute;
-  top: -7px;
-  left: -7px;
-  width: 14px;
-  height: 14px;
-  transform-origin: 7px 7px;
-  will-change: transform;
-}
-
-.kart-map[data-moving] .kart-marker-plane { visibility: visible; }
-.kart-map[data-moving] .kart-marker-rest { visibility: hidden; }
+.kart-marker { will-change: transform; pointer-events: none; }
 
 .kart-selection[data-step="summary"] { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .kart-summary-info {
@@ -248,7 +230,6 @@
   .kart-selection[data-step="race"] .kart-landmarks { height: 130%; inset-block-start: -16%; }
   .kart-selection[data-step="race"] .kart-map-sun { ry: 20px; }
   .kart-selection[data-step="race"] .kart-route { height: 93%; width: 65%; inset-inline-end: 2%; }
-  .kart-selection[data-step="race"] .kart-marker-plane { inset: 6% auto 1%; inset-inline-end: 2%; width: 65%; }
   .kart-selection[data-step="race"] .carousel .kart-selection-info {
     position: static;
     inline-size: auto;

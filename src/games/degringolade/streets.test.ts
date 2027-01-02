@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createCity, SHARE } from '../../cities/city';
 import { cap, Mason } from '../../cities/mason';
 import { advance, createRecordingRenderer, createTestContext, testTheme } from '../../core/testing';
@@ -6,8 +6,10 @@ import { createPerspectiveCamera } from '../../gl3d/camera';
 import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
 import { sceneStats } from '../../gl3d/testing';
 import game from './index';
-import { dial } from './dial';
-import { reviewParts } from './preview';
+import { dial } from './parts/streets/dial';
+import { ETOILE, etoile, reviewParts, typicalWindows } from './preview';
+import { en, fr } from './texts';
+import * as memory from './memory';
 import { courses as facadeCourses } from './parts/streets/building';
 import { course } from './parts/streets/course';
 import type { Site } from '../../cities/street';
@@ -29,10 +31,15 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   for (const id of reviewParts) expect(choices).not.toContain(id);
   expect(courses.map(p => buildTrack(p.circuit).length)).toEqual([2076, 2260, 2644, 1391, 2789]);
   for (const { circuit } of courses) {
-    expect(reviewParts).toContain(circuit.id);
+    expect(reviewParts.includes(circuit.id)).toBe(circuit.id !== ETOILE || !etoile);
     expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
   }
-  expect(choices).not.toContain(circuit.id);
+  expect(choices).toEqual(['paris', 'plage', 'jungle', 'col', ...(etoile ? [ETOILE] : [])]);
+  expect(game.meta.credits?.map(c => c.href)).toEqual(etoile ? [
+    'https://www.openstreetmap.org/copyright',
+    'https://raw.githubusercontent.com/stp-platform/stp-games/main/scripts/streets/etoile.json',
+    'https://github.com/stp-platform/stp-games/blob/main/scripts/streets/ETOILE.md',
+  ] : undefined);
   expect(choices).toContain('paris');
   const parts = game.meta.parts!;
   const looks = game.meta.options!.find(o => o.id === parts.variants!.option)!;
@@ -40,13 +47,35 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(looks.when).toEqual({ option: parts.option, value: parts.variants!.parent });
   expect(looks.choices.map(c => c.value)).toEqual([parts.variants!.parent, ...parts.variants!.only]);
   expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...reviewParts]);
-  expect(reviewParts).toContain(circuit.id);
+  expect(parts.only!.filter(id => id === circuit.id)).toEqual([ETOILE]);
+  expect(typicalWindows(ETOILE)).toBe(true);
+  expect(part.theme.id).toBe('streetsB');
+  expect(fr.streets.timing).toMatch(/Sans record/);
+  expect(en.streets.timing).toMatch(/No saved time/);
   expect(game.meta.parts?.variants?.only).toContain('paris1900');
   expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
   expect(track.length).toBe(2076);
   expect(track.circuit.ramps).toHaveLength(0);
   expect(track.boxes.length).toBeGreaterThan(1);
   expect(part.place.credit).toContain('OpenStreetMap');
+});
+
+it('finishes Étoile without reading a best, building a ghost or writing a record', () => {
+  const read = vi.spyOn(memory, 'bestOf');
+  const write = vi.spyOn(memory, 'saveBest');
+  const trace = vi.spyOn(memory, 'createTrace');
+  const ctx = createTestContext({ seed: 7, meta: game.meta });
+  const race = game.create({ ...ctx, options: { ...ctx.options, circuit: ETOILE, tours: '1' }, part });
+  try {
+    advance(race, 180);
+    expect(race.outcome.value?.message).toMatch(/Tu finis/);
+    expect(read).not.toHaveBeenCalled();
+    expect(trace).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    race.dispose?.();
+    vi.restoreAllMocks();
+  }
 });
 
 it('keeps an incomplete survey off the grid and reuses the assembled course on a rematch', async () => {

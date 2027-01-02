@@ -9,14 +9,13 @@ import { box } from './box';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
-import { dial } from './dial';
 import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawSocks, drawThumb, drawWarning, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import type { Course } from './parts/streets/course';
-import { preview, reviewParts } from './preview';
+import { circuits, etoile, preview, reviewParts } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -45,6 +44,11 @@ const meta: GameMeta = {
     ...(Object.keys(texts.karts) as KartId[]).map(id => `${texts.karts[id]}. ${texts.handling[id]}`),
     `Paris. ${texts.credit}`,
   ],
+  credits: etoile ? [
+    { text: texts.streets.credit, href: 'https://www.openstreetmap.org/copyright' },
+    { text: texts.streets.data, href: 'https://raw.githubusercontent.com/stp-platform/stp-games/main/scripts/streets/etoile.json' },
+    { text: texts.streets.sources, href: 'https://github.com/stp-platform/stp-games/blob/main/scripts/streets/ETOILE.md' },
+  ] : undefined,
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -53,14 +57,14 @@ const meta: GameMeta = {
   energy: 'lively',
   parts: {
     option: 'circuit', first: 'paris',
-    // File inventory includes the review parts. Only a review link adds a choice.
-    only: [...Object.keys(texts.circuits), 'cartoon', 'paris1900', ...reviewParts],
+    // Inventory includes every section. Only offered courses enter the carousel.
+    only: [...circuits, 'cartoon', 'paris1900', ...reviewParts],
     variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] },
   },
   tutorial: createSteps(texts),
   options: [
     { id: 'mode', label: texts.sprint.mode, choices: choicesOf(texts.sprint.modes), default: 'classic' },
-    { id: 'circuit', remember: true, label: texts.options.circuit, choices: [...choicesOf(texts.circuits), ...(preview ? [preview] : [])], default: 'paris' },
+    { id: 'circuit', remember: true, label: texts.options.circuit, choices: [...circuits.map(value => ({ value, label: texts.circuits[value] })), ...(preview ? [preview] : [])], default: 'paris' },
     { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris', when: { option: 'circuit', value: 'paris' } },
     { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
@@ -136,7 +140,7 @@ function create(ctx: GameContext): GameInstance {
   // Who keeps what is offered writes nothing. A lesson is not a choice.
   if (!streets && !sprint && ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
   const mine = race.karts[seat];
-  const map = streets && dial(track, streets.turns, race, seat, splits);
+  const map = streets?.dial(track, streets.turns, race, seat, splits);
   if (lesson !== undefined) {
     // On the road at once, with the others around.
     race.time = 5;
@@ -149,7 +153,7 @@ function create(ctx: GameContext): GameInstance {
   }
   // The race of the best time, seen again beside this one.
   const best = !streets && !sprint && lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
-  const trace = createTrace();
+  const trace = !streets && !sprint ? createTrace() : undefined;
   let ghost: ReturnType<NonNullable<typeof LATER.ghost>> | undefined;
   let steered = 0;
   let praise = '';
@@ -326,7 +330,7 @@ function create(ctx: GameContext): GameInstance {
       step(race, commands, track);
       if (streets && splits.length < mine.lapsDone) splits.push(race.time);
       if (steered > 0.35 && long <= 0.35) ctx.did?.('steer');
-      if (!streets && !sprint && race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
+      if (race.time >= 0 && mine.finish === null) trace?.step(race.time, mine);
       tell();
       const racing = mine.finish === null && race.time > CREDITED;
       wheel.shown.slide = racing && (wheel.touched || lesson !== undefined);
@@ -356,7 +360,7 @@ function create(ctx: GameContext): GameInstance {
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         if (sprint) return conclude();
         if (streets) praise = splits.map((t, i) => texts.seconds(t - (splits[i - 1] ?? 0))).join(' · ');
-        else if (lesson === undefined) {
+        else if (trace && lesson === undefined) {
           const record = !best || mine.finish < best.time;
           praise = record ? texts.record(helped) : texts.best(texts.seconds(best.time), helped);
           if (record) saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text }, race.laps, list);
