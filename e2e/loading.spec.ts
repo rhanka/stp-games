@@ -18,7 +18,8 @@ async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
   return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
-const racingFr = /C’est parti\s*!|Glisse pour tourner|Les flèches pour tourner/;
+// Hints that only a running race shows: a slow runner may already be past the first one.
+const racingFr = /C’est parti\s*!|Glisse pour tourner|Les flèches pour tourner|Garde le pouce posé : tu files|Tiens Espace : tu files/;
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
