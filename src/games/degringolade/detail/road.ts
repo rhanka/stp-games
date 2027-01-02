@@ -91,16 +91,19 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   if (!ring && paving !== 'square' && detail) {
     for (let j = 1; j < lanes; j++) {
       const u = left + j * lane;
-      if (opera && j===2) {
-        slab(stripe,u-.067,u+.067,.012);
-        if (offset<445 && offset+length>423) {
-          const from=Math.max(0,423-offset), to=Math.min(length,445-offset);
-          const point=(s: number,d: number)=>at(s,u+(445-offset-s)*.073+d,.014);
+      if ((opera && j===2) || (gallery && j===1)) {
+        // Two converging strokes at the Opéra refuge and at the end
+        // of Castiglione. The latter is offset towards the gallery.
+        const axis = gallery ? u + 1.17 : u;
+        const fork = gallery ? 1473 : 445, spread = gallery ? .054 : .073;
+        slab(stripe,axis-.067,axis+.067,.012);
+        if (offset<fork && offset+length>fork-22) {
+          const from=Math.max(0,fork-22-offset), to=Math.min(length,fork-offset);
+          const point=(s: number,d: number)=>at(s,axis+(fork-offset-s)*spread+d,.014);
           m.face(stripe,up,point(from,0),point(from,.13),point(to,.13),point(to,0));
         }
       }
-      else if (gallery && j===1) slab(stripe,u-.08,u+.08,.014);
-      else if (!paix) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
+      else if (!paix && !gallery) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
         if (offCrossing(s,t)) slab(stripe, u-.081, u+.081, .014, s,t);
       });
     }

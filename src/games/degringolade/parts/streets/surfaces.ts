@@ -120,7 +120,7 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
     for (let i = -3; i < rows + 4; i++) for (let j = -1; j < columns + 1; j++) {
       const u = dx * i, z = dz * (j + .5 * (i & 1));
       const x = u + curl(z), y = u + curl(z + dz);
-      const tone = 158 + Math.floor(random() * 77), cold = random() < .28 ? 9 : -4;
+      const tone = 171 + Math.floor(random() * 51), cold = random() < .28 ? 7 : -3;
       g.fillStyle = 'rgb(' + (tone - cold) + ',' + tone + ',' + (tone + cold) + ')';
       g.beginPath();
       g.moveTo(x + .31, z + .2);
@@ -129,10 +129,10 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
       g.lineTo(y + .26, z + dz - .22);
       g.closePath();
       g.fill();
-      g.strokeStyle = '#3b393780';
+      g.strokeStyle = '#3b39375c';
       g.lineWidth = .39;
       g.stroke();
-      g.strokeStyle = '#ffffefad';
+      g.strokeStyle = '#ffffef87';
       g.lineWidth = .48;
       g.beginPath();
       g.moveTo(x + dx - .72, z + .62);
