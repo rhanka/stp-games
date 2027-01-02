@@ -7,6 +7,8 @@ import { materialIndex } from '../../../gl3d/materials';
 import { type Model, MODEL_FLOATS } from '../../../gl3d/scene';
 
 export const JOINTS = 22;
+// -4 is the atlas cutout page. A rider carries joint indices and a weight instead of UVs.
+export const RIDER_PAGE = -6;
 export const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
 const STRIDE = 15;
 const MATRIX = JOINTS * 12;
@@ -211,7 +213,7 @@ export function parseCar(buffer: ArrayBuffer): Rig {
     shorts[v * 2 + 16] = half(data.getUint8(offset + 13));
     shorts[v * 2 + 17] = half(data.getUint8(offset + 14) / 255);
     shorts[v * 2 + 18] = half(data.getUint8(offset + 12));
-    shorts[v * 2 + 19] = half(-4);
+    shorts[v * 2 + 19] = half(RIDER_PAGE);
   }
   const indices = new Uint32Array(elements);
   for (let i = 0; i < elements; i++, offset += 2) indices[i] = data.getUint16(offset, true);

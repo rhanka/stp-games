@@ -5,6 +5,7 @@ import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
 import type { Quality } from '../../../gl3d/quality';
 import { RunMeter } from './runQuality';
+import { RIDER_PAGE } from './rig';
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
@@ -80,7 +81,7 @@ export class RunRenderer extends SteppedRenderer {
   protected runShaders(vertex: string, fragment: string): [string, string] {
     // Replace the adjacent-joint skinning for cars with the studio rig’s two arbitrary joints.
     vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)\s*\{[^}]*\}/, `
-  if (vUV.z == -4.0) {
+  if (vUV.z == float(${RIDER_PAGE})) {
     mat3x4 m = joints[int(within.z)];
     m += (joints[int(within.x)] - m) * within.y;
     p = vec4(p, 1.0) * m;
