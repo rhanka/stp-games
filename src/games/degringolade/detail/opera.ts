@@ -267,20 +267,9 @@ function equestrian(site: Site, y: number) {
 
 export default (base: Sites): Sites => ({
   ...base,
-  furniture(site, kind, [x, z], y) {
-    if (kind !== 1 || site.detail < 2 || Math.hypot(x + 188, z + 163.8) > 123) return;
-    const f = frame(site, x, y, z, 33.4);
-    for (const k of sides) {
-      f.bar(iron, 0, 4.29, 0, k * .68, 4.77, 0, .12);
-      f.bar(iron, k * .68, 4.77, 0, k * .87, 5.3, 0, .095);
-      const p = f.at(k * .87, 5.28);
-      site.m.turn(warm, p, [[.16, 0], [.27, .51]], 5);
-      site.m.turn(iron, p, [[.33, .51], [.32, .61], [.05, .77], [0, .91]], 5);
-      for (const s of sides) f.bar(iron, k * .87 + .16 * s, 5.28, 0, k * .87 + .27 * s, 5.8, 0, .045);
-    }
-  },
   sites: [
-    ...base.sites.map((mark, i): Sites['sites'][number] => ({ ...mark, detailedTo: [183, 91, 108][i],
+    ...base.sites.map((mark, i): Sites['sites'][number] => ({ ...mark, detailedTo: [155, 91, 99][i],
+      reach: i===0 ? 675 : i===1 ? 427 : mark.reach,
       draw(site, y, parts, rings, fronts) {
         if (i === 2) return vendome(site, y);
         mark.draw(site, y, parts, rings, fronts);
@@ -288,7 +277,7 @@ export default (base: Sites): Sites => ({
         else column(site, y);
       },
     })),
-    { at: [29.9, 275.35], reach: 286, detailedTo: 126, draw: marsan },
+    { at: [29.9, 275.35], reach: 391, detailedTo: 126, draw: marsan },
     { at: [13.69, 235.74], reach: 184, detailedTo: 84, draw: equestrian },
   ],
 });

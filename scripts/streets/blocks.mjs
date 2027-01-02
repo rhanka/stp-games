@@ -121,7 +121,9 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
       seen.forEach((wall,i) => {
         // Once a foreground district has gone, the same mapped street
         // wall behind it keeps a distant avenue from ending in the sky.
-        if (!wall.b.placed || near[i] > 135) {
+        // At the mouth of a square the opposite approach may own the
+        // nearest facade. It can fall outside the six active districts.
+        if (!wall.b.placed || near[i] > 36) {
           wall.hits++;
           wall.visible |= mask;
         }
@@ -129,7 +131,7 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
     }
     travelled += length;
   }
-  const selected = walls.filter(w => w.hits >= 2 && w.span >= 1.5 && !w.b.parts);
+  const selected = walls.filter(w => w.hits && w.span >= .65 && !w.b.parts);
   const rows = selected.map(({b,a,c,y,hits,visible}) => {
     const simple = !!(edits.buildings?.[b.id]?.plain || b.recent || b.protected || b.plain === true ||
       /recent|postwar|reconstruct|raised/i.test(b.plain || ''));

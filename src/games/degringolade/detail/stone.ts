@@ -126,7 +126,9 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     const next = !j && twoStoreys ? 2 : j + 1;
     const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[next] - bottom;
     const pieces = retail ? divide(span, shop) : axes;
-    const deep = detail >= 2 && (j < (close ? 3 : 1) || measured && (close || j < 2));
+    // On a phone the first two storeys and shopfronts occupy the whole
+    // close view. Keep the upper glazing, cornices and balconies at range.
+    const deep = detail >= 2 && (j < (close ? 3 : 1) || measured && (j < 2 || close && !finish));
     const darkShop = retail && !!(flags & 65536);
     const gallery = !j && deep && !!(flags & 1024) && !!(flags & 1);
     const face = gallery ? 1.24 : deep ? (finish && !j ? .31 : .235) : .063;
