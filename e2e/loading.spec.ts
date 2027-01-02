@@ -209,9 +209,10 @@ test.describe('without a worker', () => {
     await page.goto('./#/');
     await expect(page.locator('.g-row[aria-busy]')).toHaveCount(0);
     await expect(driver.card).toHaveCount(0);
-    const kept = page.locator('.kept');
+    const summary = page.getByText('Jeux sur cet appareil', { exact: true });
+    const kept = page.locator('details.kept').filter({ has: summary });
     await settled(page);
-    await kept.getByText('Jeux sur cet appareil').tap();
+    await summary.tap();
     await expect(kept).toHaveJSProperty('open', true);
     const remove = kept.getByRole('button', { name: 'Retirer Par les cornes' });
     await expect(remove).toBeVisible();
