@@ -8,7 +8,7 @@ const empty = () => {};
 
 /** Shared models in metres. The model origin is on the walk, x parallel
  * to the kerb. A group of identical objects costs one instanced call. */
-function casting(kind: number) {
+function casting(kind: number, distant = false) {
   const m = new Mason();
   m.use('satin');
   const box = (colour: Paint, x: number, y: number, z: number, w: number, h: number, d: number, sides?: string) =>
@@ -91,6 +91,15 @@ function casting(kind: number) {
     box(enamel,-.57,.77,0,.41,.047,.18);
   } else if (kind === 19) {
     // Two woven chairs on either side of a round brass-edged table.
+    if (distant) {
+      box(chalk,0,.74,0,.59,.08,.59,'ufblr');
+      box(metal,0,.35,0,.09,.7,.09,'fb');
+      for (const s of [-1,1]) {
+        box(bronze,s*.59,.25,0,.32,.43,.35,'flrb');
+        box(hex(0xb4593b),s*.78,.67,0,.067,.51,.43,'fblr');
+      }
+      return m.model();
+    }
     m.turn(i=>i<2?metal:i===2?brass:chalk,[0,0,0],[[.23,0],[.046,.13],[.046,.71],[.345,.75],[0,.78]],7);
     for (const s of [-1,1]) {
       const x=.59*s;
@@ -135,6 +144,11 @@ function casting(kind: number) {
       for (const s of [-1,1]) m.bar(metal,[k*.79+s*.18,5.17,0],[k*.79+s*.29,5.74,0],.04);
     }
   } else if (kind === 24) {
+    if (distant) {
+      box(chalk,0,.22,0,.206,.382,.206,'ufblr');
+      box(metal,0,.042,0,.23,.106,.23,'fblr');
+      return m.model();
+    }
     m.turn(i=>i===0 ? metal : i===1 ? hex(0x9a9891) : chalk,
       [0,0,0],[[.14,-.026],[.12,.065],[.109,.405],[0,.413]],6);
   } else if (kind===34 || kind===35) {
@@ -143,6 +157,12 @@ function casting(kind: number) {
     const tall = kind===34, jacket=hex(tall ? 0xa35136 : 0xe2caa1);
     const trousers=hex(tall ? 0x273a4a : 0x42576c), h=tall ? 1.48 : 1.37;
     m.use('matte');
+    if (distant) {
+      for (const s of [-1,1]) box(trousers,s*.099,.41,0,.154,.85,.155,'fblr');
+      box(jacket,0,h-.345,0,.481,.658,.286,'ufblr');
+      box(bronze,0,h+.15,0,.235,.318,.225,'ufblr');
+      return m.model();
+    }
     box(hex(0x69635e),0,.009,0,.52,.012,.35,'u');
     for (const sign of [-1,1]) {
       const x=sign*.114, z=sign*(tall?.039:.083);
@@ -229,9 +249,13 @@ function casting(kind: number) {
     for (const s of [-1,1]) {
       const z = s*.76;
       panel([-1.55,.857,z],[1.22,.857,z],[.61,top,s*.59],[boot,top,s*.59],[0,.2,s]);
-      m.bar(coat,[-.19,.85,z],[-.21,top,s*.59],.087);
+      if (!distant) m.bar(coat,[-.19,.85,z],[-.21,top,s*.59],.087);
       const end = s>0 ? 1.22 : -1.55, rim = s>0 ? .61 : boot;
       panel([end,.857,-.76],[end,.857,.76],[rim,top,.59],[rim,top,-.59],[s,.32,0]);
+      if (distant) {
+        box(s>0 ? glass : hex(0xaa312b),s*1.922,.713,0,.044,.109,1.33,'lr');
+        continue;
+      }
       box(dim(coat,.75),s*1.91,.379,0,.092,.115,1.56,'lrud');
       box(coat,.873,1.013,s*.838,.21,.119,.184,'lrufb');
       for (const k of [-1,1]) {
@@ -268,14 +292,19 @@ export function fixtures(light?: (o: Parameters<Fit>[0][number]) => [kind: numbe
 }
 
 type Fixture = { x: number; y: number; z: number; kind: number; turn: number; dist: number };
+const reducible = new Set([19,24,25,26,30,31,34,35]);
 function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<NonNullable<Sites['fixtures']>> {
   // Take these out of the district builder. They live in the instanced
   // draws alone. Never remove any of the ordinary survey records.
   for (let i=objects.length-1; i>=0; i--) if (objects[i].kind>=15) objects.splice(i,1);
   const kinds = new Set(points.map(p => p.kind));
   const batches = new Map([...kinds].map(kind => {
-    const model = casting(kind);
-    return [kind,{name:'paris-fixture-'+kind, bake:()=>model, cost:model.indices.length/3}];
+    const batch = (far: boolean) => {
+      const model = casting(kind,far);
+      return { name:'paris-fixture-'+kind+(far?'-far':''), bake:()=>model, cost:model.indices.length/3 };
+    };
+    const near = batch(false);
+    return [kind,{near, far:reducible.has(kind) ? batch(true) : near}];
   }));
   const visible: typeof points = [];
   return (r, eye) => {
@@ -295,7 +324,8 @@ function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<
     visible.sort((a,b)=>a.dist-b.dist);
     let room = r.level==='high' ? 2300 : r.level==='medium' ? 1580 : 730;
     for (const p of visible) {
-      const b=batches.get(p.kind)!;
+      const pair=batches.get(p.kind)!;
+      const b=p.dist>32*32 ? pair.far : pair.near;
       if (b.cost>room) continue;
       room-=b.cost;
       r.push();

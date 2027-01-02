@@ -277,6 +277,7 @@ export default (base: Sites): Sites => ({
     if (x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35) return [28,-Math.atan(.49)];
     if (x>0 && x<43 && z< -484 && z> -564) return [32,.276];
     if (Math.hypot(x-52.08,z+507.22)<.5) return [33,.276];
+    return undefined;
   }),
   paving: s => s>1155 && s<1345 ? 'square' : 'plain',
   surface(...args) {
