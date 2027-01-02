@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#112e38">
+<title>Paris à hauteur de kart · Gomme brûlée</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#112e38;--muted:#45616a;--accent:#00665f;--line:#c6d2cd;--paper:#faf9f5}
+body{margin:0;background:#e7ebe8;color:var(--ink);font:16px/1.48 system-ui,sans-serif}
+main{margin:auto;max-width:510px;background:var(--paper);min-height:100vh}
+header{padding:19px 17px;background:var(--ink);color:#fff}
+small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#ffd58c}
+h1,h2{font:normal 29px/1.18 Georgia,serif;margin:5px 0 0}
+h2{font-size:23px}
+article{padding:13px 14px 20px}
+button,select{min-height:48px;min-width:48px;color:inherit;background:transparent;font:600 15px system-ui,sans-serif;cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:5px}
+:focus-visible{outline:3px solid #d07820;outline-offset:2px}
+[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+select{width:100%;background:white;padding:0 10px;font-size:17px}
+nav,#strip,#modes{display:grid;gap:5px;margin-top:9px;grid-auto-flow:column;grid-auto-columns:1fr}
+#strip{margin:0 0 9px}
+#strip button{padding:1px;background:transparent;overflow:hidden;font-size:14px}
+#strip [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+#strip img{display:block;border-radius:4px;width:100%;height:48px;object-fit:cover;object-position:center 52%}
+#strip [aria-pressed=true] img{border:3px solid var(--paper)}
+#note{font-size:14px;color:var(--muted);margin:9px 1px}
+#note b{color:var(--ink)}
+[hidden]{display:none!important}
+figure{margin:0}
+#photo{display:block;width:100%;height:auto;border-radius:6px;background:#d5dee3}
+#caption{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;font-weight:600;font-size:15px;line-height:1.25}
+#station{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
+aside,footer{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+aside p{font-size:15px;margin:8px 0}
+footer{font-size:13px;color:var(--muted)}
+footer p{margin:4px 0 9px}
+summary{cursor:pointer;min-height:48px;line-height:48px;font-weight:600}
+@media(max-width:345px){#strip:has(img){grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}h1{font-size:25px}nav button{font-size:14px}}
+</style>
+<main>
+<header><small>Gomme brûlée · Essai privé</small><h1>Paris à hauteur de kart</h1></header>
+<article>
+<select id="course" aria-label="Circuit"></select>
+<nav aria-label="Présentation">
+<button>Vues</button><button>Plan</button><button>Comparer</button>
+</nav>
+<div id="modes" aria-label="Façades sans photo" hidden><button>A · Volumes</button><button>B · Fenêtres types</button></div>
+<p id="note"></p>
+<div id="strip" aria-label="Positions sur le circuit"></div>
+<figure><img id="photo" alt=""><figcaption id="caption" aria-live="polite"><span id="place"></span><span id="station"></span></figcaption></figure>
+<aside>
+<h2>Ce qui est estimé</h2>
+<p id="details"></p>
+<p>Les tracés et les contours des bâtiments viennent d’OpenStreetMap. Les vues montrent une course sur rues fermées. Les flèches jaunes et les barrières guident les karts. Les matériaux, le marquage au sol et l’aspect des arbres et des réverbères sont simulés.</p>
+<p>Sans photo exploitable, le mode A conserve un mur fermé. En B, le jeu répartit des fenêtres types selon la longueur du mur et le nombre d’étages connu ou estimé. Les façades documentées restent identiques. Les édifices récents restent en volumes simples.</p>
+</aside>
+<footer>
+<p>© les contributeurs d’OpenStreetMap · ODbL 1.0<br>Références visuelles · Wikimedia Commons et Panoramax</p>
+<details><summary>Relief de Montmartre et crédits</summary>
+<p>Profil lissé à partir de Copernicus DEM GLO-30, édition 2021. WorldDEM-30 © DLR e.V. 2010–2014 et © Airbus Defence and Space GmbH 2014–2018, fourni dans le cadre de COPERNICUS par l’Union européenne et l’ESA. Tous droits réservés. Les organismes chargés du programme Copernicus par la loi ou par délégation déclinent toute responsabilité quant à l’utilisation de Copernicus WorldDEM-30.</p></details>
+</footer>
+</article>
+</main>
+<script>
+const circuits=/* DATA */[];
+const byId=id=>document.getElementById(id);
+const course=byId('course'),modes=byId('modes'),strip=byId('strip'),photo=byId('photo');
+const metres=s=>s.toLocaleString('fr-FR')+' m';
+const current=()=>circuits[course.selectedIndex];
+for(const c of circuits)course.add(new Option(c.name+' · '+metres(c.length)));
+let tab=0,index=0,mode=0;
+function mark(group,value){
+  Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+}
+function show(){
+  const c=current(),plan=tab===1,compare=tab===2;
+  const frame=compare?c.pairs[index]:c.views[index];
+  const description=plan?'Plan du circuit':frame.street;
+  const station=metres(plan?c.length:frame.s);
+  byId('place').textContent=description;
+  byId('station').textContent=station;
+  byId('details').textContent=c.note;
+  photo.alt=c.name+' · '+description+' · '+station+(plan?'':compare&&!mode?' · volumes':' · fenêtres types, non relevées');
+  photo.src=plan?c.plan:compare?frame.images[mode]:frame.image;
+  mark(document.querySelector('nav'),tab);
+  mark(modes,mode);
+  mark(strip,index);
+}
+function choose(i){
+  tab=i;index=0;
+  modes.hidden=tab!==2;
+  strip.hidden=tab===1;
+  byId('note').innerHTML=[
+    '<b>B · Fenêtres types, non relevées.</b> Touchez une miniature pour changer de vue.',
+    'Le tracé suit les rues cartographiées. Les distances se mesurent à partir du départ.',
+    'Choisissez un point, puis alternez A et B à cadrage fixe. <b>Les fenêtres types de B ne sont pas relevées.</b>'
+  ][tab];
+  strip.replaceChildren();
+  if(tab!==1)(tab?current().pairs:current().views).forEach((v,i)=>{
+    const button=document.createElement('button');
+    button.setAttribute('aria-label',v.street+' · '+metres(v.s));
+    if(tab===0){
+      const thumb=new Image();
+      thumb.src=v.image;thumb.alt='';button.append(thumb);
+    }else button.textContent=metres(v.s);
+    button.onclick=()=>{index=i;show()};
+    strip.append(button);
+  });
+  show();
+}
+course.onchange=()=>choose(tab);
+Array.from(document.querySelector('nav').children).forEach((b,i)=>b.onclick=()=>choose(i));
+Array.from(modes.children).forEach((b,i)=>b.onclick=()=>{mode=i;show()});
+if(circuits.length)choose(0);
+</script>
+</html>
