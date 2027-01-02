@@ -19,6 +19,7 @@ export function fittings(data, edits, refs, out) {
     return {a,b,start,end:length,turn:Math.atan2(b[1]-a[1],b[0]-a[0])};
   });
   const round=x=>Math.round(x*100)/100;
+  const fixed=[...data.street.lamps,...data.street.furniture];
   const records=[], rows=[];
   for (const f of edits.fittings) {
     assert(f.ref==='mapped' || refs[f.ref], 'Unknown fixture reference '+f.ref);
@@ -36,8 +37,9 @@ export function fittings(data, edits, refs, out) {
       const overlap=probes.some(pt=>mask.some(o=>close(o.box,[...pt,...pt],radius+.15) &&
         (contains(o.b,pt)||o.lines.some(([a,b])=>gap(pt,a,b)<radius+.15))));
       const tree=probes.some(pt=>data.street.trees.some(t=>distance(pt,t.at)<radius+.29));
+      const mapped=probes.some(pt=>fixed.some(t=>distance(pt,t.at)<radius+(t.kind==='bench'?.89:.18)));
       const conflict=probes.some(pt=>records.some(t=>t.keep && distance(pt,t.at)<(radius+t.radius)*.8+(t.kind>=25?1.9:0)));
-      const omit=overlap?'footprint or road':tree?'tree':conflict?'other fixture':undefined;
+      const omit=overlap?'footprint or road':tree?'tree':mapped?'mapped furniture':conflict?'other fixture':undefined;
       records.push({...f,at:p,radius,angle,keep:!omit,omit});
       if (!omit) rows.push([p[0],p[1],f.kind,angle]);
     }

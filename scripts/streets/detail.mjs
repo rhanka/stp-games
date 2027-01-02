@@ -13,7 +13,7 @@ import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layou
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const round = v => Math.round(v * 100) / 100;
-const features = ['upperArch','awning','canopy','medallion','doubleShop','pilasters','gallery','walnut','blue','burgundy','stoneRail','court','darkShop','planters'];
+const features = ['upperArch','awning','canopy','medallion','doubleShop','pilasters','gallery','walnut','blue','burgundy','stoneRail','court','darkShop','planters','blinds'];
 const fields = ['bays','openings','levels','heads','balconies','shop','door','dormers','shutters','chimneys','arches','cornice','iron','statues','roof','materials',...features];
 const origin = (source, key) => source?.[key] ?? 'estimated';
 
@@ -164,7 +164,18 @@ export function compile(dir) {
       const reach = near.street==='Place Charles de Gaulle' ? 89 : near.street==='Place Vendôme' ? 80 : 55;
       const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad && near.metres<reach) +
         features.reduce((v,key,i)=>v+(result.values[key] ? 16 << i : 0),0);
-      drawings.push([edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys]);
+      const drawing=[edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys];
+      if (additions?.fronts) {
+        assert.equal(additions.fronts.length,shop.length,record.id+' store divisions');
+        const fronts=additions.fronts.map(([trim,cover])=>{
+          assert(/^[a-f\d]{6}$/i.test(trim) && (!cover || /^[a-f\d]{6}$/i.test(cover)));
+          return [parseInt(trim,16),cover?parseInt(cover,16):0];
+        });
+        result.values.fronts=additions.fronts;
+        result.source.fronts='estimated';
+        drawing.push(fronts);
+      }
+      drawings.push(drawing);
     }
     for(const f of edit.faces??[]) assert(sheet.faces.some(s=>s.sourceEdges.includes(f.edge)),record.id+' missing edge '+f.edge);
     rows.push(excluded ? null : drawings);

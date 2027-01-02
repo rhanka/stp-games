@@ -11,7 +11,7 @@ import { junctions, road } from './road';
 import { square } from './square';
 import { fixtures } from './fixtures';
 
-type Drawing = [...Front, flags: number, stacks: number];
+type Drawing = [...Front, flags: number, stacks: number, fronts?: number[][]];
 export interface Elevations {
   version: number;
   id: string;
@@ -41,7 +41,7 @@ const divide = (span: number, weights: number[]) => {
  * sill and both jambs meets the stone face. Shade on these planes is baked.
  * Far streets share one atlas with the trees. Never bind a second atlas here. */
 export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: number[]) {
-  const { m } = site, [edge, bays, widths, levels, heads, balconies, shop, door, dormers, flags, stacks] = f;
+  const { m } = site, [edge, bays, widths, levels, heads, balconies, shop, door, dormers, flags, stacks, fronts] = f;
   const ring = b.rings[0], [x, z] = ring[(edge + 1) % ring.length], [a, c] = ring[edge];
   const span = Math.hypot(a - x, c - z), angle = Math.atan2(c - z, a - x);
   const { at, box, bar, out } = frame(site, x, y, z, angle * 180 / Math.PI);
@@ -80,13 +80,19 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     const v = levels[1] * .83;
     if (shop.length) {
       const trim = flags & 1024 ? shadow : joinery;
-      pane(trim,0,span,0,v+.41,.055);
+      if (!fronts) pane(trim,0,span,0,v+.41,.055);
       for (const [i,[a,b]] of divide(span,shop).entries()) {
+        const shade = fronts?.[i][1];
+        if (fronts) pane(hex(fronts[i][0]),a,b,0,v+.41,.055);
         const inset = (b-a) * (flags & 1024 ? .19 : .076);
         pane(i===door ? joinery : white,a+inset,b-inset,.25,v,.084);
         if (i!==door) texture(m,899+i%3*42,722,38,43);
+        if (shade) {
+          m.face(hex(shade),out,at(a,v,.11),at(b,v,.11),at(b,v-.66,1.65),at(a,v-.66,1.65));
+          pane(hex(shade),a,b,v-.96,v-.66,1.65);
+        }
       }
-      if (flags & 32) {
+      if (!fronts && (flags & 32)) {
         m.face(canvas, out, at(0,v,.11), at(span,v,.11), at(span,v-.66,1.65), at(0,v-.66,1.65));
         pane(canvas,0,span,v-.95,v-.66,1.65);
       }
@@ -127,6 +133,8 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     const surround = painted ? joinery : marble;
     const sill = bottom + tall * (retail ? .035 : .15), top = bottom + tall * .84;
     for (const [i, [l, r, u]] of pieces.entries()) {
+      const store = retail ? fronts?.[i] : undefined;
+      const coat = store ? hex(store[0]) : surround;
       const entrance = !j && door === i, blind = !retail && heads[i] === 'a';
       const w = Math.min((r - l) * .89, retail ? (r - l) * .84 : widths[i]);
       if (w < .08 || blind) {
@@ -144,15 +152,20 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
         if (retail) texture(m, 899 + i % 3 * 42, 722, 38, 43);
         else texture(m, 35 + i % 3 * 128, 22 + j % 6 * 128, 56, 85);
       }
+      if ((flags & 262144) && j > 0 && j <= 3) {
+        const d = face + .61;
+        m.face(canvas,out,at(lo,top,face),at(hi,top,face),at(hi,top-.26,d),at(lo,top-.26,d));
+        pane(dim(canvas,.73),lo,hi,top-.4,top-.26,d);
+      }
       if (!deep) continue;
-      pane(surround, l, lo, bottom, bottom + tall, face);
-      pane(surround, hi, r, bottom, bottom + tall, face);
-      pane(surround, lo, hi, bottom, foot, face);
+      pane(coat, l, lo, bottom, bottom + tall, face);
+      pane(coat, hi, r, bottom, bottom + tall, face);
+      pane(coat, lo, hi, bottom, foot, face);
       const spring = top - bow;
       for (const side of sides) {
         const t = u + side * w / 2;
         const normal: V = [-side * Math.cos(angle), 0, -side * Math.sin(angle)];
-        m.face(painted ? dim(surround,.57) : side > 0 ? shadow : dim(marble, .73), normal, at(t, foot, .036), at(t, foot, face), at(t, spring, face), at(t, spring, .036));
+        m.face(painted ? dim(coat,.57) : side > 0 ? shadow : dim(marble, .73), normal, at(t, foot, .036), at(t, foot, face), at(t, spring, face), at(t, spring, .036));
         if (close && j < 4 && !gallery) {
           if (flags & 2 && j) {
             box(dim(white, .89), t + side * .21, (foot + top) / 2, .28, .37, top - foot, .08, 'lrf');
@@ -161,14 +174,14 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
               pane(shadow, t + side * .21 - .17, t + side * .21 + .17, v, v + .027, .33);
             }
           }
-          else pane(painted ? dim(joinery,1.37) : light, t - .058, t + .058, foot, spring, face+.024);
+          else pane(painted ? dim(coat,1.37) : light, t - .058, t + .058, foot, spring, face+.024);
         }
       }
       const n = arch ? 8 : 1;
       const curve = (k: number) => [u - Math.cos(k * Math.PI / n) * w / 2, spring + bow * Math.sin(k * Math.PI / n)];
       for (let k = 0; k < n; k++) {
         const [p, left] = curve(k), [q, right] = curve(k + 1);
-        m.face(surround, out, at(p, left, face), at(q, right, face), at(q, bottom + tall, face), at(p, bottom + tall, face));
+        m.face(coat, out, at(p, left, face), at(q, right, face), at(q, bottom + tall, face), at(p, bottom + tall, face));
         m.face(shadow, [0, -1, 0], at(p, left, face), at(q, right, face), at(q, right, .035), at(p, left, .035));
         if (arch) {
           const border = (x: number, h: number) => at(x + (x - u) * .09, h + (h - spring) * .11, face + .059);
@@ -204,9 +217,9 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
           }
         }
         if (painted) {
-          box(dim(joinery,1.31), u, top+.12, .37, r-l, .28, .23, 'fud');
+          box(dim(coat,1.31), u, top+.12, .37, r-l, .28, .23, 'fud');
           if (!entrance) {
-            box(dim(joinery,.78),u,.235,.22,w,.47,.28,'fu');
+            box(dim(coat,.78),u,.235,.22,w,.47,.28,'fu');
             pane(brass,lo,hi,.39,.435,.363);
             if (close) {
               const glow = hex(0xeabf89);
@@ -217,12 +230,12 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
         }
         for (const v of [foot + .21, spring - .44]) box(tint, u, v, .1, w, .085, .09, 'fu');
         box(tint, u, (foot + spring) / 2, .093, .085, spring - foot, .1, 'lrf');
-        if ((retail && (flags & 32)) || (entrance && (flags & 64))) {
+        if ((retail && (store ? store[1] : flags & 32)) || (entrance && (flags & 64))) {
           const canopy = entrance && (flags & 64);
           for (const v of twoStoreys ? [levels[1] - .31, top] : [top]) {
             const fall = canopy ? .18 : .68, reach = canopy ? 1.8 : finish ? 1.77 : 1.14;
             const half = canopy ? w * .91 : finish ? (r-l)*.494 : w / 2;
-            const fabric = canvas;
+            const fabric = store?.[1] ? hex(store[1]) : canvas;
             m.face(canopy ? hex(0x8c9da3) : fabric, out, at(u - half, v, face), at(u + half, v, face),
               at(u + half, v - fall, reach), at(u - half, v - fall, reach));
             box(canopy ? iron : fabric, u, v - fall - (canopy ? 0 : .12), reach, half * 2, canopy ? .13 : .29, .09);
