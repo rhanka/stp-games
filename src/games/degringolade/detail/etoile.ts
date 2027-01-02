@@ -1,6 +1,6 @@
 import { hex, type Paint, type V } from '../../../cities/mason';
 import type { Site } from '../../../cities/street';
-import { frame, limestone, row, shade, sides, trim } from '../parts/streets/architecture';
+import { frame, limestone, row, shade, sides, stages, trim } from '../parts/streets/architecture';
 import type { Structure } from '../parts/streets/layout';
 import type { Sites } from '../parts/streets/part';
 
@@ -85,11 +85,11 @@ export default (base: Sites): Sites => ({
   },
   sites: base.sites.map(mark => ({ ...mark, detailedTo: 166,
     draw(site, y, parts, rings, fronts) {
-      mark.draw(site, y, parts, rings, fronts);
+      const jobs = [() => mark.draw(site, y, parts, rings, fronts)];
       const [, x, z, width, depth, , , angle] = parts[18];
       const close = site.detail > 1;
-      if (close) for (const i of [0, 9, 18]) vault(site, y, parts[i], i === 18);
-      for (let wall = 0; wall < 4; wall++) {
+      if (close) for (const i of [0, 9, 18]) jobs.push(() => vault(site, y, parts[i], i === 18));
+      for (let wall = 0; wall < 4; wall++) jobs.push(() => {
         const short = wall % 2 !== 0, span = short ? depth : width, d = (short ? width : depth) / 2;
         const f = frame(site, x, y, z, angle + wall * 90);
         const { at, box, out } = f;
@@ -108,7 +108,7 @@ export default (base: Sites): Sites => ({
           else box(shade, 0, 27.26, d, 18.2, 5.5, .49, 'f');
           row(5, 20.7, u => box(seam, u, 44.6, d, 3.38, 4.64, .51, 'flr'));
         } else if (close) for (const k of sides) panel(site, f, k * 14.85, 10.82, d, false);
-        if (!close) continue;
+        if (!close) return;
         // Offset notches in the continuous Greek key beneath the cornice.
         const n = Math.floor(span / .83);
         row(n, span, (u, i) => {
@@ -131,7 +131,8 @@ export default (base: Sites): Sites => ({
             site.m.face(trim, out, p(j, .93, .57), p(j + 1, .93, .57), p(0, 0, .84));
           }
         });
-      }
+      });
+      stages(site, jobs);
     },
   })),
 });

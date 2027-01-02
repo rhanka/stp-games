@@ -534,7 +534,10 @@ export function decorate(data: Elevations, sites: Sites,
           site.m.face(hex(colour),n,point(x,z,0),point(a,c,0),point(a,c,h),point(x,z,h));
         });
       }
-      if (faces) for (const f of faces) if (f !== entry) facade(site, b, y, f, finish);
+      if (faces) {
+        if (site.defer) site.defer(faces.filter(f => f !== entry).map(f => () => facade(site, b, y, f, finish)));
+        else for (const f of faces) if (f !== entry) facade(site, b, y, f, finish);
+      }
     },
   };
 }

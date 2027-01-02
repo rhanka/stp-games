@@ -305,7 +305,7 @@ export class City {
           if (performance.now() < until) {
             if (this.draft?.key !== key) {
               const draft = this.draft = make();
-              draft.site.defer = task => draft.tasks.unshift(task);
+              draft.site.defer = jobs => draft.tasks.push(...jobs.reverse());
             }
             this.work(until);
           }

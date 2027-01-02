@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { createCity } from '../../cities/city';
+import { Mason } from '../../cities/mason';
+import type { Site } from '../../cities/street';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { advance, createTestContext, testTheme } from '../../core/testing';
 import { Scene } from '../../gl3d/scene';
@@ -155,5 +157,27 @@ it('prepares actual visible districts and the horizon without submitting or hurr
   } finally {
     clock.mockRestore();
     vi.unstubAllGlobals();
+  }
+});
+
+it('splits the Arc and the distant walls without changing their models', () => {
+  for (const landmark of etoile.place.landmarks.slice(0, 2)) {
+    const build = (split: boolean) => {
+      const m = new Mason(), jobs: (() => void)[] = [];
+      const defer = (tasks: typeof jobs) => jobs.push(...tasks.reverse());
+      const site = { m, detail: 2, defer: split ? defer : undefined } as Site;
+      etoile.place.monuments[landmark.name](site, [landmark.x, landmark.y, landmark.z]);
+      let count = 0;
+      while (jobs.length) {
+        jobs.pop()!();
+        count++;
+      }
+      if (split) expect(count).toBeGreaterThan(8);
+      return m.model();
+    };
+    const original = build(false), sliced = build(true);
+    for (const key of ['indices', 'vertices'] as const) {
+      expect(Buffer.from(sliced[key].buffer).equals(Buffer.from(original[key].buffer))).toBe(true);
+    }
   }
 });

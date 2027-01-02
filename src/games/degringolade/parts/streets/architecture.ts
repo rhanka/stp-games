@@ -4,6 +4,12 @@ import type { Site } from '../../../../cities/street';
 export const limestone = hex(0xdbccb1), trim = hex(0xf7ebce), shade = hex(0x9b8871),
   slate = hex(0x475467), bronze = hex(0x36615b), gilt = hex(0xf6bb49), recess = hex(0x2a292a);
 export const sides = [-1, 1];
+
+/** Preserve the order of the mason's pen, even when a grid spans frames. */
+export function stages(site: Site, jobs: (() => void)[]) {
+  if (site.defer) site.defer(jobs);
+  else for (const job of jobs) job();
+}
 export const row = (n: number, span: number, draw: (x: number, i: number) => void) => {
   for (let i = 0; i < n; i++) draw(((i + .5) / n - .5) * span, i);
 };

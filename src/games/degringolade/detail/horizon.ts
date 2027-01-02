@@ -13,7 +13,11 @@ export function skyline(rows: number[][], lap = 0, sectors = 0): Sites['sites'] 
     return {
       at: [0,0], detailedTo: 0,
       spans: [[i * lap / sectors, (i + 1) * lap / sectors - 1e-7]],
-      draw: site => draw(site, walls),
+      draw(site) {
+        if (!site.defer) return draw(site, walls);
+        site.defer(Array.from({ length: Math.ceil(walls.length / 12) }, (_, i) =>
+          () => draw(site, walls.slice(i * 12, (i+1) * 12))));
+      },
     };
   });
 }
