@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentProps } from 'preact';
 import { Carousel } from '../../carousel/Carousel';
+import type { CarouselController } from '../../carousel/core';
 import type { GameSelection, RoundOptions } from '../../core/contract';
-import { formatNumber, language, locale } from '../../core/i18n';
+import { formatNumber, locale } from '../../core/i18n';
 import { partOf } from '../../core/parts';
 import { openings } from '../../shell/loading/opening';
 import game from './index';
@@ -19,17 +20,7 @@ import './selection.css';
 const karts = Object.keys(texts.karts) as KartId[];
 const pilots = Object.keys(texts.pilots) as PilotId[];
 const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
-const fr = language === 'fr';
-const words = fr ? {
-  vehicle: 'Quel kart ?', driver: 'Qui conduit ?', race: 'Quelle course ?', summary: 'Prêt à partir ?',
-  choose: 'Choisir', change: 'Changer', back: 'Retour', listen: 'Écouter le nom',
-  lap: 'le tour', loading: 'Chargement…', unavailable: 'Course indisponible. Réessaie ou choisis une autre course.',
-} : {
-  vehicle: 'Which kart?', driver: 'Who’s driving?', race: 'Which race?', summary: 'Ready to race?',
-  choose: 'Choose', change: 'Change', back: 'Back', listen: 'Hear the name',
-  lap: 'per lap', loading: 'Loading…', unavailable: 'Race unavailable. Try again or choose another race.',
-};
-const english = { carousel: 'carousel', item: 'slide', previous: 'Previous', next: 'Next', position: (n: number, total: number) => `${n} of ${total}` };
+const words = texts.chooser;
 const motion = '(prefers-reduced-motion: reduce)';
 // Snap positions can land a fraction of a pixel from the center.
 const frontShare = 0.99;
@@ -144,7 +135,7 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
     let frames: Keyframe[] | undefined;
     const fit = () => {
       const matrix = route.current?.getCTM();
-      if (matrix) overlay.style.transform = `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
+      if (matrix) overlay.style.transform = matrix.toString();
     };
     const sync = () => {
       if (front && !reduced.matches) {
@@ -212,7 +203,10 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const indexOfDraft = () => Math.max(0, listing.indexOf(step === 'vehicle' ? kart : step === 'driver' ? pilot : draft.circuit));
   const [settled, settle] = useState(indexOfDraft);
   const index = Math.min(settled, listing.length - 1);
-  const position = useRef(index);
+  const control = useRef<CarouselController>(null);
+  const previewPosition = useRef(index);
+  const turns = useRef(0);
+  const [flat, setFlat] = useState(options.vue === '2d');
   const wake = useRef<() => void>(() => {});
   const title = useRef<HTMLHeadingElement>(null);
   const raceStage = useRef<HTMLDivElement>(null);
@@ -280,7 +274,8 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     setError(false);
     const next = indexOfDraft();
     settle(next);
-    position.current = step === 'summary' ? 0 : next;
+    previewPosition.current = step === 'summary' ? 0 : next;
+    turns.current = 0;
     title.current?.focus({ preventScroll: true });
   }, [step]);
   const spokenName = step === 'summary' ? `${texts.karts[kart]}. ${texts.pilots[pilot]}. ${texts.circuits[circuit]}` : current;
@@ -290,7 +285,11 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
 
   async function confirm(sprint = false) {
     if (busy.current) return;
-    if (!sprint && step !== 'summary' && Math.abs(position.current - index) > 0.035) return;
+    if (step !== 'summary') {
+      const carousel = control.current;
+      if (!carousel || carousel.index !== index) return;
+      carousel.go(index, 'instant');
+    }
     busy.current = sprint ? 'sprint' : 'classic';
     hold(true);
     setSaid(true);
@@ -315,9 +314,10 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       setDraft(next);
       setStep(step === 'vehicle' && !young ? 'driver' : 'race');
     };
-    if (matchMedia(motion).matches) proceed();
+    if (flat || matchMedia(motion).matches) proceed();
     else {
       show.current = { kind: step, at: performance.now() };
+      wake.current();
       timer.current = window.setTimeout(proceed, step === 'vehicle' ? 1050 : 470);
     }
   }
@@ -329,7 +329,8 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       <CircuitPicture id={mapId(id, draft)} moving />
     </div>)}
   </div>;
-  const stage = <SelectionStage pairs={pairs} index={summary ? 0 : Math.min(index, pairs.length - 1)} position={position} show={show} wake={wake} />;
+  const stage = <SelectionStage listKey={step} pairs={pairs} index={summary ? 0 : Math.min(index, pairs.length - 1)}
+    position={previewPosition} show={show} wake={wake} flat={flat} fallback={() => setFlat(true)} />;
   const details = (
     <div class="kart-selection-info">
       <h2>{summary ? `${texts.karts[kart]} · ${texts.pilots[pilot]}` : current}</h2>
@@ -348,8 +349,8 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     </header>
     <div class="kart-selection-stage">
       {summary ? <div class="kart-summary-stage" aria-hidden="true">{stage}</div> : <div inert={holding}>
-        <Carousel label={words[step]} listKey={step} index={indexOfDraft()} loop dots labels={fr ? undefined : english}
-          items={listing.map((id, i) => ({ id, label: labels[i], content: null }))}
+        <Carousel control={control} label={words[step]} listKey={step} index={indexOfDraft()} loop dots instant={flat && !race} labels={words}
+          items={listing.map((id, i) => ({ id, label: labels[i] }))}
           background={race ? mapStage : stage} details={details}
           onSettle={i => {
             if (i === index) return;
@@ -358,10 +359,13 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
             if (race) setError(false);
             if (race && busy.current === 'classic') release();
           }}
-          onPosition={at => {
-            position.current = at;
+          onPosition={(at, wrapped = 0) => {
             if (race) raceStage.current?.style.setProperty('--offset', String(at));
-            else wake.current?.();
+            else {
+              turns.current += wrapped;
+              previewPosition.current = at + turns.current * pairs.length;
+              wake.current?.();
+            }
           }} />
       </div>}
     </div>

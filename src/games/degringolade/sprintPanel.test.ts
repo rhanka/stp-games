@@ -1,17 +1,32 @@
-import { h, render, type ComponentChildren } from 'preact';
+import { h, render } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { signal } from '@preact/signals';
 import { expect, it, vi } from 'vitest';
+import type { CarouselProps } from '../../carousel/Carousel';
 import type { RoundOptions } from '../../core/contract';
 import { click, installPage, one, page } from '../../shell/testPage';
 
 vi.mock('./SelectionStage', () => ({ SelectionStage: () => null }));
+const snap = vi.fn();
 vi.mock('../../carousel/Carousel', () => ({
-  Carousel: ({ details, onPosition, onSettle }: {
-    details: ComponentChildren;
-    onPosition(index: number): void;
-    onSettle(index: number): void;
-  }) => [details, h('button', { onClick: () => { onPosition(1); onSettle(1); } }, 'Next card')],
+  Carousel: ({ control, details, index = 0, listKey, onPosition, onSettle }: CarouselProps) => {
+    useLayoutEffect(() => {
+      let settled = index;
+      if (!control) return;
+      control.current = {
+        get index() { return settled; },
+        get position() { return settled; },
+        go: snap,
+        next() { settled = 1; },
+        previous() {},
+        refresh() {},
+        destroy() {},
+      };
+    }, [listKey]);
+    return [details, h('button', { onClick: () => { control?.current?.next(); onPosition?.(1); onSettle?.(1); } }, 'Next card'),
+      h('button', { onClick: () => onPosition?.(0.6) }, 'Move card')];
+  },
 }));
 const part = signal('waiting');
 const askPart = vi.fn(async (..._args: unknown[]) => {});
@@ -39,7 +54,9 @@ it('starts the advertised duel from the real chooser button and keeps edited Cla
   await show('vehicle');
   expect(() => sprintButton()).toThrow();
   await next();
+  await act(() => { click(one('button', 'Move card')); });
   await act(() => { click(choose()); });
+  expect(snap).toHaveBeenLastCalledWith(1, 'instant');
   expect(() => sprintButton()).toThrow();
   await next();
   await act(() => { click(choose()); });

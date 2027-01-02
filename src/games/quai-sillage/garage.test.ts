@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { previewTravel, slotPose } from "../../carousel/pose";
 import { garageMeshes, garageModels, garageSlots, modelLicence } from "./garage";
 import { Scene } from "../../gl3d/scene";
 import { drawCar } from "./car";
@@ -17,6 +18,30 @@ it("shows the nearest three cars and wraps at the ends", () => {
   ]);
   expect(garageSlots(1.25).map(({ offset }) => offset)).toEqual([-1.25, 0.75, -0.25]);
   expect(garageSlots(7).map(({ car }) => car)).toEqual(["selva", "ternik", "vacum-gt"]);
+});
+
+it.each([60, 30])("travels one slot in either wrap direction at %i fps", fps => {
+  for (const direction of [-1, 1]) {
+    const travel = previewTravel();
+    const from = direction === 1 ? carIds.length * 3 - 1 : -carIds.length * 3;
+    const to = from + direction;
+    const car = garageSlots(from)[2].car;
+    let previous = slotPose(0, 1, 0, 0.3, 0.25);
+    travel(from, 0, false);
+    const step = 1000 / fps;
+    for (let now = step; now <= 300; now += step) {
+      const { place } = travel(to, now, false);
+      const slot = garageSlots(place).find(slot => slot.car === car)!;
+      const pose = slotPose(slot.offset, 1, 0, 0.3, 0.25);
+      expect(Math.abs(pose.place - previous.place)).toBeLessThan(0.22);
+      expect(Math.abs(pose.angle - previous.angle)).toBeLessThan(0.066);
+      expect(Math.abs(pose.size - previous.size)).toBeLessThan(0.055);
+      previous = pose;
+    }
+    expect(previous.place).toBe(-direction);
+    expect(garageSlots(to)[2].car).toBe(carIds[direction === 1 ? 0 : carIds.length - 1]);
+    expect(travel(from, 310, true)).toEqual({ place: from, moving: false });
+  }
 });
 
 it("lazily requests light meshes and releases cars leaving the scene", () => {

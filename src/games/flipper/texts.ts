@@ -68,7 +68,7 @@ export const fr: Common = {
     table: 'Histoire',
     doigts: 'Flippers', cotes: 'Un flipper par côté', ensemble: 'Les deux flippers ensemble', vue: 'Vue',
   },
-  tables: { 'ile-au-tresor': 'L’Île au trésor', 'vingt-mille-lieues': 'Vingt mille lieues sous les mers', 'tour-du-monde': 'Le Tour du monde en 80 jours', odyssee: 'L’Odyssée', 'neuf-mondes': 'Les Neuf Mondes', 'mille-et-une-nuits': 'Les Mille et Une Nuits', 'livre-de-la-jungle': 'Le Livre de la jungle', 'hansel-et-gretel': 'Hansel et Gretel' },
+  tables: { 'ile-au-tresor': 'L’Île au trésor', 'vingt-mille-lieues': 'Vingt mille lieues sous les mers', 'tour-du-monde': 'Le Tour du monde en 80 jours', odyssee: 'L’Odyssée', 'neuf-mondes': 'Les Neuf Mondes', 'mille-et-une-nuits': 'Les Mille et Une Nuits', 'livre-de-la-jungle': 'Le Livre de la jungle', 'hansel-et-gretel': 'Hansel et Gretel', 'belle-au-bois-dormant': 'La Belle au bois dormant', 'thesee-et-le-minotaure': 'Thésée et le Minotaure' },
   tutorial: [
     { text: 'Tire vers le bas, puis lâche.', keys: 'Garde la flèche du bas appuyée, puis lâche.' },
     { text: 'Touche à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
@@ -112,7 +112,7 @@ export const en: Common = {
     table: 'Story',
     doigts: 'Flippers', cotes: 'One flipper on each side', ensemble: 'Both flippers together', vue: 'View',
   },
-  tables: { 'ile-au-tresor': 'Treasure Island', 'vingt-mille-lieues': 'Twenty Thousand Leagues Under the Seas', 'tour-du-monde': 'Around the World in Eighty Days', odyssee: 'The Odyssey', 'neuf-mondes': 'The Nine Worlds', 'mille-et-une-nuits': 'The Thousand and One Nights', 'livre-de-la-jungle': 'The Jungle Book', 'hansel-et-gretel': 'Hansel & Gretel' },
+  tables: { 'ile-au-tresor': 'Treasure Island', 'vingt-mille-lieues': 'Twenty Thousand Leagues Under the Seas', 'tour-du-monde': 'Around the World in Eighty Days', odyssee: 'The Odyssey', 'neuf-mondes': 'The Nine Worlds', 'mille-et-une-nuits': 'The Thousand and One Nights', 'livre-de-la-jungle': 'The Jungle Book', 'hansel-et-gretel': 'Hansel & Gretel', 'belle-au-bois-dormant': 'Sleeping Beauty', 'thesee-et-le-minotaure': 'Theseus & the Minotaur' },
   tutorial: [
     { text: 'Pull down, then let go.', keys: 'Hold the down arrow, then let go.' },
     { text: 'Touch the left side: the left flipper rises.', keys: 'Left arrow: the left flipper rises.' },

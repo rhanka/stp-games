@@ -144,6 +144,13 @@ describe('extract.mjs', () => {
     });
   });
 
+  it('pairs the English chooser arrows with the shared French defaults', () => {
+    for (const [key, fr, en] of [['previous', 'Précédent', 'Previous'], ['next', 'Suivant', 'Next']]) {
+      expect(byId.get(`src/carousel/Carousel.tsx::labels.${key}`)).toMatchObject({ fr, en });
+      expect(byId.get(`src/games/degringolade/texts.ts::chooser.${key}`)).toMatchObject({ fr, en });
+    }
+  });
+
   it('extracts gamepad prompts and licence page copy, with samples for dynamic text', () => {
     expect(byId.get('src/core/gamepads.ts::padTexts.missingOne')).toMatchObject({
       codeBuilt: true,

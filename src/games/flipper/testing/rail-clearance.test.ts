@@ -44,6 +44,7 @@ const WIRE_RETURNS: Partial<Record<TableName, readonly string[]>> = {
   'arabian-nights': ['tower1', 'tower2', 'tower3'],
   'jungle-book': ['kaaL', 'kaaR'],
   'hansel-and-gretel': ['duck'],
+  theseus: ['ship'],
 };
 
 /** Non-ride rails whose moving scenery depends on the ball's position along the rail. */

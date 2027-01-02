@@ -1,4 +1,4 @@
-/** The story of a table: steps made of goals, small points, balls. The same rules for the ten tables. Pure, on top of `physics.mjs`. */
+/** The story of a table: steps made of goals, small points, balls. The same rules for every table. Pure, on top of `physics.mjs`. */
 import { createSim, LANE } from './physics.mjs';
 
 /** Points stay small: a round ends between 300 and 1,200. */

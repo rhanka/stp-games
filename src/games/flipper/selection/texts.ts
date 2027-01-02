@@ -27,6 +27,8 @@ export const fr: ChooserTexts = {
     'mille-et-une-nuits': 'Ouvre la caverne et pilote le tapis volant.',
     'livre-de-la-jungle': 'Grimpe sur Kaa et allume la fleur rouge.',
     'hansel-et-gretel': 'Ouvre le verrou et traverse sur le canard.',
+    'belle-au-bois-dormant': 'Passe entre les roses et rejoins la tour.',
+    'thesee-et-le-minotaure': 'Suis le fil pour sortir du labyrinthe.',
   },
 };
 
@@ -43,6 +45,8 @@ export const en: ChooserTexts = {
     'mille-et-une-nuits': 'Open the cave and steer the flying carpet.',
     'livre-de-la-jungle': 'Climb Kaa and light the red flower.',
     'hansel-et-gretel': 'Free Hansel and cross on the duck.',
+    'belle-au-bois-dormant': 'Slip through the roses and reach the tower.',
+    'thesee-et-le-minotaure': 'Follow the thread out of the maze.',
   },
 };
 

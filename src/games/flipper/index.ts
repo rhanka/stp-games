@@ -4,7 +4,7 @@ import { worded } from '../../core/words';
 import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile } from './physics';
-import { ORIGIN, UNIT, VIEW } from './place';
+import { VIEW } from './place';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
@@ -47,11 +47,6 @@ function create(ctx: GameContext): GameInstance {
   const { sim } = round;
   let listen: (() => void) | undefined;
   let show: ReturnType<NonNullable<typeof FLAT.show>> | undefined;
-  const flatAt = (x: number, _y: number, z: number, out: [number, number]) => {
-    out[0] = ORIGIN.x + UNIT * x;
-    out[1] = ORIGIN.y + UNIT * z;
-    return true;
-  };
   // Both follow the round, so that each one is right as soon as it is shown. The flat one comes in a file of its own.
   let flat: View2D | null = null;
   let file: 'absent' | 'coming' | 'failed' = 'absent';
@@ -258,7 +253,7 @@ function create(ctx: GameContext): GameInstance {
         flat.render(r, hands.pull);
         if (ink < 1) r.opacity(1);
       }
-      if (ink === 0 || ink === 1) show?.flat(r, ink === 1 ? flatAt : solid.at);
+      if (ink === 0 || ink === 1) show?.draw(r, ink === 1 ? undefined : solid.eye());
     },
     render3d(r3) {
       calm = r3.reducedMotion;

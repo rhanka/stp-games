@@ -13,6 +13,7 @@ import { readdirSync } from 'node:fs';
 import { compile, createSim, distance, LANE, LEVELS, PIVOT } from './physics.mjs';
 import { createRound, middle } from './rules.mjs';
 import { createRobot, PLAYERS, reach } from './robot.mjs';
+import { sideWatch } from './sides.mjs';
 
 export const TABLES = readdirSync(new URL('./tables', import.meta.url)).map((file) => file.replace('.mjs', ''));
 export const load = async (name) => (await import(`./tables/${name}.mjs`)).default;
@@ -146,14 +147,15 @@ export function play(world, who, count, first = 1000) {
   for (let k = 0; k < count; k++) {
     const round = createRound(world, first + k);
     const act = createRobot(round.sim, PLAYERS[who], { seed: k, wants: round.wants });
+    const sides = sideWatch(round.sim);
     let t = 0;
     for (; t < 60 * 600 && !round.over && !round.told; t++) {
       act();
       round.update();
+      out.sides += sides();
       for (const e of round.events) if (e.type in out) out[e.type] += e.type === 'told' ? 0 : 1;
       for (const e of round.sim.events) {
         if (e.type === 'stuck') out.stuck[`${e.x.toFixed(1)},${e.z.toFixed(1)}`] = round.step + 1;
-        if (e.type === 'lost' && Math.abs(e.x + 0.4) > 3.6) out.sides++;
       }
     }
     out.seconds.push(t / 60);

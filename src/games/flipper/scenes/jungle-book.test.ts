@@ -10,6 +10,7 @@ import { lostOn, seats, UNDER } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
+import { through } from '../show';
 import { createView3D } from '../view3d';
 import {
   type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
@@ -248,10 +249,10 @@ describe('Kaa turning his head and alternating exits', () => {
         expect(bx).toBeCloseTo(c.target[0], 2);
         expect(bz).toBeCloseTo(c.target[1], 2);
         const [leftPt, rightPt, bottomPt, topPt]: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]];
-        expect(view.at(bx - 0.84 * c.scale, by + 0.78 * c.scale, bz, leftPt)).toBe(true);
-        expect(view.at(bx + 0.84 * c.scale, by + 0.78 * c.scale, bz, rightPt)).toBe(true);
-        expect(view.at(bx, by, bz, bottomPt)).toBe(true);
-        expect(view.at(bx, by + 1.38 * c.scale, bz, topPt)).toBe(true);
+        expect(through(view.eye)(bx - 0.84 * c.scale, by + 0.78 * c.scale, bz, leftPt)).toBe(true);
+        expect(through(view.eye)(bx + 0.84 * c.scale, by + 0.78 * c.scale, bz, rightPt)).toBe(true);
+        expect(through(view.eye)(bx, by, bz, bottomPt)).toBe(true);
+        expect(through(view.eye)(bx, by + 1.38 * c.scale, bz, topPt)).toBe(true);
         expect(rightPt[0] - leftPt[0], `${screen} ${c.label} width`).toBeGreaterThan(20);
         expect(bottomPt[1] - topPt[1], `${screen} ${c.label} height`).toBeGreaterThan(20);
         expect(topPt[1], `${screen} ${c.label} top`).toBeGreaterThanOrEqual(0);
