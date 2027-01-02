@@ -200,6 +200,7 @@ export function createPlay(race: Race, seat: number, clothes = wardrobe) {
       view.set([ri[0], u[0], -fo[0], 0, ri[1], u[1], -fo[1], 0, ri[2], u[2], -fo[2], 0, -(ri[0] * eye[0] + ri[1] * eye[1] + ri[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), fo[0] * eye[0] + fo[1] * eye[1] + fo[2] * eye[2], 1]);
 
       const low = slow = r3.level === 'low' || r3.level === 'plain';
+      r3.busy = me.air || race.track.length - me.s <= 5 * v;
       r3.begin(camera, look);
       if (far) { r3.push(); r3.translate(...eye); r3.still('far', () => far, () => {}, far); r3.pop(); }
       // A lesson begins anywhere: there the snow comes strip by strip, as before the start.

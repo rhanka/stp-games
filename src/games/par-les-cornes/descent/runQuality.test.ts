@@ -90,12 +90,34 @@ it('holds 600 on sustained load without fences, then climbs with headroom and ig
   expect(race.lines()).toBe(600);
   for (let i = 0; i < 120; i++) race.timing.add(33, 29);
   expect(race.lines()).toBe(600);
-  for (let i = 0; i < 120; i++) race.timing.add(33, 12);
+  for (let i = 0; i < 160; i++) race.timing.add(33, 12);
   expect(race.lines()).toBe(720);
   for (let i = 0; i < 30; i++) race.timing.add(66, 60);
   expect(race.lines()).toBe(480);
   race.setImage('belle');
   expect(race.lines()).toBeGreaterThan(720);
+  race.dispose();
+});
+
+it.each([0, 4])('stops climbing after a reversal until the next race, starting at step %i', step => {
+  const race = trial(step), meter = race.timing;
+  const draw = (n: number, ms: number) => {
+    for (let i = 0; i < n; i++) meter.add(ms, ms);
+    return race.lines();
+  };
+  expect(draw(40, 70)).toBe(480);
+  meter.busy = true;
+  expect(draw(600, 10)).toBe(480);
+  meter.busy = false;
+  expect(draw(500, 10)).toBe(600);
+  expect(draw(499, 10)).toBe(600);
+  expect(draw(1, 10)).toBe(720);
+  expect(draw(10, 70)).toBe(480);
+  meter.rewarm();
+  expect(draw(2000, 10)).toBe(480);
+  race.newRound();
+  expect(draw(40, 70)).toBe(480);
+  expect(draw(500, 10)).toBe(600);
   race.dispose();
 });
 
@@ -157,7 +179,9 @@ it('starts software drawing light, respects belle and retries after quick pictur
   expect([meter.level, meter.ratio, meter.spacing]).toEqual(['low', 0.375, 250]);
   for (let i = 0; i < 5; i++) meter.add(1500);
   expect(meter.atFloor).toBe(true);
-  for (let i = 0; i < 91; i++) meter.add(33, 12);
+  for (let i = 0; i < 303; i++) meter.add(33, 12);
+  expect([meter.lines, meter.atFloor]).toEqual([600, true]);
+  for (let i = 0; i < 153; i++) meter.add(33, 12);
   expect([meter.level, meter.ratio]).toEqual(['medium', 1]);
   expect(meter.begin()).toBe(true);
   expect(meter.atFloor).toBe(true);
@@ -197,14 +221,14 @@ it('resets the slow streak after a pause and requires consecutive long frames', 
   expect(quality.add(80)).toBe('resize');
 });
 
-it('tries the meter ratio only once per round after three seconds of quick pictures', () => {
+it('tries the meter ratio only once per round after five seconds of quick pictures', () => {
   const quality = new RunQuality();
   const slow = () => { for (let i = 0; i < 5; i++) quality.add(300); };
   slow();
-  for (let i = 0; i < 90; i++) expect(quality.add(33)).toBeUndefined();
+  for (let i = 0; i < 151; i++) expect(quality.add(33)).toBeUndefined();
   expect(quality.add(33)).toBe('resize');
   expect(quality.limited).toBe(false);
   slow();
-  for (let i = 0; i < 100; i++) expect(quality.add(33)).toBeUndefined();
+  for (let i = 0; i < 160; i++) expect(quality.add(33)).toBeUndefined();
   expect(quality.limited).toBe(true);
 });

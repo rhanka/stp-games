@@ -79,6 +79,16 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
   expect(initial).toBeDefined();
   first.draw(1000);
   expect(root).toEqual(initial);
+  expect(r3.busy).toBe(false);
+  const me = first.race.riders[0];
+  me.air = true;
+  first.draw(1017);
+  expect(r3.busy).toBe(true);
+  me.air = false;
+  const { ways, length } = first.race.track;
+  stand(first.race, 0, { way: ways.length - 1, s: length - 90, vs: 20 });
+  first.draw(1034);
+  expect(r3.busy).toBe(true);
 
   for (const hero of [RIDER_IDS[0], RIDER_IDS[4]]) {
     const next = start(hero);

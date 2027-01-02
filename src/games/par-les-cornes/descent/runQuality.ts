@@ -7,7 +7,7 @@ const GAP = 500;
 const WARM_FRAMES = 30;
 const WARM_SLOW_MS = 1500;
 const QUICK = 38;
-const RECOVERY_MS = 3000;
+const RECOVERY_MS = 5000;
 const LEAST_RATIO = 0.375;
 const MIN_SPACING = 33;
 const MAX_SPACING = 250;
@@ -112,6 +112,7 @@ export class RunMeter extends FluidMeter {
   #total = 0;
   #peak = 0;
   #spareMs = 0;
+  #climb: 'ready' | 'raised' | 'blocked' = 'ready';
   readonly software: boolean;
   spacing = MIN_SPACING;
 
@@ -146,6 +147,7 @@ export class RunMeter extends FluidMeter {
   refresh(now: number) { this.#display.tick(now); }
 
   override begin() {
+    this.#climb = 'ready';
     this.#display.reset();
     const resized = this.resetRelief();
     return super.begin() || resized;
@@ -172,6 +174,17 @@ export class RunMeter extends FluidMeter {
     this.#frames = this.#total = this.#peak = this.#spareMs = 0;
   }
 
+  get #canClimb() { return !this.busy && this.#climb !== 'blocked'; }
+
+  // A failed climb costs two canvas allocations. Don't try again until the next race.
+  #changed(up: boolean) {
+    if (up) this.#climb = 'raised';
+    else if (this.#climb === 'raised') this.#climb = 'blocked';
+    this.#clearWindow();
+    this.#relief.warmUp();
+    return true;
+  }
+
   /** Give up pixels quickly. Restore them only when the extra area fits with 15% to spare. */
   #resize(interval: number, work?: number) {
     const cost = costOf(interval, work);
@@ -186,13 +199,12 @@ export class RunMeter extends FluidMeter {
       this.#frames = this.#total = this.#peak = 0;
     }
     const next = this.#lines + 120;
-    const spare = interval < GAP && (work ?? interval) * (next / this.#lines) ** 2 < .85 * this.budget;
+    const spare = this.#canClimb && interval < GAP && (work ?? interval) * (next / this.#lines) ** 2 < .85 * this.budget;
     this.#spareMs = spare ? this.#spareMs + interval : 0;
     if (this.#lines > 480 && late) this.#lines -= 120;
-    else if (this.#lines < 720 && this.#spareMs >= 1000) this.#lines = next;
+    else if (this.#lines < 720 && this.#spareMs >= RECOVERY_MS) this.#lines = next;
     else return false;
-    this.#clearWindow();
-    return true;
+    return this.#changed(this.#lines === next);
   }
 
   override add(interval: number, work?: number) {
@@ -203,12 +215,13 @@ export class RunMeter extends FluidMeter {
     // Without a fence, let the next callbacks reveal spare time instead of
     // measuring our own 30 Hz pacing forever.
     if (work === undefined && this.#lines < 720 && interval <= this.#display.limit) this.spacing = 0;
-    const resized = this.atFloor && this.#resize(interval, work);
-    if (super.ratio === LEAST_RATIO) return resized || (this.#lines === 720 && work !== undefined && interval < GAP && super.add(work, work));
+    if (this.atFloor && this.#resize(interval, work)) return true;
+    if (super.ratio === LEAST_RATIO) return this.#lines === 720 && work !== undefined && interval < GAP && super.add(work, work);
+    if (this.#relief.limited && (this.#lines < 720 || !this.#canClimb)) return false;
     const action = this.#relief.add(interval, work, 1.5 * this.budget, .5 * this.budget);
-    if (resized || action === 'resize') return true;
+    if (action === 'resize') return this.#changed(!this.#relief.limited);
     if (action !== 'measure' || !super.add(interval, work)) return false;
-    this.rewarm();
-    return true;
+    this.spacing = MIN_SPACING;
+    return this.#changed(false);
   }
 }
