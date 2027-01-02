@@ -1,0 +1,129 @@
+import { chance, dim, hex, type Paint, type V } from '../../../cities/mason';
+import type { Sites } from '../parts/streets/part';
+import { texture } from '../parts/streets/surfaces';
+
+const up: V = [0, 1, 0], iron = hex(0x292e30), seam = hex(0x636163);
+const asphalt = hex(0x58575a), granite = hex(0xaaa59b);
+const walk = hex(0x827e7b), pale = hex(0xebe6d7), stripe = dim(pale, .89);
+
+/** All offsets start outside the playable band. Segments and kerb cuts
+ * come from the same survey as the collision boundary. */
+export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving) => {
+  const { m, detail } = site;
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+  const vx = dx / length, vz = dz / length;
+  const at = (s: number, d: number, h: number): V => [
+    a[0] + s * vx - d * vz, a[3] + h + (b[3] - a[3]) * s / length, a[1] + s * vz + d * vx,
+  ];
+  const slab = (p: Paint, lo: number, hi: number, y: number, start = 0, end = length) =>
+    m.face(p, up, at(start,lo,y), at(end,lo,y), at(end,hi,y), at(start,hi,y));
+  const left = -a[4], right = a[2] + left, offset = station - length / 2;
+  const fan = paving === 'fan', sets = fan || paving === 'square';
+  const ring = fan && a[2] > 30, champs = fan && !ring && a[2] > 18;
+  const marceau = fan && a[2] === 10.8, george = fan && a[2] === 6.6;
+  const serbie = fan && a[2] === 5.6;
+  const base = sets ? hex(ring ? 0x898788 : 0x838287) : asphalt;
+  const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
+  const periodic = (step: number, w: number, start: number, end: number, draw: (u: number, v: number) => void) => {
+    for (let s = Math.floor((offset + start) / step) * step - offset; s < end; s += step) {
+      if (s + w > start) draw(Math.max(s, start), Math.min(s + w, end));
+    }
+  };
+  m.base = at(0,0,0);
+  m.use('felt');
+  const stones = (l: number, r: number, h: number, paint: Paint) => {
+    if (!sets || detail < 2) return slab(sets ? dim(paint,.72) : paint,l,r,h);
+    const n = Math.ceil((r - l) / 6.8), width = (r-l)/n;
+    for (let k = 0; k < count; k++) for (let j = 0; j < n; j++) {
+      slab(dim(paint,.96 + .072 * chance(j,offset,k)), l + j * width, l + (j+1) * width, h, k*length/count, (k+1)*length/count);
+      texture(m, 898, fan ? 162 : 457, Math.min(124, length*39/count), Math.min(252, width*39));
+    }
+  };
+  stones(left, right, 0, base);
+  const lanes = Math.max(1, Math.round(a[2] / 3.35)), lane = a[2] / lanes;
+  if (!ring && paving !== 'square' && detail) {
+    for (let j = 1; j < lanes; j++) {
+      const u = left + j * lane;
+      if (!crossing) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) =>
+        slab(stripe, u-.081, u+.081, .014, s,t));
+    }
+    if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
+      const u = left + (j+.5) * lane + i;
+      slab(dim(asphalt,.954), u-.28, u+.28, .004);
+    }
+  }
+  for (const sign of [-1,1]) {
+    const edge = sign < 0 ? left : right, d = sign < 0 ? -b[4] : b[2] - b[4];
+    const next = Math.hypot(c[0]-b[0], c[1]-b[1]);
+    const end: V = [b[0] - (c[1]-b[1])*d/next, b[3], b[1]+(c[0]-b[0])*d/next];
+    m.face(sets ? dim(base,.72) : base, up, at(length,0,0), at(length,edge,0), end);
+    const [from,to] = kerbs[sign < 0 ? 0 : 1];
+    const edgeAt = (u: number) => edge + sign * u;
+    const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : 9;
+    const pavingStone = champs || ring || paving === 'square';
+    const surface = pavingStone ? dim(granite,1.06) : walk;
+    slab(dim(surface,.89),edge,edgeAt(width),-.039);
+    if (to - from < .03) continue;
+    // Parking edge on Serbie and George V, cycle channel on the Champs.
+    // The low separator stops at the section of the junction left open.
+    const parking = serbie || george, wide = champs ? 2.55 : parking ? 2.06 : 0;
+    const line = (paint: Paint, l: number, r: number, h: number, s=from, t=to) => slab(paint,edgeAt(l),edgeAt(r),h,s,t);
+    if (wide) {
+      stones(Math.min(edge,edgeAt(wide)),Math.max(edge,edgeAt(wide)),-.012,dim(base,.89));
+      if (parking && detail) periodic(1.68,.55,from,to,(p,q) => line(stripe,.08,.19,.009,p,q));
+      if (champs) {
+        line(seam,.03,.5,.011);
+        line(granite,.1,.42,.078);
+        m.face(seam,[sign*vz,0,-sign*vx],at(from,edgeAt(.1),-.01),at(to,edgeAt(.1),-.01),
+          at(to,edgeAt(.1),.078),at(from,edgeAt(.1),.078));
+      }
+    }
+    if (marceau && sign < 0 && station > 1090) {
+      line(granite,6,6.26,.037);
+    }
+    const l = wide, outer = l + .34;
+    line(iron,l-.36,l,.009);
+    line(seam,l-.27,l-.038,.012);
+    if (!parking && !ring && !champs && a[2] >= 8) line(stripe,l-.52,l-.4,.015);
+    const wall = (p: Paint, s: number, t: number, u: number) => m.face(p,[sign*vz,0,-sign*vx],
+      at(s,edgeAt(u),-.04),at(t,edgeAt(u),-.04),at(t,edgeAt(u),.131),at(s,edgeAt(u),.131));
+    m.use('stone');
+    wall(dim(granite,.67),from,to,l);
+    line(granite,l,outer,.131);
+    m.use('felt');
+    // A strip of concrete falls to the asphalt walk. The two edging
+    // courses and the trench covers stay visible along its whole length.
+    m.face(surface,up,at(from,edgeAt(outer),.13),at(to,edgeAt(outer),.13),
+      at(to,edgeAt(outer+1),-.023),at(from,edgeAt(outer+1),-.023));
+    line(surface,outer+1,width,-.022);
+    if (!detail) continue;
+    if (marceau && sign < 0 && station > 1090) {
+      line(dim(asphalt,1.13),2.12,6.03,-.008);
+      line(granite,2.03,2.35,.051);
+    }
+    line(dim(granite,1.25),l,l+.05,.134);
+    const strip = outer + (marceau && sign < 0 && station > 1090 ? 7.5 : 2.1);
+    line(dim(surface,.72),strip,strip+.54,-.008);
+    line(granite,strip+.04,strip+.5,-.003);
+    if (detail < 2) continue;
+    periodic(1.18,.036,from,to,(s,t) => {
+      line(seam,l,outer,.137,s,t);
+      line(dim(iron,1.5),l-.26,l,.018,s,t);
+      line(seam,strip,strip+.54,.002,s,t);
+    });
+    if (pavingStone) {
+      const n = detail > 2 ? 5 : 2;
+      for(let j=0;j<n;j++){
+        const d = outer+1+j*1.04;
+        line(dim(surface,.7),d,d+.032,-.011);
+        periodic(2.28,.038,from,to,(s,t)=>line(dim(surface,.73),d,d+1.04,-.009,s,t));
+      }
+    }
+    periodic(21,.78,from,to,(s,t)=>{
+      line(iron,l-.39,l,.021,s,t);
+      for (let p=s+.04;p<t-.04;p+=.095) line(granite,l-.37,l-.025,.025,p,p+.033);
+    });
+  }
+  if (crossing && !ring) for (let u = left+.41; u < right-.65; u++)
+    slab(pale,u,u+.49,.023,-1.65,1.65);
+};

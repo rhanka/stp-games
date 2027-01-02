@@ -7,6 +7,7 @@ import type { Sites } from '../parts/streets/part';
 import { texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import { skyline } from './horizon';
+import { road } from './road';
 
 type Drawing = [...Front, flags: number, stacks: number];
 export interface Elevations { version: number; id: string; rows: (Drawing[] | null)[]; horizon?: number[][] }
@@ -300,9 +301,10 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length,
+    surface: data.id === 'etoile' ? road : sites.surface,
     skyline: data.horizon ? site => skyline(site, data.horizon!) : sites.skyline,
     paving(station) {
-      if (data.id === 'etoile' && station > 145 && station < 1005) return 'fan';
+      if (data.id === 'etoile') return 'fan';
       if (data.id === 'opera' && station > 1155 && station < 1345) return 'square';
       return 'plain';
     },

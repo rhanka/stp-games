@@ -76,29 +76,7 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
   }
   // Only the review server and the standalone street studies need these.
   if (typeof __KART_REVIEW__ !== 'undefined' && !__KART_REVIEW__) return;
-  // The unused strip below the zinc. Two small courses of paving, drawn
-  // independently of the architecture. Keep this after the seeded foliage.
-  for (const fan of [true, false]) {
-    const top = fan ? 160 : 455;
-    g.save();
-    g.beginPath();
-    g.rect(896, top, 128, 256);
-    g.clip();
-    fill('#b4b6ba', 896, top, 128, 256);
-    for (let i = -1; i < 38; i++) for (let j = 0; j < 15; j++) {
-      const x = 895 + j * 10 - (i & 1) * 5;
-      const arc = fan ? Math.sin((x - 896) * Math.PI / 64) : 0;
-      const y = top + i * 7 + arc * 3.6;
-      const c = 218 + Math.floor(random() * 33);
-      g.save();
-      g.translate(x, y);
-      g.rotate(fan ? .17 * Math.cos((x - 896) * Math.PI / 64) : 0);
-      fill('rgb(' + c + ',' + c + ',' + (c + 3) + ')', 0, 0, 9.3, 6.3);
-      fill('#fff8', .7, .4, 8.1, .7);
-      g.restore();
-    }
-    g.restore();
-  }
+  granite(g);
   // Reflected roofline, sky and the warm interior of an unlettered shop.
   for (let i = 0; i < 3; i++) {
     const x = 898 + i * 42;
@@ -116,6 +94,53 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
     }
     fill('#cda47c9c', x + 3, 756, 34, 1);
     fill('#171e20', x + 19, 721, 2, 45);
+  }
+}
+
+/** The narrow strip of the private atlas. Across the street the joints
+ * follow pairs of circular arcs, staggered half a stone on each course. */
+function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+  const random = createRandom(1944);
+  for (const fan of [true, false]) {
+    const top = fan ? 160 : 455;
+    g.save();
+    g.beginPath();
+    g.rect(896, top, 128, 256);
+    g.clip();
+    g.fillStyle = '#554f4b';
+    g.fillRect(896, top, 128, 256);
+    g.translate(896, top);
+    const rows = fan ? 28 : 20, columns = fan ? 56 : 30;
+    const dx = 128 / rows, dz = 256 / columns;
+    const curl = (z: number) => {
+      if (!fan) return 0;
+      const v = ((z + 96) % 64 - 32) / 32;
+      return 29 * (Math.sqrt(1.25 - v * v) - 1);
+    };
+    for (let i = -3; i < rows + 4; i++) for (let j = -1; j < columns + 1; j++) {
+      const u = dx * i, z = dz * (j + .5 * (i & 1));
+      const x = u + curl(z), y = u + curl(z + dz);
+      const tone = 149 + Math.floor(random() * 99), cold = random() < .28 ? 10 : -5;
+      g.fillStyle = 'rgb(' + (tone - cold) + ',' + tone + ',' + (tone + cold) + ')';
+      g.beginPath();
+      g.moveTo(x + .31, z + .2);
+      g.lineTo(x + dx - .26, z + .2);
+      g.lineTo(y + dx - .23, z + dz - .22);
+      g.lineTo(y + .26, z + dz - .22);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#2727299e';
+      g.lineWidth = .48;
+      g.stroke();
+      g.strokeStyle = '#ffffefd0';
+      g.lineWidth = .57;
+      g.beginPath();
+      g.moveTo(x + dx - .72, z + .62);
+      g.lineTo(x + .79, z + .59);
+      g.lineTo(y + .78, z + dz - .72);
+      g.stroke();
+    }
+    g.restore();
   }
 }
 
