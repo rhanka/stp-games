@@ -27,12 +27,13 @@ function draw({ m }: Site, rows: number[][]) {
     const at = (u: number, h: number, step = 0): V =>
       [x + (a - x) * u - nx * (back-step), base + h, z + (b - z) * u - nz * (back-step)];
     const tint = stone[Math.floor(chance(x, z) * stone.length)];
-    const top = height - back, eaves = top - Math.min(3.2, top * .15);
+    const floors = flags >> 3;
+    const top = height - back, eaves = top - (floors ? .38 : Math.min(3.2, top * .15));
     m.base = at(0, 0);
     m.use('matte');
     // The round corners on the place de l'Opéra are a chain of 1.6–2 m
     // chords. Dropping one opening per chord left a blank cylinder.
-    const windows = !(flags & 1) && w > 1.48 && height > 5;
+    const windows = !(flags & 1) && (floors || w > 1.48) && height > 5;
     const shop = windows && !!(flags & 4), foot = shop ? Math.min(eaves * .3, 4.15) : 0;
     const bays = Math.max(1, Math.round(w / 3.3)), n = Math.ceil(bays / 3);
     if (shop) {
@@ -47,9 +48,15 @@ function draw({ m }: Site, rows: number[][]) {
         m.face(hex(0xe9e2db),out,at(lo,-.1),at(hi,-.1),at(hi,foot),at(lo,foot));
         texture(m,897,722,Math.round(bays/n)*42,43);
       }
-      m.face(tint, out, at(lo, low), at(hi, low), at(hi, eaves), at(lo, eaves));
-      if (windows)
-        texture(m, 1, 1, Math.round(bays / n) * 128 - 2, Math.max(1, Math.min(6, Math.round((eaves-foot) / 3.2))) * 128 - 2);
+      // The George V corner is split into sub-metre chords. Continue
+      // every course around them, in groups fitting the six-row atlas.
+      const rows = floors || Math.max(1, Math.min(6, Math.round((eaves-foot) / 3.2)));
+      for (let k=0;k<rows;k+=6) {
+        const count = Math.min(rows-k,6);
+        const h = (i: number) => low + (eaves-low)*i/rows;
+        m.face(tint, out, at(lo,h(k)), at(hi,h(k)), at(hi,h(k+count)), at(lo,h(k+count)));
+        if (windows) texture(m, 1, 1, Math.round(bays / n) * 128 - 2, count * 128 - 2);
+      }
     }
     m.face(dim(hex(0x52627a), .82 + .32 * chance(z, x)), out, at(0, eaves), at(1, eaves), at(1, top), at(0, top));
   }
