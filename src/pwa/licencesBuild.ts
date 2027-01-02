@@ -70,6 +70,7 @@ main {
   max-width: 50rem;
   margin: 0 auto;
   padding: 1.25rem 1rem 3rem;
+  overflow-wrap: anywhere;
 }
 
 h1 {
