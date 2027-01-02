@@ -71,8 +71,9 @@ export function step(race: Race, commands: readonly (Command | null)[], track = 
   }
   if (race.time < 0) return;
   stepContacts(race);
-  if (track.circuit.streets) for (let seat = 0; seat < karts.length; seat++) walls(race, track, seat);
   if (!race.socks) stepBodies(race, track);
+  // Both a kart contact and a rolling hazard can displace the chassis.
+  if (track.circuit.streets) for (let seat = 0; seat < karts.length; seat++) walls(race, track, seat);
   stepBoxes(race, track);
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {

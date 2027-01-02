@@ -50,7 +50,7 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
     if (track.pads.length && s < STEP) for (let i = 0; i < 12; i++) { // the finish line
       const w = halfA / 6;
       strip(i % 2 ? WHITE : INK.bd, -halfA + i * w, -halfA + (i + 1) * w);
-    } else if (steep) {
+    } else if (steep && !track.circuit.streets) {
       strip(Math.floor(s / STEP) % 2 ? INK.ac : INK.bd, -halfA, halfA, -halfB, halfB);
     } else if (!over) {
       const dash = Math.floor(s / STEP) % 3 === 0;
