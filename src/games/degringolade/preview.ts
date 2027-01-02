@@ -1,7 +1,7 @@
 import { texts } from './texts';
 
 // Only this constant changes when the owner approves public access.
-export const OPEN_ETOILE = false;
+export const OPEN_ETOILE = true;
 const TYPICAL_ETOILE = true;
 export const ETOILE = 'paris-etoile';
 const params = new URLSearchParams(globalThis.location?.search);
