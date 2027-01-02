@@ -91,6 +91,30 @@ function casting(kind: number) {
     box(deep,0,.31,0,.88,.64,.85);
     box(metal,0,.63,0,.96,.11,.94);
     m.turn(i=>dim(hex(0x536837),.63+i*.19),[0,.65,0],[[.2,0],[.43,.23],[.43,.54],[.28,.82],[0,.91]],7);
+  } else if (kind === 25 || kind === 26) {
+    // Parked outside the course. Plain saloon and hatchback outlines
+    // with no plates or badges. Both share the same swept clearance.
+    const boot = kind===25 ? -1.03 : -1.5, top = kind===25 ? 1.34 : 1.49;
+    const coat = hex(kind===25 ? 0x3b4854 : 0xbebbb4), tyre = hex(0x222329), tint = hex(0x304553);
+    box(tyre,0,.035,0,3.79,.02,1.56,'u');
+    box(coat,0,.574,0,3.82,.575,1.6,'flrbu');
+    const panel = (a: V,b: V,c: V,d: V,n: V) => m.face(tint,n,a,b,c,d);
+    for (const s of [-1,1]) {
+      const z = s*.76;
+      panel([-1.55,.857,z],[1.22,.857,z],[.61,top,s*.59],[boot,top,s*.59],[0,.2,s]);
+      m.bar(coat,[-.19,.85,z],[-.21,top,s*.59],.087);
+      const end = s>0 ? 1.22 : -1.55, rim = s>0 ? .61 : boot;
+      panel([end,.857,-.76],[end,.857,.76],[rim,top,.59],[rim,top,-.59],[s,.32,0]);
+      for (const k of [-1,1]) {
+        box(s>0 ? chalk : hex(0xa32e29),s*1.922,.713,k*.55,.044,.16,.42,'lr');
+        const at = (j: number,r: number): V => [k*1.21+r*Math.cos(j*Math.PI/4),.32+r*Math.sin(j*Math.PI/4),s*.819];
+        for (let i=0;i<8;i++) {
+          m.face(tyre,[0,0,s],at(i,.32),at(i+1,.32),at(i+1,.17),at(i,.17));
+          m.face(hex(0x938e85),[0,0,s],at(i,.17),at(i+1,.17),at(0,0));
+        }
+      }
+    }
+    box(coat,(boot+.61)/2,top,0,.67-boot,.068,1.23,'ufblr');
   }
   return m.model();
 }
