@@ -1,11 +1,24 @@
 import { chance, dim, hex, type V } from '../../../cities/mason';
 import type { Site } from '../../../cities/street';
+import type { Sites } from '../parts/streets/part';
 import { texture } from '../parts/streets/surfaces';
 
 /** Street walls visible from the course, including a distant continuation
  * of streets whose districts are no longer in the cache. Push that copy
  * just inside the mapped wall so it cannot cover a foreground shop. */
-export function skyline({ m }: Site, rows: number[][]) {
+export function skyline(rows: number[][], lap = 0, sectors = 0): Sites['sites'] {
+  if (!lap || !sectors) throw Error('Missing street horizon intervals');
+  return Array.from({ length: sectors }, (_, i) => {
+    const walls = rows.filter(w => w[7] & (1 << i));
+    return {
+      at: [0,0], detailedTo: 0,
+      spans: [[i * lap / sectors, (i + 1) * lap / sectors - 1e-7]],
+      draw: site => draw(site, walls),
+    };
+  });
+}
+
+function draw({ m }: Site, rows: number[][]) {
   const stone = [0xb6a68d, 0xc5bca9, 0xb6b3ac, 0xada197, 0xd5c1a5].map(hex);
   for (const [x, z, a, b, base, height, flags] of rows) {
     const w = Math.hypot(a - x, b - z);

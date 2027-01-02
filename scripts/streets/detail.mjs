@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {load} from './check.mjs';
 import {fittings} from './fittings.mjs';
+import {finish,rhythm} from './tones.mjs';
 import {buildingsOf, ordinary} from './pack.mjs';
 import {distance, edges, gap, mix, project, side} from './geometry.mjs';
 import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layout.ts';
@@ -106,7 +107,8 @@ export function compile(dir) {
   const ordered = buildingsOf(data), locateFace = locate(data.route);
   assert.equal(houses.length,ordered.length);
   const party = new Set(houses.flatMap(b=>b.rings.flatMap(r=>r.map((p,i)=>r[(i+1)%r.length]+'/'+p))));
-  const sheets = [], rows = [];
+  const sheets = [], rows = [], colours = [];
+  const tinted = id==='etoile' || id==='opera';
   for(const record of [...ordered,...data.monuments.filter(b=>b.parts?.length)]) {
     const index = ordered.indexOf(record), b = houses[index], edit = edits.buildings?.[record.id] ?? {};
     const landmark = data.monuments.includes(record);
@@ -123,6 +125,11 @@ export function compile(dir) {
       sheet.evidence=record.evidence;
       sheet.parts=record.parts;
       continue;
+    }
+    if(tinted) {
+      const palette=finish(record,edit);
+      sheet.finish={palette,source:'estimated',order:['wall','roof','joinery','canvas']};
+      colours.push(palette.map(v=>parseInt(v,16)));
     }
     const ring = b.rings[0], drawings = [];
     assert(distance(ring[0],record.footprint[0])<.35,record.id+' shuffled parcels');
@@ -141,7 +148,7 @@ export function compile(dir) {
       }
       let result;
       try {
-        result = design(span,b,face,additions,near);
+        result = design(span,b,face,tinted ? rhythm(record.id,span,face,additions,near,b) : additions,near);
       } catch (cause) {
         throw new Error(`${id} ${record.id} wall ${edge} (survey edges ${sourceEdges})`,{cause});
       }
@@ -158,10 +165,11 @@ export function compile(dir) {
   }
   for (const key of Object.keys(edits.buildings??{})) assert(sheets.some(s=>s.id===key),'unknown building '+key);
   const skyline = join(out,'horizon.json');
-  const horizon = existsSync(skyline) ? read(skyline).rows.map(({edge})=>edge) : undefined;
-  if(horizon) for(const edge of horizon) assert(edge.length===7 && edge.every(Number.isFinite) && edge[5]>0);
+  const far = existsSync(skyline) ? read(skyline) : undefined;
+  const horizon = far?.rows.map(({edge})=>edge);
+  if(horizon) for(const edge of horizon) assert(edge.length===8 && edge.every(Number.isFinite) && edge[5]>0 && edge[7]>0);
   const objects=fittings(data,edits,refs,out);
-  const payload = JSON.stringify({version:1,id,rows,horizon,objects})+'\n';
+  const payload = JSON.stringify({version:1,id,rows,horizon,objects,lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});

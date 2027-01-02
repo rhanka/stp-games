@@ -44,7 +44,7 @@ const daylight: Theme = {
 
 export interface Sites {
   houses?: number;
-  skyline?(site: Site): void;
+  skyline?: Sites['sites'];
   surface?: typeof street;
   fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number]): NonNullable<Theme['air']>;
   paving?(station: number): 'fan' | 'square' | 'plain';
@@ -148,6 +148,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   }));
   const river = sites?.river?.(water, houses);
   const horizon = marks.some(mark => mark.spans?.length);
+  const visible = sites?.skyline ? marks.concat(sites.skyline) : marks;
   const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
   // Across the square many avenues fall in the same view. Limit distant
   // blocks at Étoile while the Arc keeps its independent 560 m approach.
@@ -170,7 +171,6 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
         m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
       }
       if (river) return river.far(site);
-      sites?.skyline?.(site);
       if (sites?.distant) {
         const blocks = sites.distant, tops = neighbours(blocks, blocks.map(b => b.base));
         for (const b of blocks) building({ ...site, detail: 0 }, b, b.base, tops, ground, mode);
@@ -178,11 +178,11 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       m.use('water');
       for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
     },
-    landmarks: marks.map(({ at: [x, z], reach = 560, spans, detailedTo }, i) => ({
+    landmarks: visible.map(({ at: [x, z], reach = 560, spans, detailedTo }, i) => ({
       name: String(i), x, z, y: high[nearest([x, z])], spans, detailedTo,
       from: spans ? pieces.filter(j => spans.some(([a, b]) => b >= j * size && a <= (j + 1) * size)) : near(x, z, reach),
     })),
-    monuments: Object.fromEntries(marks.map(({ draw }, i) => [i, (site: Site) =>
+    monuments: Object.fromEntries(visible.map(({ draw }, i) => [i, (site: Site) =>
       draw(site, place.landmarks[i].y, monuments[i] ?? [], returns[i] ?? [], elevations[i] ?? [])])),
   };
   // Reserve the whole approach to a corner. No launchers or boxes in a pinch.

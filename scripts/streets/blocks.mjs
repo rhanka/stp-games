@@ -73,13 +73,16 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
     const y = floor(b.footprint[0]);
     for (const [a,c] of edges(b.footprint)) {
       const span = distance(a,c);
-      if (span > .01) walls.push({ b, a, c, y, span, hits: 0 });
+      if (span > .01) walls.push({ b, a, c, y, span, hits: 0, visible: 0 });
     }
   }
   // Angular depth buffer in plan, at two heights. Ray tests are only on
   // the vector map. Existing blocks still occlude what stands behind them.
   const steps = 960, delta = 2*Math.PI / steps;
   const rays = Array.from({ length: steps }, (_,j) => [Math.cos(j*delta), Math.sin(j*delta)]);
+  const circuit = Math.round(path.reduce((sum,[a,b]) => sum + distance(a,b),0));
+  const start = path.slice(0, route.start).reduce((sum,[a,b]) => sum + distance(a,b),0);
+  const sectors = Math.ceil(circuit / 245);
   let travelled = 0, next = 0;
   for (const [from,to] of path) {
     const length = distance(from,to);
@@ -105,23 +108,29 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
           }
         }
       }
+      // Leave a 35 m guard on both sides of each viewing interval.
+      const mask = [-35,0,35].reduce((bits,d) =>
+        bits | (1 << Math.floor((next-start+circuit+d)%circuit * sectors/circuit)),0);
       seen.forEach((wall,i) => {
         // Once a foreground district has gone, the same mapped street
         // wall behind it keeps a distant avenue from ending in the sky.
-        if (!wall.b.placed || near[i] > 135) wall.hits++;
+        if (!wall.b.placed || near[i] > 135) {
+          wall.hits++;
+          wall.visible |= mask;
+        }
       });
     }
     travelled += length;
   }
   const selected = walls.filter(w => w.hits >= 2 && w.span >= 1.5 && !w.b.parts);
-  const rows = selected.map(({b,a,c,y,hits}) => {
+  const rows = selected.map(({b,a,c,y,hits,visible}) => {
     const simple = !!(edits.buildings?.[b.id]?.plain || b.recent || b.protected || b.plain === true ||
       /recent|postwar|reconstruct|raised/i.test(b.plain || ''));
     const edge = [...a,...c,y,b.height].map(round);
     return { id:b.id, version:b.version, height:b.source?.height ?? b.source, hits,
-      layer: b.placed ? 'continuation' : 'second', edge: [...edge, Number(simple)+2*Number(!!b.placed)] };
+      layer: b.placed ? 'continuation' : 'second', edge: [...edge, Number(simple)+2*Number(!!b.placed), visible] };
   });
-  writeFileSync(join(out,'horizon.json'),JSON.stringify({ credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
+  writeFileSync(join(out,'horizon.json'),JSON.stringify({ circuit, sectors, credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
     method:'Visible OSM edges, in decimetre precision. Heights without a mapped value, roofs and openings estimated. Bit 1 plain volume, bit 2 continuation of a nearer street.',rows },null,2)+'\n');
   console.log(route.id, 'distant walls', rows.length, 'extra buildings', new Set(rows.filter(r=>r.layer==='second').map(r=>r.id)).size);
   return rows.map(r => r.edge);
