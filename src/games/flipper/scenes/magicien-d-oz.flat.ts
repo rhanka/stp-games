@@ -117,19 +117,6 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
             0.27, i % 3 ? SILVER : hex('7c899d'));
         }
       }
-      if (step === 1 || (told >= 0 && back < 1)) {
-        const close = heel(told);
-        const shoeX = wide ? right : told >= 0 ? 2.63 : 1.12;
-        const shoeZ = wide ? z - 1.32 : z - 2.36;
-        for (const d of [-1, 1]) {
-          const a = shoeX + d * (wide ? 1.12 : 0.94) * (1 - 0.3 * close);
-          b.line(a + 0.19, shoeZ - 0.73, a - 0.35, shoeZ + 0.69, 0.84, hex('65798e'));
-          b.disc(a - 0.3, shoeZ + 0.55, 0.45, SILVER);
-          b.line(a + 0.24, shoeZ - 0.84, a - 0.29, shoeZ + 0.52, 0.73, SILVER);
-          b.line(a + 0.22, shoeZ - 0.81, a + 0.08, shoeZ - 0.37, 0.45, INK);
-          b.line(a - 0.26, shoeZ - 0.09, a + 0.35, shoeZ + 0.13, 0.11, hex('f5f9ff'));
-        }
-      }
       const girl = x + (wide ? 2.31 : 1.92) - 0.38 * back;
       const stride = 0.09 * Math.sin(time * 2);
       figure(b, girl, z + 0.65, 1.31 * scale, 0, stride);
@@ -145,6 +132,19 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
         const h = (0.81 + (2 - Math.abs(i - 2)) * 0.51) * scale;
         b.line(a, z - 2, a, z - 2 - h, 0.43 * scale, MINT);
         b.poly([a - 0.29 * scale, z - 2 - h, a + 0.29 * scale, z - 2 - h, a, z - 2.51 - h], FIELD);
+      }
+      if (step === 1 || (told >= 0 && back < 1)) {
+        const close = heel(told);
+        const shoeX = wide ? right : told >= 0 ? 3.48 : 1.12;
+        const shoeZ = wide ? z - 1.32 : told >= 0 ? z + 0.12 : z - 2.36;
+        for (const d of [-1, 1]) {
+          const a = shoeX + d * (wide ? 1.12 : 0.94) * (1 - 0.3 * close);
+          b.line(a + 0.19, shoeZ - 0.73, a - 0.35, shoeZ + 0.69, 0.84, hex('65798e'));
+          b.disc(a - 0.3, shoeZ + 0.55, 0.45, SILVER);
+          b.line(a + 0.24, shoeZ - 0.84, a - 0.29, shoeZ + 0.52, 0.73, SILVER);
+          b.line(a + 0.22, shoeZ - 0.81, a + 0.08, shoeZ - 0.37, 0.45, INK);
+          b.line(a - 0.26, shoeZ - 0.09, a + 0.35, shoeZ + 0.13, 0.11, hex('f5f9ff'));
+        }
       }
     },
     things(b, v) {
