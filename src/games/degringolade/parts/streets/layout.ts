@@ -5,14 +5,27 @@ export type Front = [edge: number, bays: number[], openings: number[], levels: n
 export type Structure = [kind: string, x: number, z: number, width: number, depth: number, height: number, base: number, angle: number, color: number, opening: number, rise: number];
 export type Pack = [
   axis: string, walls: string, props: string, colours: number[][], fronts: Record<number, Front[]>,
-  monuments: Structure[][], crossings: number[], water: Point[][], turns: [number, number, string][], precision?: number,
+  monuments: Structure[][], crossings: number[], water: Point[][], turns: [number, number, string][], precision: number,
+  elevations: [Point, Point, number, Front][][], bridges: number[],
 ];
+export type Sections = [Pack, ...[string, Pack[4]][]];
+export function assemble([road, ...blocks]: Sections): Pack {
+  const packet: Pack = [...road];
+  packet[4] = {};
+  for (const [walls, fronts] of blocks) {
+    packet[1] += walls;
+    Object.assign(packet[4], fronts);
+  }
+  return packet;
+}
 export interface Building {
   rings: Point[][];
   height: number;
   wall: number;
   roof: number;
   rise: number;
+  floors: number;
+  ordinary: boolean;
   fronts?: Front[];
 }
 export interface Prop { at: Point; kind: number; height: number; angle: number }
@@ -34,7 +47,7 @@ function reader(text: string) {
   return { point, list, value };
 }
 
-export function unpack([axis, walls, props, colours, fronts, monuments, crossings, water, turns, precision]: Pack) {
+export function unpack([axis, walls, props, colours, fronts, monuments, crossings, water, turns, precision, elevations, bridges]: Pack) {
   const a = reader(axis), b = reader(walls), p = reader(props);
   let width = 0, high = 0;
   const road = a.list((): Axis => {
@@ -48,9 +61,10 @@ export function unpack([axis, walls, props, colours, fronts, monuments, crossing
   const houses = b.list((): Building => {
     const [wall, roof] = colours[b.value()];
     const height = b.value() / 10, rise = b.value() / 10;
+    const flags = b.value();
     const rings = b.list(() => b.list(() => b.point(precision || 10)));
-    return { rings, height, rise, wall, roof, fronts: fronts[id++] };
+    return { rings, height, rise, wall, roof, floors: flags >> 1, ordinary: !!(flags & 1), fronts: fronts[id++] };
   });
   const street = p.list((): Prop => ({ at: p.point(precision || 5), kind: p.value(), height: p.value(), angle: p.value() }));
-  return { road, houses, street, monuments, crossings, water, turns };
+  return { road, houses, street, monuments, crossings, water, turns, elevations, bridges };
 }

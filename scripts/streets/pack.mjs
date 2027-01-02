@@ -1,10 +1,11 @@
 import { simplify } from './simplify.mjs';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { check, load } from './check.mjs';
 import { distance, gates, rings, side } from './geometry.mjs';
-import { unpack } from '../../src/games/degringolade/parts/streets/layout.ts';
+import { assemble, unpack } from '../../src/games/degringolade/parts/streets/layout.ts';
 import { verify } from './verify.mjs';
 
 export const kinds=['tree','lamp','bench','bollard','signal','column','fence','gate'];
@@ -67,7 +68,18 @@ export function objectsOf(data) {
   return [street.trees.map(o=>({...o,kind:'tree'})),street.lamps.map(o=>({...o,kind:'lamp'})),street.furniture.slice(),gates(data)].flatMap(group=>nearby(group,o=>o.at));
 }
 
-function project(data,precision) {
+// Keep incomplete photo readings, contemporary skins and monuments out
+// of the typical-window treatment. A negative count is an estimate.
+export function floors(b) {
+  return (b.storeys ?? b.levels ?? 0) * (b.source.levels==='mapped'?1:-1) || 0;
+}
+export function ordinary(b,monuments) {
+  return !b.faces?.length&&!monuments.some(m=>m.id===b.id)&&
+    !/recent|postwar|reconstruct|partial|mixed|portal|raised|detail cannot/i.test(b.plain??'');
+}
+const front=f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers];
+
+function project(data,precision,breaks=[]) {
   const {route,street,monuments}=data;
   const road=rotate(route);
   const at=i=>(i+road.length-route.start)%road.length;
@@ -86,17 +98,23 @@ function project(data,precision) {
     let key=colours.findIndex(([a,c])=>a===wall&&c===roof);
     if(key<0)key=colours.push([wall,roof])-1;
     b.value(key);b.value(Math.round(item.height*10));b.value(Math.round((item.roofHeight??0)*10));
+    b.value(floors(item)*2+Number(ordinary(item,monuments)));
     b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,precision||10)));
-    if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
+    if(item.faces?.length)fronts[index]=item.faces.map(front);
+    breaks.push(b.text().length);
   });
   const objects=objectsOf(data);
   p.list(objects,(o)=>{
     p.point(o.at,precision||5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
   });
   const landmarks=monuments.filter(b=>b.parts?.length).map(b=>b.parts.map(o=>[o.kind,...o.at,o.width,o.depth,o.height,o.base??0,o.angle??0,parseInt(o.color,16),o.opening??0,o.rise??0]));
-  const result=[a.text(),b.text(),p.text(),colours,fronts,landmarks,(route.crossings??[]).map(at),street.water??[],turnsOf(route)];
-  if(precision)result.push(precision);
-  return result;
+  // A compound site can have both photographed elevations and a group
+  // of solids. Keep the elevation on the actual surveyed edge.
+  const elevations=monuments.filter(b=>b.parts?.length).map(b=>(b.faces??[]).map(f=>
+    [b.footprint[f.edge+1],b.footprint[f.edge],parseInt(b.materials[0],16),front(f)]));
+  const bridges=(street.bridges??[]).flatMap(bridge=>route.ways.filter(w=>bridge.courseWays.includes(w.id))
+    .flatMap(w=>Array.from({length:w.to-w.from},(_,i)=>at(w.from+i))));
+  return [a.text(),b.text(),p.text(),colours,fronts,landmarks,(route.crossings??[]).map(at),street.water??[],turnsOf(route),precision??0,elevations,bridges];
 }
 
 // Simplifying one facade can move it across a close neighbour. Retain the
@@ -115,6 +133,32 @@ export function pack(data) {
   }
 }
 
+// The course loads the road, objects and landmarks, then runs of neighbouring
+// buildings. Never cut an elevation from its parcel or reset a shared delta.
+const bytes=p=>gzipSync(JSON.stringify(p)).length;
+export function sections(data,payload) {
+  const breaks=[];
+  const result=project(data,payload[9]||undefined,breaks);
+  const [axis,walls,props,colours,fronts,...rest]=result;
+  const core=[axis,'',props,colours,{},...rest], pieces=[core];
+  let from=0, offset=0;
+  while(from<breaks.length) {
+    let to=breaks.length, block;
+    do {
+      const faces=Object.fromEntries(Object.entries(fronts).filter(([i])=>+i>=from&&+i<to));
+      block=[walls.slice(offset,breaks[to-1]),faces];
+      if(bytes(block)<14200)break;
+      to=from+Math.floor((to-from)*.86);
+    }while(to>from);
+    assert(to>from,'single building over budget');
+    pieces.push(block);
+    offset=breaks[to-1];
+    from=to;
+  }
+  assert.deepEqual(assemble(structuredClone(pieces)),payload);
+  return pieces;
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(const dir of process.argv.slice(2)){
   const data=load(dir);
   console.log(dir,check(data));
@@ -123,5 +167,12 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(co
   console.log(verify(data,decoded));
   const out=JSON.stringify(payload);
   console.log('gzip',payload.map(x=>gzipSync(JSON.stringify(x)).length),gzipSync(out).length);
-  writeFileSync('src/games/degringolade/parts/streets/'+data.route.id+'.json',out+'\n');
+  const parts='src/games/degringolade/parts', id=data.route.id;
+  const chunks=sections(data,payload);
+  mkdirSync(parts+'/streets/data',{recursive:true});
+  chunks.forEach((chunk,i)=>{
+    assert(bytes(chunk)<14500,id+' section '+i+' over budget, '+bytes(chunk));
+    writeFileSync(parts+'/streets/data/'+id+i+'.json',JSON.stringify(chunk)+'\n');
+  });
+  console.log(id,'sections',chunks.map(bytes));
 }
