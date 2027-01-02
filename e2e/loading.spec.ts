@@ -220,6 +220,7 @@ test.describe('without a worker', () => {
     await expect(kept.getByRole('status')).toHaveText('Par les cornes est retiré de cet appareil. Tes notes et tes réglages restent.');
     await expect(remove).toHaveCount(0);
     await page.goto(`./#/jeu/${id}`);
+    await page.reload(); // the current document still has the game module in memory
     await expect(button(page, /^Télécharger \(\d/)).toBeVisible();
   });
 
