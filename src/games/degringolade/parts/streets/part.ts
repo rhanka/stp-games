@@ -45,7 +45,7 @@ const daylight: Theme = {
 export interface Sites {
   houses?: number;
   skyline?: Sites['sites'];
-  surface?: typeof street;
+  surface?(...args: [...Parameters<typeof street>, number[]]): void;
   canopy?(at: Point): number;
   fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number]): NonNullable<Theme['air']>;
   paving?(station: number): 'fan' | 'square' | 'plain';
@@ -71,6 +71,7 @@ export interface Sites {
 export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typicalWindows(id) ? 'B' : 'A', sites?: Sites): Part {
   const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges, returns } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
+  const walks = crossings.map(i => stations[i]);
   const { x, z, high, length, half, wayX, wayZ } = path;
   const ground = Math.min(0, ...high);
   const count = piecesOf(length), size = length / count;
@@ -129,7 +130,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       const p = at(j), q = at(j + 1), r = at(j + 2);
       const station = stations[i] + (offsets[j] + offsets[j + 1]) / 2;
       const kerbs = kerbEnds(road, i, p, q);
-      add(station * size / step, site => (sites?.surface ?? street)(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, sites?.paving?.(station)));
+      add(station * size / step, site => (sites?.surface ?? street)(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, sites?.paving?.(station), walks));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);

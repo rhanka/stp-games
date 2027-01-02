@@ -36,7 +36,7 @@ export function junctions(exits: number[][]): NonNullable<Sites['banks']> {
 
 /** All offsets start outside the playable band. Segments and kerb cuts
  * come from the same survey as the collision boundary. */
-export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving) => {
+export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving, walks) => {
   const { m, detail } = site;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const vx = dx / length, vz = dz / length;
@@ -54,6 +54,8 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   const rivoli = !fan && a[2]===3, opera = !fan && a[2]===12;
   const paix = !fan && a[2]===11, gallery = !fan && a[2]===9;
   const echelle = !fan && station>2059 && station<2225;
+  const stripes = fan ? walks : [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
+  const offCrossing = (s: number, t: number) => !stripes.some(at => at>offset+s-2 && at<offset+t+2);
   const base = sets ? hex(ring ? 0x787679 : 0x74747a) : asphalt;
   const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
   const periodic = (step: number, w: number, start: number, end: number, draw: (u: number, v: number) => void) => {
@@ -94,8 +96,9 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
         }
       }
       else if (gallery && j===1) slab(stripe,u-.08,u+.08,.014);
-      else if (!crossing && !paix) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) =>
-        slab(stripe, u-.081, u+.081, .014, s,t));
+      else if (!paix) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) => {
+        if (offCrossing(s,t)) slab(stripe, u-.081, u+.081, .014, s,t);
+      });
     }
     if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
       const u = left + (j+.5) * lane + i;
@@ -214,10 +217,8 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       for (let p=s+.04;p<t-.04;p+=.095) line(granite,l-.37,l-.025,.025,p,p+.033);
     });
   }
-  if (crossing && !ring) for (let u = left+.41; u < right-.65; u++) slab(pale,u,u+.49,.023,-1.65,1.65);
   // Addresses follow the survey stations. Stop stripes at the district
   // boundary even when it cuts right through the crossing.
-  const stripes = fan ? [336] : [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
   for (const s of stripes) {
     const lo=Math.max(0,s-1.7-offset), hi=Math.min(length,s+1.7-offset);
     if (hi<=lo) continue;
