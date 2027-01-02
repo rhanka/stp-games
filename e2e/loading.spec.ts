@@ -282,7 +282,9 @@ test.describe('without a worker', () => {
       const original = HTMLCanvasElement.prototype.getContext;
       Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
         value(this: HTMLCanvasElement, kind: string, settings?: unknown) {
-          return kind === 'webgl2' ? null : Reflect.apply(original, this, [kind, settings]);
+          return kind === 'webgl2' && this.classList.contains('cornes-stage')
+            ? null
+            : Reflect.apply(original, this, [kind, settings]);
         },
       });
     });
