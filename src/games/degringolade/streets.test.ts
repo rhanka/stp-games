@@ -190,6 +190,8 @@ it('warns both inside and outside drivers before Marceau and holds a completed s
   const race = createRace({ circuit: circuit.id, level: 'normal', karts: grid, laps: 3, seed: 217 }, track);
   const turns = circuit.streets!.turns;
   const turn = turns.find(([, , name]) => name === 'Avenue Marceau')!;
+  expect(fr.streets.directions[turns[0][2]]).toBe('Avenue des Champs-Élysées');
+  expect(en.streets.directions[turns[0][2]]).toBe('Champs-Elysees');
   expect(turn[1]).toBe(1);
   expect(turn[0]).toBeGreaterThan(950);
   expect(turn[0]).toBeLessThan(965);
@@ -203,18 +205,18 @@ it('warns both inside and outside drivers before Marceau and holds a completed s
     race.time = 30;
     draw(r, free);
     expect(r.texts()).toContain('Avenue Marceau');
-    expect(r.texts()).toContain('0:30.00');
+    expect(r.texts()).toContain('0 : 30,00');
   }
   r.reset();
   race.time = 59.99999;
   draw(r, free);
-  expect(r.texts()).toContain('1:00.00');
+  expect(r.texts()).toContain('1 : 00,00');
   splits.push(64.25);
   race.time = 65;
   race.karts[0].s = track.length + 11;
   r.reset();
   draw(r, free);
-  expect(r.texts()).toEqual(['1:04.25']);
+  expect(r.texts()).toEqual(['1 : 04,25']);
 });
 
 for (const part of courses) for (const vitesse of ['nuit', 'normal', 'fou']) for (const aide of ['oui', 'non']) {
