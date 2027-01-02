@@ -141,6 +141,11 @@ function create(ctx: GameContext): GameInstance {
     const { level, state } = stage;
     saves.value = writeRound(road[place], { pace, lamp: state.lamp, wound: woundOf(state), steps: state.steps, before: steps - state.steps, got: got - stage.got, taken: keptOf(level, state) });
   };
+  /** Structured record formats (`R2.`, `R3.`, ...) must never be overwritten with v1 JSON. */
+  const hasStructuredProgress = (raw: string): boolean => {
+    const match = /^R(\d+)\./.exec(raw);
+    return match !== null && Number(match[1]) >= 2;
+  };
   /** The best of a level that is finished, whether it is played alone or in the row. */
   const finish = () => {
     const key = `${road[place]}/${pace}`;
@@ -148,7 +153,7 @@ function create(ctx: GameContext): GameInstance {
     const own = stage.state.steps;
     news = road.length > 1 ? '' : own < time ? (time < Infinity ? texts.record : '') : texts.best(texts.time(Math.round(time / 60)));
     best[key] = [Math.min(time, own), Math.max(gears, stage.got)];
-    progress.value = writeBest(best);
+    if (!hasStructuredProgress(progress.value)) progress.value = writeBest(best);
   };
   const next = () => {
     stage = enter(++place);
