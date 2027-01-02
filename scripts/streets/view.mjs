@@ -17,13 +17,15 @@ export const ready=sites.prepare?.();
 // Compare the actual browser vertex buffers, including the canvas atlas.
 // Only the two UV coordinates on ordinary envelopes may differ.
 export function compare(){
-  const {houses}=unpack(packet),tops=neighbours(houses,houses.map(()=>0));
+  const {houses}=unpack(packet);
+  houses.push(...(sites.distant??[]));
+  const tops=neighbours(houses,houses.map(b=>b.base??0));
   let changed=0,documented=0;
   for(const house of houses){
     if(house.fronts)documented+=house.fronts.length;
     const model=mode=>{
       const m=new Mason();
-      building({m,detail:3},house,0,tops,0,mode);
+      building({m,detail:3},house,house.base??0,tops,0,mode);
       return m.model();
     };
     const a=model('A'),b=model('B');

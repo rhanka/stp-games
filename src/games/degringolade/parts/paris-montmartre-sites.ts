@@ -1,5 +1,5 @@
 import { cap, dim, hex } from '../../../cities/mason';
-import { frame, limestone, prepare, row, shade, sides, slate, trim } from './streets/architecture';
+import { frame, limestone, prepare, row, shade, sides, trim } from './streets/architecture';
 import data from './streets/data/montmartreSites.json';
 import type { Point } from './streets/layout';
 import type { Sites } from './streets/part';
@@ -55,38 +55,35 @@ const mill: Draw = (site, y, parts) => {
   }
 };
 
-// The mapped dome and campanile tops stand well beyond the ordinary
-// building strip. Only the parts above the intervening roofs are needed.
+// The intervening blocks remain in place even as the basilica disappears
+// behind them. Use the same wall treatment as the rest of the street.
+const distant = data.screen.map(({ ring, base, height, floors, ordinary }) => ({
+  rings: [ring as Point[]], wall: 0xcfc1a9, roof: 0x556376, rise: 3, base, height, floors, ordinary,
+}));
+
 const basilica: Draw = (site) => {
   const { m } = site;
   m.use('stone');
   const base = 39;
-  const wall = (x: number, z: number, u: number, v: number, h: number, roof: number) => {
-    for (const k of sides) {
-      const n = [k * (v - z), 0, k * (x - u)] as const;
-      m.face(roof ? dim(limestone, .76) : limestone, n, [x, -2, z], [u, -2, v], [u, h - roof, v], [x, h - roof, z]);
-      if (roof) m.face(slate, n, [x, h - roof, z], [u, h - roof, v], [u, h, v], [x, h, z]);
-    }
-  };
   const outline = data.basilica as Point[];
   outline.forEach(([x, z], i) => {
     const [u, v] = outline[(i + 1) % outline.length];
-    wall(x, z, u, v, base + 24, 0);
+    m.face(limestone, [v - z, 0, x - u], [x, -2, z], [u, -2, v], [u, base + 24, v], [x, base + 24, z]);
   });
   cap(m, [outline], base + 24, trim);
-  for (const [x, z, u, v, h] of data.screen) wall(x, z, u, v, h, 3);
   for (const [x, z, h, r] of [[604.3, -93.8, 73, 10.42], [591.49, -79.2, 46, 5.27], [618.7, -80.94, 46, 5.28],
     [617.47, -108.67, 46, 5.27], [588.78, -106.55, 46, 5.24]]) {
     const centre = [x, base, z] as const;
     const b = h - r * 2.1;
-    m.turn(trim, centre, [[r, 19], [r, b], [r * 1.06, b + .67], [.89 * r, b + .81 * r], [.62 * r, h - 4], [.2 * r, h], [0, h]], 16);
+    m.turn(hex(0xb8b7ad), centre, [[r, 19], [r, b], [r * 1.06, b + .67], [.89 * r, b + .81 * r], [.62 * r, h - 4], [.2 * r, h], [0, h]], 16);
     m.turn(limestone, centre, [[r * .22, h - .54], [r * .17, h + 3], [0, h + (h === 73 ? 10 : 7)]], 7);
     if (h === 73) row(16, Math.PI * 2, a => {
       const p = (r: number, h: number) => [x + Math.sin(a) * r, base + h, z + Math.cos(a) * r] as const;
       const f = frame(site, x, base, z, -a * 180 / Math.PI);
       f.panel(5, 0, b - 8, r + .09, 2.89, 7.61, shade);
-      m.bar(limestone, p(r * 1.06, b + .67), p(r * .89, b + .81 * r), .46);
-      m.bar(limestone, p(r * .89, b + .81 * r), p(r * .2, h), .52);
+      m.bar(trim, p(r * 1.06, b + .67), p(r * .89, b + .81 * r), .46);
+      m.bar(trim, p(r * .89, b + .81 * r), p(r * .62, h - 4), .52);
+      m.bar(trim, p(r * .62, h - 4), p(r * .2, h), .41);
     });
   }
   m.box(limestone, [600, base + 30, -148], [14, 68, 14]);
@@ -98,7 +95,7 @@ const basilica: Draw = (site) => {
   m.turn(trim, [600, base, -148], [[8, 62], [6, 65], [5.8, 73], [1.5, 80], [0, 84]], 8);
 };
 export default {
-  objects: data.objects, prepare,
+  objects: data.objects, prepare, distant,
   sites: [{ at: [110.452, -203.068], draw: mill }, { at: [169.728, -174.907], draw: mill },
     { at: [604.3, -93.8], spans: data.spans, draw: basilica }],
 } satisfies Sites;

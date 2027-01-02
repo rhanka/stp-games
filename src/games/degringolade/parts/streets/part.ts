@@ -49,6 +49,7 @@ export interface Sites {
     spans?: number[][];
     draw(site: Site, y: number, parts: Structure[], rings: Point[][], fronts: Pack[10][number]): void;
   }[];
+  distant?: (Building & { base: number })[];
   banks?(add: (p: Point, draw: (site: Site) => void) => void, road: Axis[]): void;
   river?(water: Point[][], houses: Building[]): { far(site: Site): void; surface: NonNullable<Theme['air']> };
 }
@@ -144,6 +145,10 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
         m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
       }
       if (river) return river.far(site);
+      if (sites?.distant) {
+        const blocks = sites.distant, tops = neighbours(blocks, blocks.map(b => b.base));
+        for (const b of blocks) building({ ...site, detail: 0 }, b, b.base, tops, ground, mode);
+      }
       m.use('water');
       for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
     },

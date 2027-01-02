@@ -169,7 +169,7 @@ export async function extract(dir,verify=false){
       const y=hill?Math.max(ground(p[0]),Math.min(39,22+(p[0][0]-220)*.05)):0;
       for(const [a,b] of edges(p))roofs.push([a,b,y+h]);
       if(hill&&bounds(p)[0]>415&&bounds(p)[2]<586&&bounds(p)[1]>-176&&bounds(p)[3]<12&&!houses.some(b=>b.id==='w'+o.id)){
-        for(const [a,b] of edges(p))if(distance(a,b)>2.4)screen.push([o,a,b,Math.round(y+h)]);
+        screen.push({o,footprint:p,y,h});
       }
     }
     for(const h of houses)for(const [a,b] of edges(h.footprint))roofs.push([a,b,ground(a)+h.height]);
@@ -200,10 +200,21 @@ export async function extract(dir,verify=false){
       // Retain the mapped street walls between the sight-line gaps and
       // the hill, including the foreground occluders outside the race strip.
       const origins=spans.map(([s])=>clear.find(r=>r[0]===s).slice(1,3));
-      const blocks=screen.filter(([,a,b])=>origins.some(p=>side(p,target,a)*side(p,target,b)<=0||
-        Math.min(Math.abs(side(p,target,a)),Math.abs(side(p,target,b)))<distance(p,target)*19));
-      audit.screen=blocks.map(([o])=>['w'+o.id,o.version]);
-      site.screen=blocks.map(([,a,b,h])=>[...a,...b,h]);
+      const blocks=screen.filter(b=>edges(b.footprint).some(([a,b])=>distance(a,b)>2.4&&origins.some(p=>
+        side(p,target,a)*side(p,target,b)<=0||Math.min(Math.abs(side(p,target,a)),Math.abs(side(p,target,b)))<distance(p,target)*19)));
+      audit.screen=blocks.map(({o,y,h})=>({id:'w'+o.id,version:o.version,ground:y,height:h,
+        origin:o.tags.height?'mapped':o.tags['building:levels']?'estimated from levels':'estimated'}));
+      // Normalise both neighbours before comparing their shared edges.
+      for(const {footprint} of blocks){
+        if(area(footprint)<0)footprint.reverse();
+        checkRing(footprint);
+      }
+      site.screen=blocks.map(({o,footprint,y,h})=>{
+        for(const b of blocks)if(b.o!==o&&close(bounds(footprint),bounds(b.footprint)))
+          assert(!overlaps({footprint},b),'overlapping skyline outlines '+o.id+' and '+b.o.id);
+        return {ring:footprint.slice(1),base:Math.round(y*10)/10,height:h,
+          floors:Number(o.tags['building:levels'])||0,ordinary:o.tags.building==='yes'};
+      });
     }
   }
   for(const [path,records,space] of [[join(dir,'proof/sites.json'),audit,2],['src/games/degringolade/parts/streets/data/'+id+'Sites.json',site,0]]){
