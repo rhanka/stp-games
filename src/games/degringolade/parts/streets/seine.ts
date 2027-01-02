@@ -111,7 +111,7 @@ export const river: Sites['river'] = (water, houses) => {
     surface(r) {
       r.push();
       r.material('water');
-      r.mesh(surface, 0, 0, 0, [.19, .42, .45, .64]);
+      r.mesh(surface, 0, 0, 0, [.087, .265, .253, .68]);
       r.pop();
     },
     far({ m }) {

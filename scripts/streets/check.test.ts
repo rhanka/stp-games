@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { check } from './check.mjs';
+import { sightlines } from './sightlines.mjs';
 import { pack, sections } from './pack.mjs';
 import { verify } from './verify.mjs';
 import { Mason } from '../../src/cities/mason';
@@ -21,6 +22,19 @@ const sample = () => ({
     closures: [], checkpoints: [1, 3],
   },
   buildings: [building(10), building(18)], monuments: [], refs: [], street: { trees: [], lamps: [], furniture: [] },
+});
+
+it('keeps only complete, visible island footprints and projects north to negative z', () => {
+  const route = { id: 'iles', origin: [0, 0], points: [[170, 0], [275, 0]], ways: [{ name: 'Quai de la Tournelle', from: 0, to: 1 }] };
+  const block = (id: number, z: number) => [
+    ...rectangle(190, z, 18, 15).slice(0, 4).map(([x, y], i) => ({ type: 'node', id: id + i, xy: [x, -y], tags: {} })),
+    { type: 'way', id, version: 7, nodes: [id, id + 1, id + 2, id + 3, id], tags: { building: 'yes', 'building:levels': '6' } },
+  ];
+  const elements = [...block(10, 135), ...block(20, 160), ...block(30, 65).slice(1)];
+  const candidates = sightlines({ route, buildings: [], monuments: [] }, { elements });
+  expect(candidates).toHaveLength(1);
+  expect(candidates[0]).toMatchObject({ id: 'w10', version: 7, footprint: rectangle(190, 135, 18, 15),
+    levels: 6, source: { height: 'estimated', levels: 'mapped' } });
 });
 
 it('round trips party walls and open courts in street format v1', () => {

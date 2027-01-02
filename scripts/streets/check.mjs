@@ -3,6 +3,7 @@ import { sightlines } from './sightlines.mjs';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { strict as assert } from 'node:assert';
 import { area, apart, bounds, close, contains, distance, edges, gap, inside, overlaps, paved, project, rings, same, side } from './geometry.mjs';
 
@@ -18,11 +19,21 @@ const bounded=(i,n)=>Number.isInteger(i)&&i>=0&&i<n;
 export function load(dir) {
   const get=name=>JSON.parse(readFileSync(join(dir,name+'.json')));
   const data={route:get('route'),buildings:get('buildings'),monuments:get('monuments'),street:get('street'),refs:get('refs/REGISTER')};
-  if(data.route.id==='etoile'&&data.route.projection){
+  let map;
+  if(data.route.id==='etoile'&&data.route.projection)map=get('map');
+  if(data.route.id==='iles'){
+    const {readMap}=createRequire(import.meta.url)(resolve(dir,'osm/read.mjs'));
+    const elements=[];
+    for(const [type,items] of Object.entries(readMap()))for(const item of items.values()){
+      if(!/\bign\b|bd.?ortho/i.test(JSON.stringify(item.tags)))elements.push({...item,type});
+    }
+    map={elements};
+  }
+  if(map){
     const sites=[...data.buildings,...data.monuments];
     // An additional, distant outline cannot take precedence over any
     // selected site. Keep the nearest eligible candidate where two overlap.
-    for(const b of sightlines(data,get('map'))){
+    for(const b of sightlines(data,map)){
       const box=bounds(b.footprint);
       const conflict=sites.find(o=>{
         if(!close(bounds(o.footprint),box))return false;

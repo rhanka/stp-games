@@ -4,15 +4,18 @@ import { area, bounds, close, crosses, distance, edges, gap, mix, project, side 
 
 export function sightlines({route,buildings,monuments},{elements}) {
   const known=new Set([...buildings,...monuments].map(b=>b.id));
-  const [lon,lat]=route.origin,[east,north]=route.projection;
+  const island=route.id==='iles',reach=island?205:105;
+  const [lon,lat]=route.origin,[east,north]=route.projection??[];
   const nodes=new Map(),ways=new Map(),members=new Set();
   for(const item of elements){
-    if(item.type==='node')nodes.set(item.id,[Math.round((item.lon-lon)*east*1000)/1000,Math.round((lat-item.lat)*north*1000)/1000]);
+    if(item.type==='node')nodes.set(item.id,island?[item.xy[0],-item.xy[1]]:
+      [Math.round((item.lon-lon)*east*1000)/1000,Math.round((lat-item.lat)*north*1000)/1000]);
     if(item.type==='way')ways.set(item.id,item);
     if(item.tags.building&&item.members)for(const m of item.members)members.add(m.ref);
   }
   const street=edges(route.points);
   const roads=route.ways.flatMap(({name,from,to},i)=>{
+    if(island)return /^(Pont |Quai )/.test(name)?street.slice(from,to):[];
     if(name==='Place Charles de Gaulle')return street.slice(from,to);
     return name!==route.ways.at(i-1).name?[street[from],street.at(from-1)]:[];
   });
@@ -29,7 +32,10 @@ export function sightlines({route,buildings,monuments},{elements}) {
       const points=r.map(n=>nodes.get(n));
       return (area(points)>0)===(i===0)?points:points.reverse();
     });
-    if(area(footprint)<16||!footprint.some(p=>roads.some(([a,b])=>gap(p,a,b)<103)))continue;
+    // The western tip of Saint-Louis stands between the two arms of
+    // the Seine, beyond the survey along the rue des Deux-Ponts.
+    if(island&&!footprint.every(([x,z])=>x>159&&x<377&&z>-8&&z<291))continue;
+    if(area(footprint)<16||!footprint.some(p=>roads.some(([a,b])=>gap(p,a,b)<reach-2)))continue;
     const near=Math.min(...footprint.map(p=>Math.min(...street.map(([a,b])=>gap(p,a,b)))));
     // Leave the audited near field (including its exclusions) untouched.
     if(near<34)continue;
@@ -44,7 +50,7 @@ export function sightlines({route,buildings,monuments},{elements}) {
     const p=mix(a,c,.5);
     return roads.some(([u,v])=>{
       const eye=mix(u,v,project(p,u,v));
-      if(distance(p,eye)>105||side(a,c,eye)>=0)return false;
+      if(distance(p,eye)>reach||side(a,c,eye)>=0)return false;
       const extent=bounds([eye,p]);
       return !walls.some(w=>close(extent,w.box)&&crosses(eye,p,...w.line));
     });
