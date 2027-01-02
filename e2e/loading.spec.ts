@@ -275,6 +275,36 @@ test.describe('without a worker', () => {
     await expect(page.locator('.play-body canvas').first()).toBeVisible();
   });
 
+  test('par-les-cornes still shows each rider when WebGL2 is unavailable', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+        value(this: HTMLCanvasElement, kind: string, settings?: unknown) {
+          return kind === 'webgl2' ? null : Reflect.apply(original, this, [kind, settings]);
+        },
+      });
+    });
+    await page.goto('./#/jeu/par-les-cornes');
+    const play = button(page, 'Jouer');
+    await downloadGame(page, play);
+    await settled(page);
+    await play.tap();
+    const picture = page.locator('.cornes-picture');
+    await expect(picture).toBeVisible();
+    const before = decodePng(await picture.screenshot());
+    const dot = button(page, 'Tuba, 5 sur 5');
+    await dot.tap();
+    await expect(page.getByRole('heading', { name: 'Tuba', exact: true })).toBeVisible();
+    await expect(dot).toHaveAttribute('aria-current', 'true');
+    await expect.poll(async () => changedPixels(before, decodePng(await picture.screenshot()))).toBeGreaterThan(100);
+    await page.screenshot({ path: 'tmp/cornes/public/repli-portrait.jpg', type: 'jpeg' });
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(page.locator('[data-round-confirm]')).toBeInViewport();
+    await page.screenshot({ path: 'tmp/cornes/public/repli-paysage.jpg', type: 'jpeg' });
+  });
+
   test.describe('par-les-cornes with a rider missing', () => {
     test.use({ networkErrors: true, viewport: { width: 412, height: 915 } });
 
