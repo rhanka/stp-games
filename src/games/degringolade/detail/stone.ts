@@ -194,6 +194,9 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
         box(light, l + edge * .5, spring, face, edge * 1.76, .17, .32, 'lrfud');
         box(shadow, l + edge * .5, .27, face, edge * 1.17, .53, .15, 'lrfu');
         ledge(u, r - l, bottom + tall - .14, face + .17, .14);
+        if (close && balconies[0]?.[0]===1) row(6,r-l,p=>{
+          box(marble,u+p,bottom+tall-.29,face+.074,.21,.27,.26,'flrd');
+        });
         if (close && w > 1.7) {
           const height = Math.min(top - .6, spring + .22);
           box(iron, u, (height + top) / 2, .86, .05, top - height, .05);
@@ -322,20 +325,21 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   for (const [j, start, end] of balconies) {
     const inset = start === end ? Math.max(0, (axes[start][1] - axes[start][0] - widths[start] - .53) / 2) : 0;
     const l = axes[start][0] + inset, r = axes[end][1] - inset, w = r - l, u = (r + l) / 2, v = levels[j];
-    ledge(u, w, v, .83, .124);
+    const depth = j===1 && flags & 1024 ? 1.34 : .78;
+    ledge(u, w, v, depth+.05, .124);
     const rail = flags & 16384 ? light : iron;
-    pane(rail, l, r, v + .94, v + 1.04, .78);
+    pane(rail, l, r, v + .94, v + 1.04, depth);
     if (detail < 2) continue;
-    pane(iron, l, r, v + .22, v + .27, .78);
+    pane(iron, l, r, v + .22, v + .27, depth);
     const n = Math.ceil(w / (close && j < 4 ? .21 : .54));
     row(n, w, p => {
       const x = u + p;
       const radius = flags & 16384 ? .076 : .027;
-      pane(rail, x - radius, x + radius, v + .13, v + .96, .78);
+      pane(rail, x - radius, x + radius, v + .13, v + .96, depth);
     });
     if (close && j < 4) for (const x of [l, r]) {
-      box(iron, x, v + .98, .5, .08, .07, .6);
-      box(iron, x, v + .54, .76, .08, .9, .08);
+      box(iron, x, v + .98, depth/2+.11, .08, .07, depth-.18);
+      box(iron, x, v + .54, depth-.02, .08, .9, .08);
     }
   }
   if (detail < 2 || rise < 1.4) return;
