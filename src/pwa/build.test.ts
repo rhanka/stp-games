@@ -40,6 +40,9 @@ const streetPacks = ['paris-etoile', 'paris-etoile-0', 'paris-etoile-1', 'paris-
 async function checkPublishedStreets(outDir: string, files: Bundle) {
   const modules = Object.values(files).flatMap(file => file.moduleIds ?? []).map(id => id.replaceAll('\\', '/'));
   expect(modules.filter(id => /\/degringolade\/(review\/|selection\/texts\.ts|parts\/streets\/(seine\.ts|data\/(?!etoile)))/.test(id))).toEqual([]);
+  const drawings = modules.filter(id => id.includes('/degringolade/detail/'));
+  expect(drawings.filter(id => /\/(?:opera|montmartre|iles|invalides|load)\./.test(id))).toEqual([]);
+  expect(drawings.filter(id => id.includes('/data/')).map(id => id.split('/').at(-1))).toEqual(['etoile.json']);
   const data = new URL('../games/degringolade/parts/streets/data/', import.meta.url);
   const samples = new Map<string, string>();
   for (const name of await readdir(data)) {
@@ -87,7 +90,7 @@ it('excludes private Paris circuits and stores both offline languages with every
       const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
       expect(languages, `bac-endormi in ${language}`).toEqual([language]);
     }
-    // The catalogue has no large games. Publish the real Sudoku files as a large test pack.
+    // Also exercise a small fixture with the real Sudoku files in a large pack.
     const largeSite: Record<string, string> = { 'index.html': '<head></head>' };
     const largeFiles = new Map([['sudoku', packs.get('sudoku')!]]);
     const largeFs = memory(largeSite);
@@ -121,6 +124,27 @@ it('excludes private Paris circuits and stores both offline languages with every
     }
 
     const downloads = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1]) as Record<string, [string, string][]>;
+    const drawing = Object.keys(files).find(name =>
+      files[name].moduleIds?.some(id => id.replaceAll('\\','/').endsWith('/degringolade/detail/data/etoile.json')))!;
+    expect(drawing).toBeTruthy();
+    expect(packs.get('degringolade')).toContain(drawing);
+    expect(downloads.degringolade).toContainEqual(['./'+drawing, expect.stringMatching(/^sha256-/)]);
+    const caches = new FakeCaches(), storage = caches as unknown as CacheStorage;
+    const library = createLibrary();
+    const ids = ['degringolade', ...streetPacks];
+    const available = (lang: 'fr' | 'en') => shares.flatMap(share => readShare(share, lang).packs);
+    expect(available('fr').find(pack => pack.id === ids[0])?.large).toBe(true);
+    await library.open(available('fr'), { base, caches: storage,
+      fetch: async url => new Response(await readFile(join(outDir,decodeURI(String(url).slice(base.length))))) });
+    for (const id of ids) expect(await library.ensure(id),id).toBe(true);
+    const noNetwork = vi.fn(async () => new Response(null, { status:503 }));
+    const reopened = createLibrary();
+    await reopened.open(available('en'), { base, caches: storage, fetch: noNetwork });
+    for (const id of ids) expect(await reopened.ensure(id),id).toBe(true);
+    const serving = start({ 'sw.js': worker }, base, caches, [], {});
+    expect(await serving.request(base+encodeURI(drawing))).toBe(await readFile(join(outDir,drawing),'utf8'));
+    expect(serving.fetch).not.toHaveBeenCalled();
+    expect(noNetwork).not.toHaveBeenCalled();
     expect(Object.keys(downloads).filter(id => id.startsWith('degringolade/paris-')).sort()).toEqual(streetPacks);
     const offline = downloads['flipper/recorded-loops'];
     expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
@@ -132,11 +156,16 @@ it('excludes private Paris circuits and stores both offline languages with every
     expect(tableWords.map((path) => words.get(path)).sort()).toEqual(['en', 'fr']);
     for (const path of tableWords) expect(part.has(`./${path}`), path).toBe(true);
     const small = new Set([...findLater(files, packs), ...findKept(files, games)]);
-    const parts = [...packs].filter(([id]) => id.includes('/'));
-    for (const [id, paths] of packs) if (!id.includes('/')) for (const path of paths) small.add(path);
+    // Large games also own language chunks. Check every such chunk
+    // against both the install list and each on-demand owner's list.
+    const heavy = new Set(games.filter(g => g.weight === 'large').map(g => g.id));
+    const optional = (id: string) => id.includes('/') || heavy.has(id);
+    const onDemand = [...packs].filter(([id]) => optional(id));
+    for (const [id, paths] of packs) if (!optional(id)) for (const path of paths) small.add(path);
+    expect(kept.has('./'+drawing)).toBe(false);
     for (const path of words.keys()) {
       const url = `./${encodeURI(path)}`;
-      const owners = parts.filter(([, list]) => list.includes(path)).map(([id]) => id);
+      const owners = onDemand.filter(([, list]) => list.includes(path)).map(([id]) => id);
       const inBase = small.has(path) || owners.length === 0;
       expect(kept.has(url), path).toBe(inBase);
       for (const id of owners) expect(downloads[id].some(([file]) => file === url), `${id}: ${path}`).toBe(!inBase);
