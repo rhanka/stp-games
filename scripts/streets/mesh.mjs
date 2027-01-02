@@ -35,8 +35,9 @@ export async function inspector() {
       return triangles;
     }
 
-    function stream(id,payload){
-      const {place,theme,circuit}=streets('paris-'+id,payload);
+    async function stream(id,payload){
+      const {default:sites}=await vite.ssrLoadModule('/src/games/degringolade/parts/paris-'+id+'-sites.ts');
+      const {place,theme,circuit}=streets('paris-'+id,payload,undefined,sites);
       const path=circuit.path, city=createCity(place,theme,path),peaks={};
       const track=buildTrack(circuit);
       const contains=([a,b,c],eye)=>side(a,b,eye)<=.002&&side(b,c,eye)<=.002&&side(c,a,eye)<=.002;
@@ -58,7 +59,7 @@ export async function inspector() {
           const sight={x:path.x[s],z:path.z[s],lookX:path.wayX[s]*sign,lookZ:path.wayZ[s]*sign,wide:.82};
           const eye=[sight.x,sight.z];
           let count=0,draws=0,grounded=false,halos=0;
-          city.draw({level,push(){},pop(){},translate(){},halo(){if(!halos++)draws++;count+=2},still(_,get){
+          city.draw({level,push(){},pop(){},translate(){},material(){},mesh(m){draws++;count+=m.indices.length/3},halo(){if(!halos++)draws++;count+=2},still(_,get){
             const model=get();
             count+=model.indices.length/3;
             draws++;

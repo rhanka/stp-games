@@ -1,7 +1,7 @@
 import { inputs } from './source.mjs';
 import { sightlines } from './sightlines.mjs';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { strict as assert } from 'node:assert';
 import { area, apart, bounds, close, contains, distance, edges, gap, inside, overlaps, paved, project, rings, same, side } from './geometry.mjs';
@@ -199,15 +199,17 @@ async function audit(dirs) {
   const {unpack}=await import('../../src/games/degringolade/parts/streets/layout.ts');
   const {verify}=await import('./verify.mjs');
   const {inspector}=await import('./mesh.mjs');
+  const {extract}=await import('./sites.mjs');
   const {inspect,stream,close}=await inspector();
   try {
     for(const dir of dirs)try {
       const data=load(dir);
       console.log(dir,check(data));
       console.log(inputs(dir,data));
+      await extract(resolve(dir),true);
       const payload=pack(data),decoded=unpack(payload);
       console.log(verify(data,decoded),inspect(decoded));
-      console.log(stream(data.route.id,payload));
+      console.log(await stream(data.route.id,payload));
     }catch(e){
       console.error(dir,e.stack);
       process.exitCode=1;

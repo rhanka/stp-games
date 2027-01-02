@@ -10,6 +10,7 @@ import { dial } from './dial';
 import { reviewParts } from './preview';
 import { courses as facadeCourses } from './parts/streets/building';
 import { course } from './parts/streets/course';
+import type { Site } from '../../cities/street';
 import { etoile as part, opera, iles, montmartre, invalides, section } from './testStreets';
 import { createRace, isOver, step } from './rules';
 import { buildTrack, sideAt } from './track';
@@ -57,10 +58,39 @@ it('keeps an incomplete survey off the grid and reuses the assembled course on a
   })).toBeUndefined();
   expect(attempts).toEqual(['paris-montmartre-0', 'paris-montmartre-1']);
   expect(choice.ready).toBeUndefined();
+  expect(await choice.prepare(async name => name.endsWith('-sites') ? undefined : section(name))).toBeUndefined();
+  expect(choice.ready).toBeUndefined();
   const built = await choice.prepare(section);
   expect(built?.circuit.id).toBe('paris-montmartre');
   expect(choice.ready).toBe(built);
   expect(await choice.prepare(async () => { throw new Error('asked for a file again') })).toBe(built);
+});
+
+it('loads one monument set per course, with finite meshes and a cheaper distance model', () => {
+  expect(courses.map(p => p.place.landmarks.length)).toEqual([1, 3, 4, 3, 3]);
+  for (const { place } of courses) {
+    const totals = [1, 2].map(detail => place.landmarks.reduce((sum, mark) => {
+      const m = new Mason();
+      place.monuments[mark.name]({ m, detail } as Site, [mark.x, mark.y, mark.z]);
+      const { vertices, indices } = m.model();
+      expect(indices.length).toBeGreaterThan(0);
+      for (let i = 0; i < vertices.length; i += MODEL_FLOATS) {
+        if (!vertices.subarray(i, i + 3).every(Number.isFinite)) throw Error(place.id + ' ' + mark.name);
+      }
+      return sum + indices.length;
+    }, 0));
+    expect(totals[1]).toBeGreaterThan(totals[0]);
+  }
+});
+
+it('clips the two distant skylines to short openings within the surveyed streets', () => {
+  for (const [part, open, blocked] of [[montmartre, 718, 723], [invalides, 946, 980]] as const) {
+    const skyline = part.place.landmarks.at(-1)!;
+    const visible = (s: number) => skyline.spans!.some(([a, b]) => a <= s && s <= b);
+    expect(visible(open)).toBe(true);
+    expect(visible(blocked)).toBe(false);
+    expect(skyline.from.length).toBeLessThan(part.place.sees.length / 4);
+  }
 });
 
 it('caps concave footprints with an open courtyard, all faces up', () => {

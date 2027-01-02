@@ -1,6 +1,6 @@
 import type { Part } from '../../world';
 import { assemble, type Sections } from './layout';
-import { streets } from './part';
+import { streets, type Sites } from './part';
 import { prepareSheet } from './surfaces';
 
 export interface Course {
@@ -23,7 +23,10 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
         if (data === undefined) return;
         sections.push(data);
       }
-      return ready ??= streets(id, assemble(sections as Sections));
+      const sites = await read(id + '-sites') as Sites | undefined;
+      if (!sites) return;
+      await sites.prepare?.();
+      return ready ??= streets(id, assemble(sections as Sections), undefined, sites);
     },
   };
 }

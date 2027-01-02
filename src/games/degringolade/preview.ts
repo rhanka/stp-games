@@ -4,7 +4,7 @@ const names: Record<string, string> = {
 };
 export const reviewParts = Object.keys(names).flatMap(id => {
   const name = 'paris-' + id;
-  return [name, name + '-0', name + '-1', ...(id === 'montmartre' ? [name + '-2'] : [])];
+  return [name, name + '-0', name + '-1', ...(id === 'montmartre' ? [name + '-2'] : []), name + '-sites'];
 });
 const params = new URLSearchParams(globalThis.location?.search);
 const key = params.get('paris') ?? '';
