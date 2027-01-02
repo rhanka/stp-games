@@ -1,0 +1,148 @@
+// Only the numbered, dimensioned elevations travel. The observation ledger stays outside the game.
+import assert from 'node:assert/strict';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {gzipSync} from 'node:zlib';
+import {load} from './check.mjs';
+import {buildingsOf, ordinary} from './pack.mjs';
+import {distance, edges, gap, mix, project, side} from './geometry.mjs';
+import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layout.ts';
+
+const read = path => JSON.parse(readFileSync(path, 'utf8'));
+const round = v => Math.round(v * 100) / 100;
+const fields = ['bays','openings','levels','heads','balconies','shop','door','dormers','shutters','chimneys','arches','cornice','iron','statues','roof','materials'];
+const origin = (source, key) => source?.[key] ?? 'estimated';
+
+function locate(route) {
+  let s = 0;
+  const lines = edges(route.points).map(([a,b], i) => {
+    const name = route.ways.find(w => i >= w.from && i < w.to)?.name;
+    const start = s;
+    s += distance(a,b);
+    return {a,b,name,start};
+  });
+  return (left,right) => {
+    const mid = mix(left,right,.5);
+    let best = Infinity, near;
+    for (const {a,b,name,start} of lines) {
+      const foot = mix(a,b,project(mid,a,b)), d = distance(mid,foot);
+      if (d >= best) continue;
+      best = d;
+      near = {street:name, station:Math.round((start + distance(a,foot) - lines[route.start].start + s) % s),
+        metres:round(d), facesRoad:side(left,right,foot)>0};
+    }
+    return near;
+  };
+}
+
+// A single map edge may comprise several nearly collinear survey edges.
+function original(ring, a, b) {
+  const indices = [];
+  for (const [j,[p,q]] of edges(ring).entries()) {
+    if (gap(p,a,b) < .34 && gap(q,a,b) < .34 && project(q,a,b)>project(p,a,b)) indices.push(j);
+  }
+  return indices;
+}
+
+export function design(span, b, face={}, additions={}, near={}) {
+  const evidence = additions.evidence ?? face.evidence ?? [];
+  const count = Math.max(1, Math.round(span / (near.street === 'Place Vendôme' ? 4 : 3.15)));
+  const bays = additions.bays ?? face.bays ?? Array(count).fill(1);
+  const n = bays.length, sum = bays.reduce((a,b)=>a+b,0);
+  const eaves = b.height - (b.rise || Math.min(3.2, b.height*.15));
+  const floors = Math.max(1, Math.min(Math.floor(eaves/2.4), Math.abs(b.floors) || Math.round((eaves-.9)/3.15)));
+  const step = eaves / (floors + .32);
+  const levels = additions.levels ?? face.levels ?? [0,...Array.from({length:floors},(_,i)=>round((i+1.32)*step))];
+  const top = levels.length-2;
+  const retail = near.facesRoad && near.metres < 40 && /Opéra|Rivoli|Paix|Castiglione|Échelle|Champs|Vendôme/.test(near.street);
+  const openings = additions.openings ?? face.openings ?? bays.map(v=>round(Math.min(1.55, span*v/sum*.49)));
+  const door = additions.door ?? face.door ?? -1;
+  const shop = additions.shop ?? face.shop ?? (retail ? bays : []);
+  const heads = additions.heads ?? face.heads ?? bays.map(()=> 'flat');
+  const balconies = additions.balconies ?? face.balconies ?? (top>=4 ? [[2,0,n-1],[top,0,n-1]] : []);
+  const dormers = additions.dormers ?? face.dormers ?? (top>2 && span>4 ? 'p' : '-').repeat(n);
+  const arches = additions.arches ?? (near.facesRoad && /Vendôme|Rivoli|Castiglione/.test(near.street));
+  const shutters = additions.shutters ?? false;
+  const chimneys = additions.chimneys ?? (span>11 && top>2 ? Math.ceil(span/22) : 0);
+  const values = {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys};
+  const source = Object.fromEntries(fields.map(k=>[k,additions.observed?.includes(k) ? 'observed' :
+    k in additions ? 'estimated' : origin(face.source,k)]));
+  const positive = v=>Number.isFinite(v)&&v>0;
+  assert(n && bays.every(positive) && openings.length===n && openings.every(w=>Number.isFinite(w)&&w>=0));
+  assert.equal(heads.length,n);
+  assert.equal(dormers.length,n);
+  assert(levels.length>1 && levels[0]===0 && levels.slice(1).every((h,i)=>positive(h-levels[i])));
+  assert(balconies.every(([j,l,r])=>j>=0&&j<=top&&l>=0&&l<=r&&r<n));
+  assert(shop.every(positive) && door>=-1 && door<(shop.length||n));
+  assert(!Object.values(source).includes('observed') || evidence.length);
+  return {values,source,evidence,notes:face.notes,address:face.address};
+}
+
+export function compile(dir) {
+  const data = load(dir), id = data.route.id, out = resolve(dir,'../detail',id);
+  const path = join(out,'observations.json'), edits = existsSync(path) ? read(path) : {};
+  const extra = join(dir,'refs/third/REGISTER.json');
+  const refs = Object.fromEntries([...data.refs,...(existsSync(extra) ? read(extra).photos ?? [] : [])].map(
+    ({key,address,date,author,licence,buildings,observation})=>[key,{address,date,author,licence,buildings,observation}]));
+  Object.assign(refs,edits.refs);
+  const root = 'src/games/degringolade', sections = [];
+  for(let i=0;existsSync(root+'/parts/streets/data/'+id+i+'.json');i++) sections.push(read(root+'/parts/streets/data/'+id+i+'.json'));
+  const packet = assemble(sections), {houses} = unpack(packet);
+  const ordered = buildingsOf(data), locateFace = locate(data.route);
+  assert.equal(houses.length,ordered.length);
+  const party = new Set(houses.flatMap(b=>b.rings.flatMap(r=>r.map((p,i)=>r[(i+1)%r.length]+'/'+p))));
+  const sheets = [], rows = [];
+  for(const record of [...ordered,...data.monuments.filter(b=>b.parts?.length)]) {
+    const index = ordered.indexOf(record), b = houses[index], edit = edits.buildings?.[record.id] ?? {};
+    const excluded = !!(edit.plain || record.recent || record.protected || (!record.faces?.length && !ordinary(record,data.monuments) && !record.name));
+    const notes = edit.notes ?? [];
+    const sheet = {id:record.id,version:record.version,name:record.name,height:record.height,materials:record.materials,
+      roof:record.roof,source:record.source,notes,excluded,reason:excluded ? record.plain : undefined,faces:[]};
+    sheets.push(sheet);
+    for(const [key] of notes) assert(['estimated','mapped'].includes(key)||refs[key],record.id+' unknown evidence '+key);
+    if(!b) {
+      sheet.faces=record.faces ?? [];
+      sheet.evidence=record.evidence;
+      sheet.parts=record.parts;
+      continue;
+    }
+    const ring = b.rings[0], drawings = [];
+    assert(distance(ring[0],record.footprint[0])<.35,record.id+' shuffled parcels');
+    for(const [edge,a] of ring.entries()) {
+      const q = ring[(edge+1)%ring.length];
+      if(party.has(a+'/'+q)) continue;
+      const span = distance(a,q), near = locateFace(q,a);
+      const sourceEdges = original(record.footprint,a,q);
+      const face = record.faces?.find(f=>sourceEdges.includes(f.edge));
+      const additions = edit.faces?.find(f=>sourceEdges.includes(f.edge));
+      const header = {edge,sourceEdges,left:q,right:a,span:round(span),...near};
+      if(excluded || (!face && !additions && (span<2.05 || b.height<3.5 || record.name))) {
+        sheet.faces.push({...header,plain:true});
+        continue;
+      }
+      const result = design(span,b,face,additions,near);
+      for(const key of result.evidence) assert(refs[key],record.id+' unknown reference '+key);
+      sheet.faces.push({...header,...result});
+      const {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys}=result.values;
+      const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad);
+      drawings.push([edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys]);
+    }
+    for(const f of edit.faces??[]) assert(sheet.faces.some(s=>s.sourceEdges.includes(f.edge)),record.id+' missing edge '+f.edge);
+    rows.push(excluded ? null : drawings);
+  }
+  for (const key of Object.keys(edits.buildings??{})) assert(sheets.some(s=>s.id===key),'unknown building '+key);
+  const payload = JSON.stringify({version:1,id,rows})+'\n';
+  const dest = root+'/detail/data';
+  mkdirSync(out,{recursive:true});
+  mkdirSync(dest,{recursive:true});
+  const counts={buildings:sheets.length,excluded:sheets.filter(s=>s.excluded).length,
+    drawn:rows.flat().filter(Boolean).length,surveyed:sheets.filter(s=>s.notes.some(([k])=>refs[k]) || s.faces.some(f=>f.evidence?.length)).length,
+    raw:Buffer.byteLength(payload),gzip:gzipSync(payload).length};
+  writeFileSync(join(out,'sheets.json'),JSON.stringify({id,credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
+    method:'Exterior edges only. Nearest street by projection. Unknown attributes and all dimensions without an explicit source are estimates. Hidden returns and short piers may be plain.',
+    counts,refs,sheets},null,2)+'\n');
+  writeFileSync(join(dest,id+'.json'),payload);
+  console.log(id,counts);
+}
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) for (const dir of process.argv.slice(2)) compile(resolve(dir));
