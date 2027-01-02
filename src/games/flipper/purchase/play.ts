@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
+import { ownsTables, purchaseEnabled } from '../../../shell/flipperPurchase';
 import { keepPlayEntitlement, readPlayEntitlement } from '../memory';
-import { ownsTables, purchaseEnabled } from '../purchaseAccess';
 
 export const SKU = 'flipper_all_tables';
 const METHOD = 'https://play.google.com/billing';

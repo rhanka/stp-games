@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import appIds from 'virtual:app-ids';
+import { takeFlipperPurchase } from './flipperPurchase';
 
 /** The game that this visit shows alone, or null: without the mark, the site is the whole catalogue. */
 export const solo = signal<string | null>(null);
@@ -16,4 +17,5 @@ const ACCEPTED = new Set<string>(appIds);
 export function takeSolo(search: string = location.search): void {
   const asked = new URLSearchParams(search).get('app');
   solo.value = asked !== null && ACCEPTED.has(asked) ? asked : null;
+  takeFlipperPurchase(search);
 }

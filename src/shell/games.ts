@@ -5,6 +5,7 @@ import { withParts } from '../core/parts';
 import { shareOf } from '../core/shares';
 import { insist } from '../pwa/update';
 import type { GameCard } from './catalogue/card';
+import { canPlayFlipperRound, purchaseEnabled } from './flipperPurchase';
 import { selectionReady } from './gameSelection';
 
 /** Where the code of this game is: its share of the list, which the browser keeps in memory. */
@@ -74,5 +75,6 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
-  return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
+  const canStart = purchaseEnabled && meta.id === 'flipper' ? canPlayFlipperRound : module.canStart;
+  return withParts({ ...module, later, selection, canStart, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }
