@@ -52,6 +52,19 @@ for (const id of ['etoile', 'opera'] as const) {
     expect(fronts).toHaveLength(1);
   });
 
+  if (id === 'opera') it('keeps the exit road ahead of the driver after turning at Garnier', () => {
+    const city = createCity(part.place, part.theme, track);
+    const scene = new Scene({ view, theme: testTheme, level: 'high', reducedMotion: false });
+    scene.begin(createPerspectiveCamera(scene, { distance: 9 }));
+    // Chase-camera position in the turn at 803 m. The four nearest
+    // districts all belong to or overlap the opposite approach.
+    const heading = 162.58 * Math.PI / 180;
+    city.draw(scene, { x: -5.26, z: -544.21, lookX: Math.sin(heading), lookZ: -Math.cos(heading), wide: .82 }, 803, false);
+    const blocks = scene.batches.filter(b => b.count && String(b.state).startsWith('streetsDetail-'))
+      .map(b => Number(String(b.state).split('-').at(-1)) >> 3);
+    for (const s of [803, 838]) expect(blocks).toContain(Math.floor(s * city.count / track.length));
+  });
+
   it(id + ' attaches only the matching drawing and preserves the undecorated survey', async () => {
     expect(await reviewSites(name, base)).toBe(base);
     expect(await detail('missing', base)).toBe(base);
