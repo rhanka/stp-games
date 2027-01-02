@@ -85,14 +85,38 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   if (!ring && paving !== 'square' && detail) {
     for (let j = 1; j < lanes; j++) {
       const u = left + j * lane;
-      if (gallery && j===1) slab(stripe,u-.08,u+.08,.014);
+      if (opera && j===2) {
+        slab(stripe,u-.067,u+.067,.012);
+        if (offset<445 && offset+length>423) {
+          const from=Math.max(0,423-offset), to=Math.min(length,445-offset);
+          const point=(s: number,d: number)=>at(s,u+(445-offset-s)*.073+d,.014);
+          m.face(stripe,up,point(from,0),point(from,.13),point(to,.13),point(to,0));
+        }
+      }
+      else if (gallery && j===1) slab(stripe,u-.08,u+.08,.014);
       else if (!crossing && !paix) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) =>
         slab(stripe, u-.081, u+.081, .014, s,t));
     }
     if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
       const u = left + (j+.5) * lane + i;
-      slab(dim(asphalt,.954), u-.28, u+.28, .004);
+      slab(dim(asphalt,.918+.058*chance(j,i,Math.floor(station/37))), u-.27, u+.27, .004);
     }
+  }
+  // Cast-iron inspection plates and the seam of the reinstated asphalt.
+  // Position and intervals are estimates. Keep these out of the islands.
+  if (detail>1 && !ring && !vendome && !crossing) {
+    const u=left+lane*.68;
+    periodic(39.7,1.08,0,length,(s,t)=>{
+      slab(dim(base,sets?.57:.88),u-.54,u+.54,.006,s,t);
+      if (t-s<1) return;
+      const centre=at(s+.54,u,.014);
+      for(let j=0;j<10;j++){
+        const p=(i: number,r: number)=>at(s+.54+r*Math.cos(i*.2*Math.PI),u+r*Math.sin(i*.2*Math.PI),.014);
+        m.face(iron,up,p(j,.39),p(j+1,.39),p(j+1,.33),p(j,.33));
+        m.face(hex(0x49484a),up,p(j,.33),p(j+1,.33),centre);
+      }
+      for(let j=-2;j<3;j++) slab(iron,u-.2,u+.2,.018,s+.52+j*.096,s+.552+j*.096);
+    });
   }
   for (const sign of [-1,1]) {
     const edge = sign < 0 ? left : right, d = sign < 0 ? -b[4] : b[2] - b[4];

@@ -163,13 +163,14 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
     },
     far(site) {
       const { m } = site;
+      const groundColour = sites?.skyline ? hex(0x807e7a) : stone;
       m.use('felt');
       // Keep the triangles under the camera small. A single kilometre-wide
       // plane loses depth precision when clipped to the phone's near plane.
       for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
         if (river && Math.abs(i) <= 3 && Math.abs(j) <= 3) continue;
         m.base = [i * 208, ground - 0.16, j * 208];
-        m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
+        m.box(groundColour, m.base, [208, 0.2, 208], 0, 'u');
       }
       if (river) return river.far(site);
       if (sites?.distant) {
