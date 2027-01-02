@@ -10,6 +10,8 @@ export type Detail = 0 | 1 | 2 | 3;
 
 /** A stretch of road and what is needed to build beside it. */
 export interface Site {
+  /** On a starting grid, split a large object into consecutive smaller jobs. */
+  defer?(task: () => void): void;
   readonly m: Mason;
   readonly theme: Theme;
   readonly language: Language;

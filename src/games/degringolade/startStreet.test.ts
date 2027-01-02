@@ -1,10 +1,13 @@
 import { expect, it, vi } from 'vitest';
+import { createCity } from '../../cities/city';
+import { createPerspectiveCamera } from '../../gl3d/camera';
 import { advance, createTestContext, testTheme } from '../../core/testing';
 import { Scene } from '../../gl3d/scene';
 import game from './index';
 import { course, type Course } from './parts/streets/course';
 import { ETOILE, finishes } from './preview';
-import { section } from './testStreets';
+import { etoile, section } from './testStreets';
+import { buildTrack } from './track';
 import * as world from './world';
 
 const ctx = createTestContext({ seed: 17, meta: game.meta });
@@ -126,4 +129,31 @@ it.each(['wall', 'point', 'bays', 'shop', 'levels', 'width', 'edge'] as const)('
   expect(await plain.refine!() === undefined).toBe(true);
   expect(part.ready === plain).toBe(true);
   expect(plain.theme.id).toBe('streetsB');
+});
+
+it('prepares actual visible districts and the horizon without submitting or hurrying any of them', () => {
+  const scene = new Scene({ view: { width: 412, height: 900 }, theme: testTheme, reducedMotion: true, level: 'low' });
+  const track = buildTrack(etoile.circuit);
+  const s = track.length - 15;
+  const eye = { x: track.x[s], z: track.z[s], lookX: track.wayX[s], lookZ: track.wayZ[s], wide: .61 };
+  scene.begin(createPerspectiveCamera(scene, { distance: 9 }));
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  const clock = vi.spyOn(performance, 'now');
+  try {
+    let t = 0;
+    clock.mockImplementation(() => t += .125);
+    const city = createCity(etoile.place, etoile.theme, track);
+    let frames = 0;
+    while (!city.draw(scene, eye, s, false, t + 3)) {
+      expect(scene.batches.some(b => b.count > 0)).toBe(false);
+      if (++frames > 300) throw Error('The grid never finished');
+    }
+    expect(frames).toBeGreaterThan(1);
+    city.draw(scene, eye, s, true);
+    expect(city.hurried).toBe(0);
+    expect(scene.batches.some(b => b.count > 0)).toBe(true);
+  } finally {
+    clock.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
