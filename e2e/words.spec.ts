@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import type { Scenario } from '../src/narrative/format';
 import { directory, placesOf, played } from './catalogue';
 import { type Language, LANGUAGES } from './cost';
-import { settled } from './driver';
+import { downloadGame, settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullBags } from './fullBag';
 import { keepSmallGames, takenByWorker } from './kept';
@@ -20,10 +20,14 @@ for (const [language, locale, play] of [['fr', 'fr-CA', 'Jouer'], ['en', 'en-CA'
     for (const id of [...played.games, ...played.short]) test(`holds the first words of a round of ${id}`, async ({ page }) => {
       await page.goto(`./#/jeu/${id}`);
       const start = page.getByRole('button', { name: play, exact: true });
+      await downloadGame(page, start);
       await expect(start).toBeEnabled();
       await settled(page); // a press that comes too soon after the page is not one
       await start.tap();
-      await expect(page.locator('canvas').first()).toBeVisible();
+      if (id === 'par-les-cornes') {
+        await page.locator('[data-round-confirm]').tap();
+        await expect(page.locator('.play-body canvas').first()).toBeVisible();
+      } else await expect(page.locator('canvas').first()).toBeVisible();
       await settled(page);
       expect(await cut(page)).toEqual([]);
     });

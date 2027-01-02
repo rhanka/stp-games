@@ -28,6 +28,11 @@ uniform sampler2D modelAtlas;
 void main() {
   float page = round(vUV.z);
   vec3 texel = page == -1. || page == -3. ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
+  if (page == -4.) {
+    vec4 leaf = texture(modelAtlas, vUV.xy);
+    if (leaf.a < .48) discard;
+    texel = leaf.rgb;
+  }
   if (page == -3.) texel = vec3(max(texel.r, max(texel.g, texel.b)));
 `).replaceAll('vColor.rgb', plain ? 'vColor.rgb*sqrt(texel)' : '(vColor.rgb*texel)');
   if (!plain) {

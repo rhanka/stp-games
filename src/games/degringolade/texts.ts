@@ -13,6 +13,10 @@ export interface Texts {
   title: string;
   /** Whom the map comes from: a duty of its licence. */
   credit: string;
+  streets: {
+    credit: string; data: string; sources: string; timing: string; windows: string;
+    directions: Record<string, string>;
+  };
   summary: string;
   learning: string;
   rules: Words[];
@@ -25,7 +29,7 @@ export interface Texts {
   where: Record<'oui' | 'non', string>;
   alone: Record<'fou', string>;
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage' | 'jungle' | 'col', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle' | 'col' | 'paris-etoile', string>;
   looks: Record<'paris' | 'cartoon' | 'paris1900', string>;
   layouts: Partial<Record<keyof Texts['looks'], string>>;
   levels: Record<Level, string>;
@@ -82,7 +86,15 @@ export const fr: Texts = {
   },
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Quatre circuits de kart : Paris, la plage, la jungle et le col au couchant. Glisse, lance tes gadgets et esquive les coups des autres.',
+  streets: {
+    directions: { 'Avenue des Champs-Élysées': 'Avenue des Champs-Élysées' },
+    credit: '© les contributeurs d’OpenStreetMap · ODbL 1.0',
+    data: 'L’Étoile · Télécharger les données adaptées',
+    sources: 'L’Étoile · Comment les décors sont faits',
+    timing: 'Sans record ni fantôme de course',
+    windows: 'Fenêtres types sur les façades sans photo',
+  },
+  summary: 'Pilote ton kart dans Paris, sur la plage, dans la jungle ou au col au couchant. Glisse, lance tes gadgets et esquive les coups des autres.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller. Un geste vif et court tourne un peu.',
@@ -94,17 +106,17 @@ export const fr: Texts = {
     'À la plage et dans la jungle, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
-    'Ton meilleur temps est gardé, avec aide et sans aide à part : la prochaine fois, tu cours contre ton fantôme.',
+    'Sur les circuits avec record, tu peux courir contre le fantôme de ta meilleure course. Les temps avec et sans aide sont séparés.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
   options: { circuit: 'Circuit', look: 'Décor de Paris', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons', drive: 'Conduite', help: 'Aide' },
   drives: { pouce: 'Pouce', boutons: 'Deux boutons', expert: 'Expert' },
   ways: { pouce: 'Un pouce tourne, l’autre tient Glisse.', boutons: 'Deux boutons sous un pouce, Glisse sous l’autre.', expert: 'Un seul pouce fait tout : tire loin pour glisser, reviens au milieu pour lâcher.' },
   helps: { oui: 'Avec aide', non: 'Sans aide' },
-  where: { oui: 'Elle adoucit tes écarts près du bord, à Rapide et à Très rapide. Folle n’a pas d’aide.', non: 'Tes temps sans aide sont gardés à part.' },
+  where: { oui: 'Elle adoucit tes écarts près du bord, à Rapide et à Très rapide. Folle n’a pas d’aide.', non: 'Tu tiens la route tout seul.' },
   alone: { fou: 'Sans aide : tu tiens la route tout seul.' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', col: 'Le col au couchant' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', col: 'Le col au couchant', 'paris-etoile': 'L’Étoile' },
   looks: { paris: 'Aujourd’hui', cartoon: 'Dessin animé', paris1900: '1900' },
   layouts: { paris1900: 'Sens inverse et chrono à part.' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
@@ -190,7 +202,15 @@ export const en: Texts = {
   },
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'Four kart tracks: Paris, the beach, the jungle and the mountain pass at sunset. Drift, use gadgets and dodge your rivals’ tricks.',
+  streets: {
+    directions: { 'Avenue des Champs-Élysées': 'Champs-Elysees' },
+    credit: '© OpenStreetMap contributors · ODbL 1.0',
+    data: 'Etoile · Download the adapted map data',
+    sources: 'Etoile · How the scenery was made',
+    timing: 'No saved time or race ghost',
+    windows: 'Typical windows on buildings without photos',
+  },
+  summary: 'Race through Paris, along the beach, into the jungle or over the mountain pass at sunset. Drift, use gadgets and dodge your rivals’ tricks.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go. A quick short swipe turns a little.',
@@ -202,17 +222,17 @@ export const en: Texts = {
     'At the beach and in the jungle, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
-    'Your best time is kept, with help and without it apart: next time, you race against your ghost.',
+    'On tracks with records, race the ghost of your best run. Times with and without help are kept separately.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
   options: { circuit: 'Track', look: 'Paris scenery', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons', drive: 'Driving', help: 'Help' },
   drives: { pouce: 'Thumb', boutons: 'Two buttons', expert: 'Expert' },
   ways: { pouce: 'One thumb steers, the other one holds Slide.', boutons: 'Two buttons under one thumb, Slide under the other.', expert: 'One thumb does it all: pull far to slide, come back to the middle to let go.' },
   helps: { oui: 'With help', non: 'No help' },
-  where: { oui: 'It softens your swerves near the edge, on Fast and Very fast. Crazy has no help.', non: 'Your times without help are kept apart.' },
+  where: { oui: 'It softens your swerves near the edge, on Fast and Very fast. Crazy has no help.', non: 'You steer on your own.' },
   alone: { fou: 'No help here: you hold the road by yourself.' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', col: 'The pass at sunset' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', col: 'The pass at sunset', 'paris-etoile': 'Etoile · Paris' },
   looks: { paris: 'Today', cartoon: 'Cartoon', paris1900: '1900' },
   layouts: { paris1900: 'Reverse route with its own times.' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },

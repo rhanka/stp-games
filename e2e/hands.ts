@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
 import { resolveOptions } from '../src/core/options';
-import { withParts } from '../src/core/parts';
+import { prepareChoices, withParts } from '../src/core/parts';
 import { createRandom } from '../src/core/random';
 import { createSession } from '../src/core/session';
 import { createRecordingRenderer, createTestContext, STEP } from '../src/core/testing';
@@ -42,7 +42,9 @@ async function load(id: string): Promise<GameModule> {
   const values = !parts ? [] : parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);
   const loaded = new Map<string, unknown>();
   for (const value of [...values, ...(parts?.variants?.only ?? []), ...(skins?.only ?? [])]) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
-  return withParts(module, (value) => loaded.get(value));
+  const read = (value: string) => loaded.get(value);
+  await prepareChoices(module, read);
+  return withParts(module, read);
 }
 
 /** The options by default, then each other choice alone. */

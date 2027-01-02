@@ -22,6 +22,7 @@ import {
 interface GameCanvasProps {
   meta: GameMeta;
   session: Session;
+  label?: string;
   /** Drawn over the box of the game. */
   children?: ComponentChildren;
   /** Buttons beside the box, in the room that it leaves on the stage. Null or nothing: the box is in the middle of the stage. */
@@ -50,7 +51,7 @@ function put({ style }: HTMLElement, sides: { [side in 'left' | 'top' | 'width' 
  * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.around`, which draws its place beyond its box. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told. So has a game with `meta.upright` on a screen held upright: its box is then the usable stage under the message, whose shape it is told, with the buttons of a view
  * in one row at the foot: their height is taken off the box, and `over.right` is 0.
  */
-export function GameCanvas({ meta, session, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
+export function GameCanvas({ meta, session, label, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -314,7 +315,9 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     // Frames run only while playing; otherwise the last one stays on screen.
     const stopFrames = followSession(session, draw, () => shown.renderer.ready());
     const stopFocus = effect(() => {
-      if (session.state.value.phase !== 'playing') return;
+      const phase = session.state.value.phase;
+      if (renderer instanceof GLRenderer) renderer.interruptTiming?.();
+      if (phase !== 'playing') return;
       // On the next frame, once the pause panel is gone and the canvas can take the focus.
       requestAnimationFrame(() => element.focus({ preventScroll: true }));
     });
@@ -340,7 +343,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
   return (
     <div class="stage" ref={stage}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} onPointerDown={onTouch} />
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={label ?? `Plateau du jeu ${meta.title}`} aria-describedby={MESSAGE_ID} onPointerDown={onTouch} />
       <div class="board" ref={board}>
         {children}
         <HeldView session={session} onFreed={() => canvas.current?.focus({ preventScroll: true })} />

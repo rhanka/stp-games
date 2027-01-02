@@ -6,18 +6,21 @@ import { texts } from './texts';
 
 /** What is stored on this device: the small games, which come with the app, then each large one, with a way to remove it. */
 export function KeptGames({ games }: { games: readonly GameCard[] }) {
+  return library.hasLists ? <KeptList games={games} /> : null; // npm run dev has no lists
+}
+
+function KeptList({ games }: { games: readonly GameCard[] }) {
   const [news, setNews] = useState('');
   const title = useRef<HTMLElement>(null);
   const small = library.ids(false);
   const ready = small.filter((id) => library.state(id).value.phase === 'ready').length;
   const large = library.ids(true);
-  if (!library.hasLists) return null; // npm run dev
   const stored = large.flatMap((id) => {
     const state = library.state(id).value;
     const total = library.total(id);
     const bytes = state.phase === 'ready' ? total : state.phase === 'loading' ? state.done : total - state.missing;
     const card = games.find(({ meta }) => meta.id === id);
-    return card && (bytes > 0 || state.phase === 'loading') ? [{ id, title: card.meta.title, phase: state.phase, bytes, total }] : [];
+    return card && (bytes > 0 || !card.meta.draft && state.phase === 'loading') ? [{ id, title: card.meta.title, phase: state.phase, bytes, total }] : [];
   });
 
   // A card that has not come yet: its game may be stored, and has no name to show.

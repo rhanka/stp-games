@@ -48,11 +48,22 @@ try {
       });
       await page.goto(`${site}#/jeu/${game}`);
       const play = page.locator('button.g-play');
+      const download = page.getByRole('button', { name: /^(Télécharger|Reprendre) \(/ });
+      await play.or(download).first().waitFor({ timeout: 12_000 });
+      if (await download.isVisible()) await download.press('Enter');
       await play.waitFor({ timeout: 12_000 });
       await page.waitForTimeout(700);
       await shot('game-page');
       await play.click();
-      const canvas = page.locator('canvas').first();
+      const canvas = page.locator('.stage canvas').first();
+      const confirm = page.locator('[data-round-confirm]');
+      for (let step = 0; step < 5; step++) {
+        await canvas.or(confirm).first().waitFor({ timeout: 8_000 });
+        if (!(await confirm.isVisible())) break;
+        const choice = await confirm.getAttribute('data-round-confirm');
+        await confirm.click();
+        await page.locator(`[data-round-confirm="${choice}"]`).waitFor({ state: 'hidden' });
+      }
       await canvas.waitFor({ timeout: 8_000 });
       await page.waitForTimeout(2_200);
       await shot('round-start');

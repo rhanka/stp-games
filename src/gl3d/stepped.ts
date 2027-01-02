@@ -11,8 +11,8 @@ export class SteppedRenderer extends SceneRenderer {
   /** The level of the current shaders. Set by `setupSolid`, which the constructor of the parent calls: no first value here. */
   declare protected linked: Level;
 
-  constructor(gl: WebGL2RenderingContext, init: SceneInit, scene?: Scene, steps?: readonly Step[]) {
-    super(gl, init, scene, new FluidMeter(init.name, init.level, init.memory, steps));
+  constructor(gl: WebGL2RenderingContext, init: SceneInit, scene?: Scene, steps?: readonly Step[], meter = new FluidMeter(init.name, init.level, init.memory, steps)) {
+    super(gl, init, scene, meter);
   }
 
   override setImage(image: SceneInit['image']): boolean {

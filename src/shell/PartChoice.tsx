@@ -8,6 +8,7 @@ import { texts as roundTexts } from './roundTexts';
 import { texts } from './startTexts';
 import { Icon, StarIcon } from './theme/Icon';
 import { painted, useCutPicture } from './theme/painted';
+import { followPartChoice } from './partChoiceScroll';
 
 interface PartChoiceProps {
   /** The game, and its option that names the part. */
@@ -28,23 +29,13 @@ export function PartChoice({ id, option, value, onChange, level, chosen }: PartC
   const row = useRef<HTMLFieldSetElement>(null);
   const place = useRef(0);
   place.current = option.choices.findIndex((choice) => choice.value === value);
-  const opened = useRef(false);
-  const show = (behavior: ScrollBehavior) => {
-    const box = row.current;
-    const card = box?.querySelectorAll('label')[place.current];
-    if (!box || !card) return;
-    const [all, one] = [box.getBoundingClientRect(), card.getBoundingClientRect()];
-    box.scrollBy({ left: one.left + one.width / 2 - all.left - all.width / 2, behavior });
-  };
+  const scroll = useRef<ReturnType<typeof followPartChoice> | null>(null);
   useLayoutEffect(() => {
-    show(opened.current ? 'auto' : 'instant');
-    opened.current = true;
-  }, [value]);
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(() => show('instant'));
-    observer.observe(row.current!);
-    return () => observer.disconnect();
-  }, []);
+    const follow = followPartChoice(row.current!, () => place.current);
+    scroll.current = follow;
+    return follow.dispose;
+  }, [option.choices]);
+  useLayoutEffect(() => scroll.current?.choose(), [value]);
   return (
     <fieldset ref={row} class="g-parts">
       <legend class="visually-hidden">{option.label}</legend>

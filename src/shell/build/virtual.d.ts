@@ -20,6 +20,9 @@ declare module 'virtual:first-cards' {
   export default first;
 }
 
+/** Defined by src/shell/build/code.ts, true only on the local review server. */
+declare const __KART_REVIEW__: boolean;
+
 /** Where the code of the games is, in shares: src/shell/build/code.ts. */
 declare module 'virtual:game-code' {
   type Files<T = unknown> = Readonly<Record<string, () => Promise<T>>>;

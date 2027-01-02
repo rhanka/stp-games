@@ -1,4 +1,4 @@
-// Real-race stills (the default), choices and slide captures use an existing production build.
+// Daytime races, choices and slides use an existing production build. Night lighting is local only.
 // KART_ONLY=choice takes the start-screen stills (KART_LOCALE=en-CA for English).
 // KART_ONLY=slide takes only the Cookout close-up. --studio, --scout and --film use the workshop.
 import { execFile } from 'node:child_process';
@@ -73,7 +73,7 @@ async function openRace(page, base, kart, pilot, night, elapsed = 6_200) {
   await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
 }
 
-async function captureRaces(browser, base) {
+async function captureRaces(browser, base, nightBase) {
   for (const [kart, , , pilot] of names) {
     for (const light of ['day', 'night']) {
       for (const { name, ...screen } of screens.filter(({ name }) => !process.env.KART_SCREEN || name === process.env.KART_SCREEN)) {
@@ -83,7 +83,7 @@ async function captureRaces(browser, base) {
         let pageError;
         page.on('pageerror', error => { pageError ??= error; });
         try {
-          await openRace(page, base, kart, pilot, light === 'night');
+          await openRace(page, light === 'night' ? nightBase : base, kart, pilot, light === 'night');
           if (pageError) throw pageError;
           await page.screenshot({ path: `${out}/race-${kart}-${circuits[kart]}-${light}-${name}.png` });
         } catch (error) {
@@ -450,7 +450,14 @@ try {
       const [gameBefore, gameAfter] = await Promise.all([gameGzip(baseline), gameGzip('dist')]);
       await writeFile(`${out}/race-gzip.json`, `${JSON.stringify({ gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore }, null, 2)}\n`);
     }
-    await captureRaces(browser, base);
+    const night = await createServer({ mode: 'paris-review', configLoader: 'runner', cacheDir: work + '/night',
+      server: { host: '127.0.0.1' } });
+    try {
+      await night.listen();
+      await captureRaces(browser, base, night.resolvedUrls.local[0]);
+    } finally {
+      await night.close();
+    }
     await captureSlide(browser, base);
   }
 } finally {

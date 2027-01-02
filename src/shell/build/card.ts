@@ -6,12 +6,13 @@ import { isFeatured, lookOf } from './looks';
 
 /** The categories, the tag and the energy of an older game come from the shared file; what a game declares wins. */
 export function toCard({ meta }: GameModule): GameCard {
-  const { id, title, summary, learning, players, endless, weight, parts, skins, draft } = meta;
+  const { id, title, boxLabel, summary, learning, players, endless, weight, parts, skins, draft } = meta;
   const known = existingGames[id];
   const energy = meta.energy ?? known?.energy;
   return {
     meta: {
       id, title, summary, learning, players,
+      ...(boxLabel && { boxLabel }),
       categories: meta.categories ?? known?.categories ?? [],
       educational: meta.educational ?? known?.educational ?? false,
       ...(energy && { energy }),
