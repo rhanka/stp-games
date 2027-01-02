@@ -54,7 +54,8 @@ const round = n => Math.round(n * 10) / 10;
 const box = b => ({ ...b, box: bounds(b.footprint) });
 
 export async function blocks(dir, { route, buildings, monuments }, out, edits) {
-  const existing = [...buildings, ...monuments].map(b => box({ ...b, placed: true }));
+  const existing = [...buildings, ...monuments].map(b => box({ ...b, placed: true,
+    height: edits.buildings?.[b.id]?.grid?.height ?? b.height }));
   const known = new Set(existing.map(b => b.id));
   const pavedRoad = paved(route.points).map(footprint => box({ footprint }));
   const polys = existing.slice();
@@ -133,7 +134,7 @@ export async function blocks(dir, { route, buildings, monuments }, out, edits) {
   }
   const selected = walls.filter(w => w.hits && w.span >= .65 && !w.b.parts);
   const rows = selected.map(({b,a,c,y,hits,visible}) => {
-    const simple = !!(edits.buildings?.[b.id]?.plain || b.recent || b.protected || b.plain === true ||
+    const simple = !edits.buildings?.[b.id]?.grid && !!(edits.buildings?.[b.id]?.plain || b.recent || b.protected || b.plain === true ||
       /recent|postwar|reconstruct|raised/i.test(b.plain || ''));
     // Continue the dark shop base around surveyed corners in the distant
     // tier only. The exact storefronts replace it as the street loads.

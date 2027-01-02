@@ -107,7 +107,7 @@ export function compile(dir) {
   const ordered = buildingsOf(data), locateFace = locate(data.route);
   assert.equal(houses.length,ordered.length);
   const party = new Set(houses.flatMap(b=>b.rings.flatMap(r=>r.map((p,i)=>r[(i+1)%r.length]+'/'+p))));
-  const sheets = [], rows = [], colours = [], bases = {};
+  const sheets = [], rows = [], colours = [], bases = {}, grids = {};
   const tinted = id==='etoile' || id==='opera';
   for(const record of [...ordered,...data.monuments.filter(b=>b.parts?.length)]) {
     const index = ordered.indexOf(record), b = houses[index], edit = edits.buildings?.[record.id] ?? {};
@@ -130,6 +130,16 @@ export function compile(dir) {
       const palette=finish(record,edit);
       sheet.finish={palette,source:'estimated',order:['wall','roof','joinery','canvas']};
       colours.push(palette.map(v=>parseInt(v,16)));
+      if (edit.grid) {
+        const { height, levels, base, glass, edges, evidence } = edit.grid;
+        assert(excluded && !edit.base && !record.recent && !record.protected && !edit.faces?.length);
+        assert(Number.isInteger(levels) && levels > 1 && levels <= 12 && base > 2 && height > base+2*(levels-1) && height < 35);
+        assert(evidence.length && evidence.every(k => refs[k]) && edges.length);
+        assert(!record.levels || levels === record.levels);
+        sheet.height = height;
+        sheet.grid = edit.grid;
+        grids[index] = [height, levels, base, Number(!!glass), ...edges.flat()];
+      }
       if (excluded && edit.base) {
         const [h,tone]=edit.base;
         assert(h>0 && h<b.height && /^[a-f\d]{6}$/i.test(tone));
@@ -182,6 +192,13 @@ export function compile(dir) {
       drawings.push(drawing);
     }
     for(const f of edit.faces??[]) assert(sheet.faces.some(s=>s.sourceEdges.includes(f.edge)),record.id+' missing edge '+f.edge);
+    for(const [edge,n] of edit.grid?.edges??[]) {
+      const pan=sheet.faces.find(f=>f.edge===edge);
+      // The return onto the intersecting street may face away from
+      // the nearest station, but is visible before turning the corner.
+      assert(pan && Number.isInteger(n) && n>0 && pan.span/n>1.2,record.id+' invalid grid');
+      pan.grid={levels:edit.grid.levels,bays:n,source:'estimated',evidence:edit.grid.evidence};
+    }
     rows.push(excluded ? null : drawings);
   }
   for (const key of Object.keys(edits.buildings??{})) assert(sheets.some(s=>s.id===key),'unknown building '+key);
@@ -219,7 +236,7 @@ export function compile(dir) {
     return [x,z];
   });
   const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,garden,bases:Object.keys(bases).length?bases:undefined,
-    lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
+    grids:Object.keys(grids).length?grids:undefined,lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});

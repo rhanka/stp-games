@@ -20,6 +20,7 @@ export interface Elevations {
   objects?: number[][];
   exits?: number[][];
   bases?: Record<number,number[]>;
+  grids?: Sites['grids'];
   islands?: Point[][];
   stairs?: number[][];
   fences?: Point[][];
@@ -379,6 +380,43 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   });
 }
 
+// Plain envelopes on Serbie. A dark plinth and regular window courses on
+// the street edges only. Keep the silhouettes and party walls unadorned.
+function grid(site: Site, b: Building, y: number, [height, levels, base, glazed, ...edges]: number[]) {
+  const ring = b.rings[0], { m, detail } = site;
+  for (let i = 0; i < edges.length; i += 2) {
+    const edge = edges[i], bays = edges[i+1];
+    const [x,z] = ring[(edge+1)%ring.length], [a,c] = ring[edge];
+    const span = Math.hypot(a-x,c-z), unit = span / bays;
+    const { at, box, out } = frame(site,x,y,z,Math.atan2(c-z,a-x)*180/Math.PI);
+    const pane = (t: Paint, l: number, r: number, low: number, high: number, d: number) =>
+      m.face(t,out,at(l,low,d),at(r,low,d),at(r,high,d),at(l,high,d));
+    const stone = hex(b.wall), step = (height-base-.36)/(levels-1);
+    m.use('matte');
+    pane(glazed ? iron : dim(stone,.61),0,span,0,base,.07);
+    for (let j=0;j<levels;j++) {
+      const bottom = j ? base+(j-1)*step : 0, h = j ? step : base;
+      const inset = unit * (glazed || !j ? .047 : .19);
+      const low = bottom + h * (!j ? .06 : glazed ? .08 : .2), top = bottom+h*.88;
+      for (let k=0;k<bays;k++) {
+        const l = k*unit+inset, r = (k+1)*unit-inset;
+        if (!j && detail >= 2) {
+          pane(white,l,r,low,top,.092);
+          texture(m,897+(k%3)*42,722,39,43);
+        } else pane(dim(j ? glass : iron, (glazed && j ? 1.65 : 1) + .46*chance(k,j,x)), l,r,low,top,.092);
+        if (detail < 2) continue;
+        const u = (l+r)*.5;
+        pane(j ? stone : dim(stone,.65),u-.046,u+.046,low,top,.12);
+        if (detail===3 && j && j<4) {
+          box(dim(stone,.75),u,top,.14,r-l+.08,.11,.16,'fd');
+          box(stone,u,low,.14,r-l+.08,.086,.16,'fu');
+        }
+      }
+      box(j ? dim(stone,.8) : iron,span/2,bottom+h-.11,.12,span,.18,.18,'fd');
+    }
+  }
+}
+
 function furniture({ m, detail }: Site, kind: number, [x, z]: Point, y: number) {
   if (detail < 2 || kind !== 0) return;
   m.use('matte');
@@ -394,7 +432,7 @@ function furniture({ m, detail }: Site, kind: number, [x, z]: Point, y: number) 
 export function decorate(data: Elevations, sites: Sites): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
-  return { ...sites, houses: data.rows.length,
+  return { ...sites, houses: data.rows.length, grids: data.grids,
     objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
     fixtures: data.objects ? fixtures(data.id === 'opera') : sites.fixtures,
     banks: data.exits || data.islands || data.stairs ? (add,path)=>{
@@ -420,6 +458,11 @@ export function decorate(data: Elevations, sites: Sites): Sites {
     // middle of its street frontage so it stays in the driver's sight.
     frontage(index, b) {
       const ring = b.rings[0];
+      const grid = data.grids?.[index];
+      if (grid) {
+        const edge = grid[4], [x,z] = ring[edge], [a,c] = ring[(edge+1)%ring.length];
+        return [(x+a)/2,(z+c)/2];
+      }
       let best = 0, centre: Point | undefined;
       for (const f of data.rows[index] ?? []) {
         const flags = f[9];
@@ -453,6 +496,8 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       const entry = faces?.find(f => f[9] & 32768);
       const shell = entry ? court(site, b, y, entry[0], entry[1], entry[3]) : b;
       building(site, { ...shell, fronts: undefined }, y, tops, ground);
+      const courses = data.grids?.[index];
+      if (courses) grid(site, b, y, courses);
       // A single change of material at the foot of a modern envelope.
       // No openings, trim, store divisions or roof ornament.
       const base = data.bases?.[index];
