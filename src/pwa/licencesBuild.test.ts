@@ -98,6 +98,7 @@ describe('buildLicenceAssets', () => {
       expect(html, name).toContain('OpenStreetMap');
       expect(html, name).toContain('ODbL 1.0');
       expect(html, name).toContain('href="../scripts/streets/etoile.json"');
+      expect(html, name).toMatch(name === 'fr' ? /etoile\.json"[^>]*>[^<]*connexion requise/i : /etoile\.json"[^>]*>[^<]*internet required/i);
 
       // All exact shipped runtime package copyrights and versions from node_modules.
       for (const expected of [

@@ -52,6 +52,19 @@ function pixels(step: number, [width, height]: readonly [number, number], device
 }
 
 describe('a scene on a slow device', () => {
+  it('tells the game which of the two low resolution steps actually drew the scene', () => {
+    for (const step of [LOW, LOW + 1]) {
+      const { renderer } = open(step);
+      renderer.resize(...TABLET, 1);
+      let share: number | undefined;
+      renderer.frame(() => {}, r => {
+        share = r.resolution;
+        r.begin(createPerspectiveCamera(VIEW, { distance: 10 }));
+      });
+      expect(share).toBe(SCALED_STEPS[step].ratio);
+    }
+  });
+
   it('has fewer pixels, and what is written over it always has them all', () => {
     for (const [size, device] of [[TABLET, 1.5], [TABLET, 1], [PHONE, 2.6]] as const) {
       const seen = SCALED_STEPS.map((_, step) => pixels(step, size, device));

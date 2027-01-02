@@ -16,12 +16,78 @@ const ctx = createTestContext({ seed: 17, meta: game.meta });
 function start(part: Course) {
   return game.create({ ...ctx, part, options: { ...ctx.options, circuit: ETOILE } });
 }
-function picture(race: ReturnType<typeof start>) {
-  const scene = new Scene({ view: { width: 412, height: 900 }, theme: testTheme, reducedMotion: true, level: 'low' });
+function picture(race: ReturnType<typeof start>, scene = new Scene({ view: { width: 412, height: 900 }, theme: testTheme, reducedMotion: true, level: 'low' })) {
+  scene.reset();
   race.render3d!(scene);
   return scene.batches.filter(b => b.count && typeof b.state === 'string' && b.state.startsWith('streets'))
     .map(b => String(b.state).split('-')[0]);
 }
+
+it.each([['low', .6], ['plain', .72]] as const)('protects the next grid after %s at %f, even with every section cached', async (level, resolution) => {
+  const choice = await course(ETOILE, 2);
+  const grid = (await choice.prepare(section))!;
+  await grid.refine!();
+  const refine = vi.spyOn(grid, 'refine');
+  const scene = Object.assign(new Scene({ view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: true, level: 'low' }), { resolution: .72 });
+  const frame = () => new Set(picture(race, scene));
+  let race = start(choice);
+  try {
+    await vi.waitFor(() => expect(frame()).toEqual(new Set(['streetsDetail'])));
+    advance(race, 6);
+    scene.level = level;
+    scene.resolution = resolution;
+    expect(frame()).toEqual(new Set(['streetsDetail']));
+    scene.level = 'low';
+    scene.resolution = .72;
+    for (const [frames, duration] of [[10, 16], [150, 23], [150, 16.7]]) {
+      race.dispose?.();
+      race = start(choice);
+      await Promise.resolve();
+      expect(frame()).toEqual(new Set(['streetsB']));
+      expect(refine).toHaveBeenCalledOnce();
+      advance(race, 6);
+      let now = 100;
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      try {
+        for (let i = 0; i < frames; i++) {
+          now += duration;
+          race.update(1 / 60);
+          expect(frame()).toEqual(new Set(['streetsB']));
+        }
+      } finally { clock.mockRestore(); }
+    }
+    race.dispose?.();
+    race = start(choice);
+    await vi.waitFor(() => expect(frame()).toEqual(new Set(['streetsDetail'])));
+    expect(refine).toHaveBeenCalledTimes(2);
+  } finally { race.dispose?.(); refine.mockRestore(); }
+});
+
+it('slices the first plain grid without forcing all its districts into the first frame', async () => {
+  const { part } = await held();
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  const created = vi.spyOn(world, 'createWorld');
+  const race = start(part);
+  const scene = Object.assign(new Scene({ view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: true }), { resolution: 1 });
+  let t = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => t += .125);
+  try {
+    const city = created.mock.results[0].value.city;
+    let frames = 0;
+    while (!picture(race, scene).includes('streetsB')) {
+      if (++frames > 120) throw Error('Plain grid missed the countdown');
+    }
+    expect(frames).toBeGreaterThan(0);
+    expect(city.hurried).toBe(0);
+    advance(race, 6);
+    expect(race.status.value).toMatch(/Tour 1/);
+  } finally {
+    race.dispose?.();
+    clock.mockRestore();
+    created.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
 
 // Read the real files before the test. Only the last response is held back.
 async function held() {
