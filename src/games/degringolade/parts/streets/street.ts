@@ -162,9 +162,91 @@ export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: n
     }
     return;
   }
-  if (kind === 2 || kind === 6) {
-    for (const h of [.45, .83]) m.box(ink, [x, y + h, z], [1.7, .12, h < .5 ? .49 : .14], turn);
-    for (const i of [-.6, .6]) m.box(ink, [x + Math.cos(turn) * i, y + .36, z - Math.sin(turn) * i], [.12, 1, .14], turn);
+  if (kind === 6) return; // Unsurveyed fence hints. No object on the street.
+  const at = (u: number, h: number, d = 0): V =>
+    [x + Math.cos(turn) * u + Math.sin(turn) * d, y + h, z - Math.sin(turn) * u + Math.cos(turn) * d];
+  const box = (c: Paint, u: number, h: number, d: number, w: number, l: number, depth: number) =>
+    m.box(c, at(u, h, d), [w, l, depth], turn);
+  const green = hex(0x235043), wood = hex(0x567059);
+  if (kind === 14) {
+    // Race spectators, behind a closure. No persistent street feature.
+    if (!detail) return;
+    const size = .82 + chance(x, z) * .24;
+    box(ink, 0, size * .4, 0, .34, size * .86, .26);
+    const shirt = [gold, cream, hex(0x4a688a), hex(0xae5140), green][Math.floor(chance(x, 1) * 5)];
+    box(shirt, 0, size * 1.13, 0, .48, size * .7, .33);
+    const skin = mix(hex(0x734331), hex(0xffcfab), chance(z, 2));
+    m.turn(skin, base, [[.13, size * 1.44 + .1], [.17, size * 1.64 + .1], [0, size * 1.85 + .1]], 5);
+    if (detail > 1) {
+      box(ink, 0, size * 1.74, -.03, .29, .12, .31);
+      for (const i of [-1, 1]) m.bar(shirt, at(i * .19, size * 1.35), at(i * .36, size * (.9 + chance(x, i, 4)), .18), .14);
+    }
+    return;
+  }
+  if (kind === 2) {
+    box(wood, 0, .46, 0, 1.79, .09, .54);
+    box(wood, 0, .84, -.22, 1.79, .23, .08);
+    for (const i of [-.61, .61]) {
+      box(ink, i, .42, -.22, .09, 1, .09);
+      if (detail) box(ink, i, .18, .19, .09, .55, .09);
+    }
+    return;
+  }
+  if (kind === 5 || kind === 9 || kind === 13) {
+    const n = detail > 1 ? 10 : 6;
+    if (kind === 5) {
+      m.turn(green, base, [[.72, 0], [.7, .36], [.62, .45], [.62, 3.08], [.74, 3.17], [.65, 3.49], [0, 3.84]], n);
+      m.turn(dim(cream, .81), base, [[.635, .55], [.635, 3]], n);
+    } else if (kind === 13) m.turn(green, base, [[.23, 0], [.14, .87], [.24, 1.1], [0, 1.34]], n);
+    else {
+      m.turn(green, base, [[.51, 0], [.4, .32], [.32, .91], [.5, 1.14], [0, 1.2]], n);
+      for (const a of [-.23, .23]) for (const b of [-.23, .23])
+        m.turn(green, at(a, 0, b), [[.11, 1], [.073, 1.57], [.13, 1.87], [.07, 2.12]], 4);
+      m.turn(green, base, [[0, 2.16], [.53, 2.22], [.36, 2.46], [.09, 2.62], [0, 2.78]], n);
+    }
+    return;
+  }
+  if (kind === 8) {
+    box(green, 0, 1.19, 0, 2.42, 2.58, 1.86);
+    box(ink, 0, 2.57, 0, 2.87, .23, 2.27);
+    box(dim(cream, .77), 0, 1.56, .94, 2.07, 1.44, .06);
+    box(green, 0, 2.74, 0, 2.52, .24, 2);
+    return;
+  }
+  if (kind === 10 || kind === 11) {
+    const bus = kind === 11;
+    for (const i of [-1, 1]) {
+      box(ink, i * 1.19, bus ? 1.2 : .45, -.59, .09, bus ? 2.58 : 1.15, .1);
+      if (!bus) box(green, i * 1.19, .96, .07, .1, .12, 1.47);
+    }
+    if (bus) {
+      box(cream, 0, 2.53, 0, 3.29, .16, 1.68);
+      box(ink, 0, .5, -.31, 1.53, .13, .37);
+      box(hex(0x637780), 1.22, 1.29, .03, .08, 2.22, 1.23);
+    } else {
+      box(green, 0, .96, -.59, 2.51, .12, .14);
+      box(ink, 0, .12, 0, 2.46, .25, 1.52);
+      for (let i = -7; i <= 7; i++) box(green, i * .15, .59, -.59, .05, .73, .05);
+    }
+    return;
+  }
+  if (kind === 12) {
+    for (const i of [-.7, .7]) {
+      box(ink, i, .32, 0, .11, .86, .11);
+      box(cream, i, .77, 0, .72, .06, .71);
+      for (const d of [-.59, .59]) box(wood, i, .43, d, .45, .12, .42);
+    }
+    return;
+  }
+  if (kind === 4) {
+    box(ink, 0, 1.46, 0, .13, 3.15, .13);
+    box(ink, 0, 2.76, 0, .34, .96, .32);
+    for (const i of [-1, 0, 1]) box(hex([0x27564b, 0x875c32, 0xac3b32][i + 1]), 0, 2.76 + i * .29, .17, .2, .2, .04);
+    return;
+  }
+  if (kind === 3) {
+    box(ink, 0, .41, 0, .11, .98, .11);
+    if (detail) m.turn(ink, base, [[.07, .97], [.085, 1.05], [0, 1.13]], 5);
     return;
   }
   const h = height || (kind === 1 ? 5.8 : kind === 3 ? .88 : 3.1);
