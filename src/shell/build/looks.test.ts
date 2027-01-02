@@ -61,12 +61,19 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
-it('is never both for an age and not for it, and keeps pinball off the first page of the youngest', () => {
-  for (const [path, { ages = [], notFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
-    expect(notFor.filter((age) => ages.includes(age)), path).toEqual([]);
-    expect(new Set(notFor).size, path).toBe(notFor.length);
+it('keeps age recommendations and first-page exclusions separate', () => {
+  for (const [id, { ages = [], notFor = [] }] of written) {
+    expect(notFor.filter((age) => ages.includes(age)), id).toEqual([]);
+    expect(new Set(notFor).size, id).toBe(notFor.length);
   }
-  expect(flipperLook.notFor).toEqual(['3-6']);
+  expect(Object.fromEntries(written.filter(([, look]) => look.notFor).map(([id, look]) => [id, look.notFor]))).toEqual({
+    flipper: ['3-6'],
+    'par-les-cornes': ['3-6'],
+    'poudre-d-escampette': ['11-14', '15'],
+  });
+  expect(lookOf('poudre-d-escampette').ages).toEqual(['3-6', '7-10']);
+  expect(lookOf('par-les-cornes').ages).toEqual(['7-10', '11-14', '15']);
+  expect(AGE_ORDER['7-10']?.slice(0, 2)).toEqual(['poudre-d-escampette', 'par-les-cornes']);
 });
 
 it('says that a box looks right only for ages of the game, each one once', () => {

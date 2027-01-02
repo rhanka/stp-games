@@ -30,6 +30,7 @@ export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isN
     <li class="g-spot">
       <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': meta.look?.band }}>
         <Cover id={meta.id} print />
+        {meta.boxLabel && <span class="g-box-label" aria-hidden="true">{meta.boxLabel}</span>}
         {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
         <h3 id={`${id}-title`}>
           <span class="g-box-title" style={{ '--g-letters': visualUnits(meta.title) }}>{meta.title}</span>

@@ -95,6 +95,8 @@ const ROOMS = {
   docks: ['quai-sillage'],
   /** A slope at four hours of the day, its words on dark panels: src/games/poudre-d-escampette/contrast.test.ts measures both. */
   snow: ['poudre-d-escampette'],
+  /** An evening slope whose words have a dark edge or a panel: src/games/par-les-cornes/index.test.ts measures them, and the five riders on the snow. */
+  horns: ['par-les-cornes'],
   /** A workshop by night: src/games/grand-ressort/theme.test.ts measures floors, dangers and the toy on what is behind them. */
   workshop: ['grand-ressort'],
   /** Cut stones on a dark tray, each with its shape and its rank: measured in doublons/rules.test.ts. */
