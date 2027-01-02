@@ -23,14 +23,13 @@ let root = OLD,
 const oldAssets = new Set(fs.readdirSync(path.join(OLD, 'assets')));
 const fewNewAssets = fs.readdirSync(path.join(NEW, 'assets')).filter((name) => !oldAssets.has(name)).length <= 8;
 // A large game comes to the device only when the player asks: the published lists name them.
-const largeGames = new Set(
-  fs
-    .readdirSync(path.join(NEW, 'assets'))
-    .filter((name) => /^packs-.*\.json$/.test(name))
-    .flatMap((name) => JSON.parse(fs.readFileSync(path.join(NEW, 'assets', name), 'utf8')))
-    .filter((pack) => pack.large)
-    .map((pack) => pack.id),
-);
+const packs = fs
+  .readdirSync(path.join(NEW, 'assets'))
+  .filter((name) => /^packs-.*\.json$/.test(name))
+  .flatMap((name) => JSON.parse(fs.readFileSync(path.join(NEW, 'assets', name), 'utf8')).games);
+if (!packs.length) throw new Error('No list of games in the new site');
+const largeGames = new Set(packs.filter((pack) => pack.large).map((pack) => pack.id));
+console.log('Games downloaded on request:', [...largeGames].join(', ') || 'none');
 const gz = new Map();
 const asked = [];
 const server = http.createServer((q, r) => {
@@ -268,7 +267,16 @@ try {
     check(`large game ${id}: offline and not downloaded, its page offers the download`, offered);
     mode = 'on';
     if (offered) await downloadOf(b).tap();
-    const came = offered && (await open(b, id, false));
+    const came =
+      offered &&
+      (await b
+        .getByRole('button', { name: 'Jouer', exact: true })
+        .waitFor({ timeout: 120000 })
+        .then(
+          () => true,
+          () => false,
+        ));
+    check(`large game ${id}: downloaded on request`, came);
     mode = 'off';
     await b.reload();
     const stays = came && (await open(b, id, false));
