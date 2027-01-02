@@ -89,7 +89,7 @@ export const fr: Texts = {
   streets: {
     directions: { 'Avenue des Champs-Élysées': 'Avenue des Champs-Élysées' },
     credit: '© les contributeurs d’OpenStreetMap · ODbL 1.0',
-    data: 'L’Étoile · Télécharger les données adaptées',
+    data: 'L’Étoile · Télécharger les données adaptées (connexion requise)',
     sources: 'L’Étoile · Comment les décors sont faits',
     timing: 'Sans record ni fantôme de course',
     windows: 'Fenêtres types sur les façades sans photo',
@@ -205,7 +205,7 @@ export const en: Texts = {
   streets: {
     directions: { 'Avenue des Champs-Élysées': 'Champs-Elysees' },
     credit: '© OpenStreetMap contributors · ODbL 1.0',
-    data: 'Etoile · Download the adapted map data',
+    data: 'Etoile · Download the adapted map data (internet required)',
     sources: 'Etoile · How the scenery was made',
     timing: 'No saved time or race ghost',
     windows: 'Typical windows on buildings without photos',

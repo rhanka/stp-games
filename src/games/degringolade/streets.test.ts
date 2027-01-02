@@ -60,6 +60,8 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(part.theme.id).toBe('streetsDetail');
   expect(fr.streets.timing).toMatch(/Sans record/);
   expect(en.streets.timing).toMatch(/No saved time/);
+  expect(fr.streets.data).toContain('connexion requise');
+  expect(en.streets.data).toContain('internet required');
   expect(game.meta.parts?.variants?.only).toContain('paris1900');
   expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
   expect(track.length).toBe(2076);
