@@ -13,7 +13,7 @@ const sections=[];
 for(let i=0;existsSync(root+'/parts/streets/data/'+id+i+'.json');i++) sections.push(read(root+'/parts/streets/data/'+id+i+'.json'));
 mkdirSync(out,{recursive:true});
 const modulePath=p=>'/'+root+'/'+p;
-const detail=root+'/detail/', file=detail+'data/'+id+'.json';
+const detail=root+'/detail/', file=detail+'data/'+id+(id==='etoile'?'.ts':'.json');
 const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error',publicDir:false,
   define:{__KART_REVIEW__:'true', __DRIVER_STUDY__:String(driver)},
   plugins:[{name:'private-data',enforce:'pre',resolveId(name){

@@ -253,7 +253,18 @@ export function compile(dir) {
   writeFileSync(join(out,'sheets.json'),JSON.stringify({id,credit:'© les contributeurs d’OpenStreetMap · ODbL 1.0',
     method:'Exterior edges only. Nearest street by projection. Unknown attributes and all dimensions without an explicit source are estimates. Hidden returns and short piers may be plain.',
     counts,refs,street,sheets},null,2)+'\n');
-  writeFileSync(join(dest,id+'.json'),payload);
+  if (id === 'etoile') {
+    const directory = join(dest, id);
+    mkdirSync(directory, {recursive:true});
+    const { rows, horizon, ...map } = JSON.parse(payload);
+    const write = (key, value) => writeFileSync(join(directory,key+'.json'),JSON.stringify(value)+'\n');
+    write('map', map);
+    for (const [key, entries] of Object.entries({ rows, horizon })) {
+      const middle = Math.ceil(entries.length / 2);
+      write(key+'0', entries.slice(0,middle));
+      write(key+'1', entries.slice(middle));
+    }
+  } else writeFileSync(join(dest,id+'.json'),payload);
   console.log(id,counts);
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) for (const dir of process.argv.slice(2)) compile(resolve(dir));

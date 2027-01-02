@@ -1,5 +1,5 @@
 import type { Sites } from '../parts/streets/part';
-import data from './data/etoile.json';
+import data from './data/etoile';
 import sculpt from './etoile';
 import { decorate, type Elevations } from './stone';
 

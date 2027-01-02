@@ -10,6 +10,7 @@ import { Mason } from '../../src/cities/mason';
 import { MODEL_FLOATS } from '../../src/cities/engine';
 import { assemble, type Pack, type Point, type Sections, unpack } from '../../src/games/degringolade/parts/streets/layout';
 import { returnsBetween } from '../../src/games/degringolade/parts/streets/monument';
+import detail from '../../src/games/degringolade/detail/data/etoile';
 
 const json = (name: string) => JSON.parse(readFileSync(new URL(name + '.json', import.meta.url), 'utf8'));
 const source = '../../src/games/degringolade/parts/streets/';
@@ -24,7 +25,7 @@ it('publishes every Étoile map field, including the sites, as reusable ODbL dat
   const data = source + 'data/etoile';
   expect(geometry).toEqual({
     ...unpack(assemble([json(data + 0), json(data + 1)])), ...json(data + 'Sites'),
-    detail: json('../../src/games/degringolade/detail/data/etoile'),
+    detail,
   });
 });
 
