@@ -120,6 +120,8 @@ export interface FlatTable {
   inside?: string;
   /** Strips along a ramp, in the place of its colour, and the light of each one: 1 for all of it. */
   stripes?: { readonly colors: readonly Color[]; share(view: FlatView, strip: number): number };
+  /** Its spinner is engraved or modelled below the ball by the table. */
+  floorSpinners?: boolean;
   /** A flipper of the table's own, in the place of the plain one. */
   paddle?(b: Brush, f: Flipper): void;
   /** Beyond the arch: never over the floor. */
@@ -130,6 +132,8 @@ export interface FlatTable {
   things?(b: Brush, view: FlatView): void;
   /** Higher than a ball on the floor: over it, and under one that is carried. `over.test.ts` compares with the bodies. */
   over?(b: Brush, view: FlatView): void;
+  /** Draws a rail with its own combination of deck and wires. True when it was drawn. */
+  drawRail?(b: Brush, id: string): boolean;
   /** Carriers and their cues above the fixed rails and below the riding ball. */
   carriers?(b: Brush, view: FlatView): void;
   /** Over the ball that comes down a ramp. */

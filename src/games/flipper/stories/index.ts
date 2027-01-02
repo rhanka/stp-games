@@ -11,6 +11,8 @@ import * as norseMyths from './norse-myths';
 import * as odyssey from './odyssey';
 import * as sleepingBeauty from './sleeping-beauty';
 import * as tales from './tales';
+import * as jack from './jack-et-le-haricot';
+import * as momotaro from './momotaro';
 import * as theseus from './theseus';
 import * as treasureIsland from './treasure-island';
 import * as twentyThousandLeagues from './twenty-thousand-leagues';
@@ -32,4 +34,6 @@ export const STORIES: Readonly<Record<TableName, Readonly<Record<Lang, Story>>>>
   'hansel-and-gretel': both(hanselAndGretel),
   'sleeping-beauty': both(sleepingBeauty),
   theseus: both(theseus),
+  momotaro: both(momotaro),
+  'jack-et-le-haricot': both(jack),
 };

@@ -1,15 +1,35 @@
 /** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
 import type { Color } from '../../gl/types';
 import { INSTANCE_FLOATS as FLOATS, type Scene } from '../../gl3d/scene';
-import { plate } from '../../gl3d/shapes';
+import { type Mesh, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
+import { arcOf, cutOf, dim, hex, type Pen, PLATE, times, topOf, TURN } from './kit';
+import { soup } from '../../gl3d/surfaces';
 import { breath, left, TIME } from './motion';
 import { CLEAR } from './order3d';
 import { AXIS, PIVOT, type World } from './physics';
 import { chainId, isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
+
+/** Discs on each other, flat, of radius 1 at most. */
+function veils(sides: number, rings: number): Mesh {
+  const points: number[] = [];
+  const indices: number[] = [];
+  for (let k = 0; k < rings; k++) for (let i = 0; i < sides; i++) {
+    const [a, radius] = [(-i * TURN) / sides, 1 - k / rings];
+    points.push(Math.cos(a) * radius, 0, Math.sin(a) * radius);
+    if (i > 1) indices.push(k * sides, k * sides + i - 1, k * sides + i);
+  }
+  return soup(points, points.map((_, axis) => (axis % 3 === 1 ? 1 : 0)), indices);
+}
+/** How much of the floor they cover, one by one. */
+const covered = (sides: number, rings: number) => times(rings, (k) => (1 - k / rings) ** 2).reduce((sum, area) => sum + area) * (sides / 2) * Math.sin(TURN / sides);
+/**
+ * A glow that also shows on a light floor, where a halo adds nothing: for the lamps and the trail. For each cut, one mesh for every round: 84, 40 and
+ * 24 triangles, more than twenty times in a busy picture. `strong`: multiplies its alpha, so that fewer discs give as much light.
+ */
+export const VEILS = ([[16, 6], [12, 4], [10, 3]] as const).map(([sides, rings]) => ({ mesh: veils(sides, rings), strong: covered(16, 6) / covered(sides, rings) }));
 
 export const STORY: readonly Place[] = [[-1.3, 14.15], [-0.7, 13.98], [-0.1, 13.98], [0.5, 14.15]];
 /** On the plate of the near end. */
@@ -98,7 +118,7 @@ export function arrowState(world: World, round: Round, out: Map<string, ArrowKin
   }
 }
 
-export function createLamps(world: World, round: Round, { brass, quiet, arrowGlow = 1 }: Colors) {
+export function createLamps(world: World, round: Round, { brass, quiet, arrowGlow = 1, goalLight = 1 }: Colors) {
   const { table, byId } = world;
   /** Every story goal way and every open floor way, once. */
   const ways = [
@@ -214,7 +234,7 @@ export function createLamps(world: World, round: Round, { brass, quiet, arrowGlo
         r.scale(EDGE, EDGE, 1);
         r.mesh(GLASS, 0, 0, 0, GLASS_DARK);
         r.pop();
-        r.glow(LIT * on);
+        r.glow(LIT * on * (wanted ? goalLight : 1));
         r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
         if (treasure) {

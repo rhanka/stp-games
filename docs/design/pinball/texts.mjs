@@ -419,6 +419,58 @@ export const STORIES = {
       told: 'Theseus leaves Crete with Ariadne.',
     },
   },
+  momotaro: {
+    fr: {
+      title: 'Momotarō', from: 'Conte japonais, Japanese Fairy Tale Series, nº 1, 1885',
+      steps: {
+        river: { name: 'La pêche', goal: 'Vise le bambou à gauche et la pêche.', done: 'Momotarō sort de la pêche !' },
+        food: {
+          name: 'Boulettes de millet',
+          goal: ['Vise les kibi dango (millet) du chien.', 'Au milieu, vise les kibi dango (millet) du singe.', 'En haut, vise les kibi dango (millet) du faisan.'],
+          done: 'Les amis vont chez les oni, les ogres de ce conte.',
+        },
+        island: { name: 'L’île des oni', goal: ['Monte par le couloir gauche.', 'Frappe la porte de l’île.'], done: 'Les oni cèdent le trésor.' },
+        riches: { name: 'Le trésor', goal: ['Récupère le trésor dans le coffre.', 'Remonte par la rampe de droite.'] },
+      },
+      told: 'Momotarō rentre grâce à ses trois amis.',
+    },
+    en: {
+      title: 'Momotarō', from: 'Japanese Fairy Tale Series, No. 1, 1885',
+      steps: {
+        river: { name: 'The peach', goal: 'Hit the bamboo on the left and the peach.', done: 'Momotarō pops out of the peach!' },
+        food: {
+          name: 'Millet dumplings',
+          goal: ['Aim for the dog’s bowl of kibi dango (millet).', 'Aim for the monkey’s kibi dango (millet) in the middle.', 'Aim high for the pheasant’s kibi dango (millet).'],
+          done: 'The friends go to the oni, the ogres of this tale.',
+        },
+        island: { name: 'The island of the oni', goal: ['Shoot up the left lane.', 'Strike the island gate.'], done: 'The oni give up the treasure.' },
+        riches: { name: 'The treasure', goal: ['Collect the treasure in the chest.', 'Take the right ramp home.'] },
+      },
+      told: 'Thanks to his three friends, Momotarō is home.',
+    },
+  },
+  'jack-et-le-haricot': {
+    fr: {
+      title: 'Jack et le haricot magique', from: 'D’après Joseph Jacobs, English Fairy Tales, 1890',
+      steps: {
+        beans: { name: 'Les haricots', goal: 'Frappe la cible de gauche et roule sur les graines.', done: 'Le haricot monte jusqu’aux nuages.' },
+        gold: { name: 'La bourse', goal: ['Gravis la rampe verte.', 'Fais tomber la bille dans le creux doré.'], done: 'Jack rapporte la bourse d’or.' },
+        hen: { name: 'La poule', goal: ['Remonte par la tige.', 'Frappe la plaque en forme d’œuf.'], done: 'La poule pond un œuf d’or.' },
+        harp: { name: 'La harpe', goal: ['Grimpe une dernière fois.', 'Traverse les cordes en montant.'] },
+      },
+      told: 'Jack est rentré. La tige est coupée.',
+    },
+    en: {
+      title: 'Jack and the Beanstalk', from: 'After Joseph Jacobs, English Fairy Tales, 1890',
+      steps: {
+        beans: { name: 'The beans', goal: 'Hit the left target and roll over the beans.', done: 'The beanstalk reaches the clouds.' },
+        gold: { name: 'The purse', goal: ['Climb the green ramp.', 'Drop the ball into the golden hollow.'], done: 'Jack brings back the bag of gold.' },
+        hen: { name: 'The hen', goal: ['Climb the stalk again.', 'Strike the egg-shaped plate.'], done: 'The hen lays a golden egg.' },
+        harp: { name: 'The harp', goal: ['Make one last climb.', 'Shoot uphill through the strings.'] },
+      },
+      told: 'Jack is home. The stalk is cut.',
+    },
+  },
 };
 
 export async function checkTexts() {

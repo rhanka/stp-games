@@ -19,6 +19,8 @@ export const fr: ShowTexts = {
     'hansel-et-gretel': 'Les billes filent entre les sapins !',
     'belle-au-bois-dormant': 'Les billes passent la haie !',
     'thesee-et-le-minotaure': 'Plusieurs billes dans le dédale !',
+    momotaro: 'Les billes voyagent ensemble !',
+    'jack-et-le-haricot': 'Les billes grimpent ensemble !',
   },
   final: {
     'ile-au-tresor': 'Le partage du trésor',
@@ -31,6 +33,8 @@ export const fr: ShowTexts = {
     'hansel-et-gretel': 'La maison du père',
     'belle-au-bois-dormant': 'Le château réveillé',
     'thesee-et-le-minotaure': 'La voile au large',
+    momotaro: 'Le retour de Momotarō',
+    'jack-et-le-haricot': 'Au pied du haricot',
   },
   commonFinal: 'Le grand final',
 };
@@ -47,6 +51,8 @@ export const en: ShowTexts = {
     'hansel-et-gretel': 'Balls race through the firs!',
     'belle-au-bois-dormant': 'The balls pass the hedge!',
     'thesee-et-le-minotaure': 'More balls in the maze!',
+    momotaro: 'The balls travel together!',
+    'jack-et-le-haricot': 'The balls climb together!',
   },
   final: {
     'ile-au-tresor': 'Sharing the treasure',
@@ -59,6 +65,8 @@ export const en: ShowTexts = {
     'hansel-et-gretel': 'Back with Father',
     'belle-au-bois-dormant': 'The castle wakes',
     'thesee-et-le-minotaure': 'Out to sea',
+    momotaro: 'Momotarō comes home',
+    'jack-et-le-haricot': 'At the foot of the stalk',
   },
   commonFinal: 'The grand finale',
 };

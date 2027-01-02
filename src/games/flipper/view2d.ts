@@ -414,7 +414,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
   /** Ramps and wires pass over the ball that is on the floor. */
   function rails() {
     for (const rail of world.rails) {
-      if (rail.ride || !sim.on[rail.part.index]) continue;
+      if (rail.ride || !sim.on[rail.part.index] || look.drawRail?.(b, rail.part.id)) continue;
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
       // A ball rolls under the glass; where it has no room, the ramp is full.
@@ -516,7 +516,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
       if (!still) for (let i = 0; i < trail.length; i++) b.disc(trail[i].x, trail[i].z, 0.34 * ((i + 1) / trail.length), withAlpha(look.trail, 0.12 + (0.4 * i) / trail.length));
       for (const q of sim.balls) if (!q.rail && q.floor === 0) { ballRing(q, lead); ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r); }
       // From here on, all that stands higher than a ball on the floor.
-      for (const { part, floor, a, b: end } of world.lines) if (part.kind === 'spinner' && floor === 0) spinner(a, end, sim.turns[part.index]);
+      for (const { part, floor, a, b: end } of world.lines) if (part.kind === 'spinner' && floor === 0 && sim.on[part.index] && !look.floorSpinners) spinner(a, end, sim.turns[part.index]);
       look.over?.(b, view);
       plate(still);
       rails();

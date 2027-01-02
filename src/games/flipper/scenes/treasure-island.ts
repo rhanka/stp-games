@@ -4,13 +4,14 @@
  */
 import type { Color } from '../../../gl/types';
 import type { Mood } from '../../../gl3d/moods';
+import { FLAT } from '../part';
 import { lensFor } from '../../../gl3d/stage';
 import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
 import {
-  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, LIP, Painter, palm, type Pen, plankRamp, RAD, rocks, sideAt, times, TURN, VEILS,
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, LIP, Painter, palm, type Pen, plankRamp, RAD, rocks, sideAt, times, TURN,
 } from '../kit';
 import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
@@ -624,7 +625,6 @@ const FLAME: Color = [1, 0.72, 0.36, 0.7];
 const LANTERNS = [-4.6, 3.82] as const;
 const STORM: Vec3 = [3, 1.65, 0.6];
 /** Of the cave: its strength grows. */
-const GATE: [number, number, number, number] = [0.66, 0.56, 0.04, 0];
 const LIGHT: Color = [1, 0.72, 0.3, 1];
 const SAND: Color = [0.93, 0.8, 0.55, 0.6];
 const FOAM: Color = [0.85, 0.95, 0.95, 0.5];
@@ -850,16 +850,7 @@ export function treasureIsland(world: World): Scenery {
       r.scale(1 + 0.35 * smooth(told / 0.6), 1, 1 + 0.35 * smooth(told / 0.6));
       show.gold(r);
       r.pop();
-      const veil = VEILS[cut];
-      GATE[3] = 0.2 * glow * veil.strong;
-      r.push();
-      r.translate(CAVE.x, 0.5, CAVE.z + 0.24);
-      r.rotateX(1.35);
-      r.scale(0.64, 1, 0.98);
-      r.material('matte');
-      r.glow(0.8);
-      r.mesh(veil.mesh, 0, 0, 0, GATE);
-      r.pop();
+      FLAT.caveVeil?.(r, CAVE.x, CAVE.z, glow);
       const flight = since(view, 1);
       if (!view.arcade && flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {
         r.push();

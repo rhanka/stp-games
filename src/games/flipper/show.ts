@@ -3,10 +3,11 @@ import { spoken } from '../../core/i18n';
 import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
 import type { EyeView, Renderer3D } from '../../gl3d/types';
-import { type Cut, dim, hex, type VEILS } from './kit';
-import { arrowAt } from './lamps';
+import { cutOf, dim, hex } from './kit';
+import { arrowAt, VEILS } from './lamps';
 import { ENDED, left, TIME } from './motion';
-import { AXIS, BALL, type Ball, type Part, PIVOT } from './physics';
+import { CLEAR } from './order3d';
+import { AXIS, BALL, type Ball, type Part, PIVOT, type Rail } from './physics';
 import { ORIGIN, UNIT, VIEW } from './place';
 import { FILM, type Round } from './rules';
 import { texts as SHOW_TEXTS } from './stories/show';
@@ -161,6 +162,21 @@ export function createShow(round: Round) {
   };
 }
 
+const glint: [number, number, number, number] = [0, 0, 0, 0];
+const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
+  for (let i = 0; i < 3; i++) glint[i] = color[i];
+  glint[3] = alpha;
+  r.halo(x, y, z, size, glint, flat, size, flat ? 0 : Math.min(size, CLEAR)); // turned to the eye, at its true depth
+};
+
+/** Three small lamps ahead of a ball travelling up or back down a ramp. */
+export function railLamps(r: Renderer3D, { pts }: Rail, index: number, speed: number) {
+  for (let i = 1; i < 4; i++) {
+    const at = pts[Math.min(pts.length - 1, index + (speed < 0 ? -3 : 3) * i)];
+    if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i, true);
+  }
+}
+
 /** Trail, bubbles and sparks in 3D, created once later.ts has loaded. */
 export function createDust(round: Round, wake: Color, bubbles?: boolean) {
   const { sim } = round;
@@ -268,8 +284,6 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
     },
     solid(
       r: Renderer3D,
-      veil: (typeof VEILS)[Cut],
-      halo: (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number) => void,
       bead?: Mesh,
       drawBall?: (r: Renderer3D, x: number, y: number, z: number, radius: number, mesh?: Mesh) => void,
       glide?: (q: Ball) => { readonly x: number; readonly y: number; readonly z: number },
@@ -299,6 +313,7 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
         }
       }
       if (r.reducedMotion) return;
+      const veil = VEILS[cutOf(r.level)];
       for (let i = 1; i <= trailed; i++) {
         const at = trail[(trailEnd + TRAIL - i) % TRAIL];
         if (bubbles) {
@@ -335,4 +350,49 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
       r.pop();
     },
   };
+}
+
+type Glint = [number, number, number, number];
+const PUFF: Glint = [1, 0.98, 0.95, 0];
+/** Puffs that rise from a funnel, bend to the left and fade. `share`: how much of them is seen. */
+export function smoke(r: Renderer3D, x: number, y: number, z: number, time: number, count: number, size: number, share = 0.55) {
+  for (let i = 0; i < count; i++) {
+    const t = (time * 0.55 + i / count) % 1;
+    PUFF[3] = share * Math.sin(Math.PI * Math.min(1, t * 1.4 + 0.12));
+    r.halo(x - t * 0.9 * size, y + t * 1.5 * size, z - 0.2 * t, (0.45 + 1.5 * t) * size, PUFF);
+  }
+}
+
+const FLAKE: Glint = [1, 1, 1, 0];
+/** Falls over the table and what is behind it. */
+export function snow(r: Renderer3D, cold: number, time: number) {
+  FLAKE[3] = 0.85 * cold;
+  if (cold > 0) for (let i = 0; i < 46; i++) {
+    const fall = (i * 0.618 + time * (0.13 + 0.02 * (i % 4))) % 1;
+    r.halo(((i * 37) % 53) / 2.9 - 9 + 0.3 * Math.sin(time + i), 7 - 7 * fall, ((i * 23) % 47) / 4.6 - 5, 0.13 + 0.05 * (i % 3), FLAKE);
+  }
+}
+
+const STAR: Glint = [0.9, 0.95, 1, 0];
+/** Far behind the table, as many as the night lets see: from 0 to 1. */
+export function stars(r: Renderer3D, night: number, time: number) {
+  if (night > 0) for (let i = 0; i < 34; i++) {
+    STAR[3] = night * (0.5 + 0.35 * Math.sin(time * 1.3 + i * 2.7));
+    r.halo(((i * 47) % 61) / 1.6 - 19, 3.4 + ((i * 29) % 37) / 6, -13, 0.2 + 0.13 * (i % 3), STAR);
+  }
+}
+
+const GATE: [number, number, number, number] = [0.66, 0.56, 0.04, 0];
+/** The amber veil in front of the treasure cave. */
+export function caveVeil(r: Renderer3D, x: number, z: number, glow: number) {
+  const veil = VEILS[cutOf(r.level)];
+  GATE[3] = 0.2 * glow * veil.strong;
+  r.push();
+  r.translate(x, 0.5, z + 0.24);
+  r.rotateX(1.35);
+  r.scale(0.64, 1, 0.98);
+  r.material('matte');
+  r.glow(0.8);
+  r.mesh(veil.mesh, 0, 0, 0, GATE);
+  r.pop();
 }

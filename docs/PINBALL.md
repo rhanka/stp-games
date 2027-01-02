@@ -117,6 +117,7 @@ values for recorded rounds (`trace.json`), reference comparison and tutorial sce
 - **Feedback (`show.ts`):** gains of 1,000 × level or more float briefly above the part; while a chain of `×2` to `×5` is active, `×N` and a 4 s draining bar
   appear between the flippers.
 - `show.ts` is loaded by `later.ts` and must stay out of the `flipper` group of `vite.config.ts`, or its bytes go back to the main script.
+  The shell waits for this separate file before opening the chooser or enabling a round and retries a failed first load.
 
 ## 3. Space and camera
 
@@ -370,6 +371,7 @@ Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-
 - [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
 - [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
 - [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
+- [ ] **Ball test file.** Each new playable table adds `src/games/flipper/testing/balls/<table>.test.ts`, named after its table data file. Use the shared `series.ts` helpers to check ramp timing and run the seeded late-multiball and drain checks. If the file is slow, record its cost in `e2e/unit-sequencer.ts` so CI can balance it across shards.
 - [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, see-through surfaces, fallen targets, holes and every place of the floor at each step with `testing/rail-clearance.test.ts`.
 - [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
 
@@ -410,6 +412,7 @@ stopped; median scores from 448 to 826.
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
 | Theseus & the Minotaur, as built | 100 %, 74 s | 100 %, 60 s | 79 %, 92 s (96 rounds: 61 %) | 96 %, 86 s | 79 %, 85 s | 83 %, 70 s | 183, 83 ms |
+| Momotarō, as built (96 rounds per player) | 100 %, 95 s | 100 %, 65 s | 64 %, 115 s | 97 %, 100 s | 58 %, 105 s | 89 %, 90 s | 183, 67 ms |
 
 **After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
 Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
@@ -1320,6 +1323,89 @@ A bright harbour of Crete: behind the arch the maze rises in three terraces of w
 | 4 `sail` | **Le navire.** Abaisse les trois rames à gauche, gravis la rampe à droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the oars on the left and climb the ramp on the right. *Theseus leaves Crete with Ariadne.* |
 
 **Traps.** After Ovid, *Metamorphoses* VIII, in Latin: no modern translation, film, game or brand. In Ovid the Minotaur is killed; here he falls asleep, without a fight or a weapon, because children play from seven years on. The story stops at the departure: nothing is said of Naxos. Marks count uphill only and in order, so one fast shot can pass several of them, and a ball that rolls back gives nothing.
+
+### 10.14 Momotarō
+
+<img src="design/pinball/plans/momotaro.svg" width="270" align="right" alt="Plan of the Momotarō pinball table">
+
+The painted river winds beneath a wooden return ramp. Beyond the arch, the peach opens and Momotarō stands on the bank. The bowls keep their paw, curled tail and long barred feather. Each animal appears when its bowl counts. The four cross the boardwalk to the island at the third step and carry the treasure home when the story is told. In reduced motion, the figures appear in their settled positions. The river is green against the blue sea and distant headlands, with warm haze by day and lantern light at dusk.
+
+| Step | Shots |
+| --- | --- |
+| 1 · `river` | Hit the piece of bamboo at the left and the peach set into the floor. |
+| 2 · `food` | Catch the dog low left, the monkey in the middle, then the pheasant high left. All bowls stay open. Early or repeated catches eject normally and keep the progress already earned. The coloured rim shows the next bowl and the dashes follow each exit vector. |
+| 3 · `island` | Take the west lane first, then hit the wooden gate. The stage gate lowers once both shots count. |
+| 4 · `riches` | Catch the chest, then climb the right ramp. The wire returns the ball to the lower playfield. The ordinary pinball round continues after the return. |
+
+The reference validator returned all 22,598 rest placements and cleared all 21 launcher pulls per step at each level. Across 576 robot rounds there were no stopped balls or side losses. The recorded classic round tells the story in 5,136 updates.
+
+**Drain comparison.** The shared [side counter](design/pinball/sides.mjs) recorded zero side losses on all eleven shipped tables, across 5,280 robot rounds. The other losses are through the moving flipper gap. Momotarō falls inside the other tables’ range in five cohorts and drains more often for the calm child robot. The measured side behaviour matches the shared lower playfield.
+
+| Level and player | Rounds per table | Momotarō centre drains | Range on the ten other tables |
+| --- | ---: | ---: | ---: |
+| calm child | 96 | 46 | 22–40 |
+| calm adult | 96 | 12 | 6–15 |
+| classic child | 96 | 181 | 119–206 |
+| classic adult | 96 | 75 | 53–100 |
+| quick adult | 48 | 91 | 70–115 |
+| quick fan | 48 | 62 | 49–82 |
+
+**Source and adaptation.** *Japanese Fairy Tale Series* no. 1, *Momotaro*, Kōbunsha and Griffith Farran, 1885. The Boston Public Library copy has the Tokyo Kōbunsha imprint and is catalogued as 1885 with David Thompson. The Tokyo Woman’s Christian University catalogue records a companion English-language chirimen copy from 1885. These are Meiji-era editions for readers abroad. The plot was checked against the Boston copy. The facts used are the river peach drawn close with bamboo, the child from the peach, the millet dumplings shared with the dog, monkey and pheasant in that order, the island gate, the surrender of treasure and the return home. The bowls, latch-like gate and chest are pinball objects. The copy and all pictures are original. The island inhabitants remain offstage. This table uses the existing pinball fanfare. [1885 Boston Public Library copy](https://archive.org/details/momotaro00thom) · [Tokyo chirimen catalogue](https://www.lab.twcu.ac.jp/icsc/collection/chirimen/0190.html) · [National Diet Library record](https://ndlsearch.ndl.go.jp/books/R000000025-I011270001584150)
+
+**Figure references.** The wrap front and sash on Momotarō’s jacket use the V&A’s description of kimono construction. The short cut, cream and indigo cloth, plain russet sash, loose trousers and bare feet are choices for the carving. [V&A, Kimono](https://www.vam.ac.uk/articles/kimono)
+
+- The dog’s erect ears, curled tail and pale muzzle use the Shiba Inu breed description as a reference for shape and colour. [American Kennel Club](https://www.akc.org/dog-breeds/shiba-inu/)
+- The monkey’s compact build, short tail, reddish bare face and grey-brown fur use the description of the Japanese macaque. [Animal Diversity Web](https://animaldiversity.org/accounts/Macaca_fuscata/)
+- The pheasant’s green breast, red face and long barred tail use the field marks of a male Green Pheasant. [Cornell Lab of Ornithology, eBird](https://ebird.org/species/grephe1)
+
+The sources for dress and animals inform the original figures. The 1885 text supplies the story and does not identify the dog’s breed or the companions’ species.
+
+**Japanese-reader review pending.** Before art lock, ask the reader to check these items in the 1885 edition and in both game languages.
+
+- Confirm the river rescue with a bamboo length and the sequence between rescuing, cutting and revealing the child. Check whether the open peach, standing child and chapter icon read clearly as a birth reveal.
+- Confirm Momotarō / 桃太郎, its long vowel, and the register and romanization of *oni* / 鬼 and *kibi dango* / きびだんご. Check the millet gloss against the dated text and its distinction from newer regional sweets.
+- Verify the meeting order dog, monkey, pheasant. Check that the bowl marks lead to the right figures, including whether a curl is suitable as a monkey symbol alongside a short-tailed macaque. Review the dog’s curled tail and pale muzzle, the macaque’s bare face and short tail, and the pheasant’s colours, feather bars and silhouette.
+- Review the bowl shapes, bamboo joints and leaves, wooden gate, boardwalk, chest, cart, river mouth, clothing, sash and hairstyles for unintended religious, heraldic, period or wartime associations. Confirm the island setting and the softened passage through the gate still make sense, and whether the boardwalk is clear as stage scenery.
+- Confirm that the surrender and return, and the companions’ part in them, are conveyed in the French and English prompts without importing episodes from later versions.
+
+The edition artwork and translation terms, title trademark clearance and the Japanese-language review are open. The artwork in this branch is provisional for that review.
+
+### 10.15 Jack et le haricot magique · Jack and the Beanstalk
+
+<img src="design/pinball/plans/jack-et-le-haricot.svg" width="270" align="right" alt="Plan of the Jack and the Beanstalk pinball table">
+
+The left target and the beans in the field plant the stalk. Shoot up the left ramp
+to ride the open wire to the right flipper. The three climbs unlock different
+follow-up shots in order. Drop into the purse hollow and watch the ball kick out
+to the right. Strike the diagonal egg plate for an immediate rebound. Send the
+ball uphill through the harp strings to bring Jack home. A downward pass and a
+free spin still leave the harp goal lit.
+
+The return ends at the same guide each time. While the ball is free, floor pull
+is multiplied by 0.82, 0.94, then 1.04. An engraved curve and one, two, or three
+grooves mark the difference beside the return. The purse, egg, and harp each have
+a distinct outline above or beside their physical part. An early collector shot
+can move the ball, but it cannot collect the object. A drain leaves the next shot
+lit. The first target takes one hit at all levels, and the harp is the last shot,
+keeping each climb while shortening the complete route.
+
+The farm sits below a castle in the clouds. The cottage, raised furrows and
+hedges frame the cow and Jack at ground level. With each climb the twisted stem
+takes Jack higher. The giant is seen by his boots and his hand before he leans
+over the cloud for the harp. At the end the stem falls behind the cabinet in
+0.65 seconds, leaving the playable rail open during the pinball final. The scoop,
+the gold egg and the harp have different silhouettes beside their shots. The
+harp strings light when the crossing is due. The table uses the existing pinball music.
+
+**Source.** Joseph Jacobs, *English Fairy Tales*, 1890. The table uses the exchange
+of the cow for beans, the beanstalk, the gold purse, the hen, the harp, and Jack’s
+return. The giant stays at his house. [Historical text](https://www.gutenberg.org/files/7439/7439-h/7439-h.htm)
+
+The reference validator ran 96 seeds per player and level. The classic child
+median to a drain or the finale was 108 seconds, with 69% of stories told. The
+classic adult median was 88 seconds, with 95% told. The validator found no stopped
+balls. Its rain test released 22,797 balls across the four story states and all
+returned to the flippers.
 
 ## 11. Distance from known tables
 
