@@ -11,9 +11,11 @@ import { selectionReady } from './gameSelection';
 const codeOf = (id: string) => insist(shares[shareOf(id, shares.length)]);
 const pathOf = (id: string, file: string) => `/src/games/${id}/${file}`;
 
-/** What games show only once a round has begun, on its way or in memory, by game. */
+/** What games keep in later.ts, on its way or in memory, by game. */
 const laters = new Map<string, Promise<unknown>>();
 function loadLater(id: string): Promise<unknown> {
+  const pending = laters.get(id);
+  if (pending) return pending;
   // With the end of the story, for a game that leaves it out (src/shell/build/stories.ts), and the gestures of that end: src/narrative/game.ts.
   const load = async () => {
     const code = await codeOf(id);
@@ -33,9 +35,11 @@ function loadLater(id: string): Promise<unknown> {
     if (later.status === 'rejected') throw later.reason;
     return later.value;
   };
-  const coming = laters.get(id) ?? load();
+  const coming = load();
   laters.set(id, coming);
-  coming.catch(() => laters.delete(id)); // the next call asks again
+  coming.catch(() => {
+    if (laters.get(id) === coming) laters.delete(id); // the next call asks again
+  });
   return coming;
 }
 /** The parts in memory, by `<game>/<value>`. */
@@ -72,9 +76,12 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   // Before the game, whose metadata come from it: src/shell/build/stories.ts.
   if (story) tell(`${meta.id}/scenario`, await insist(story));
   const [module] = await Promise.all([insist(code.games[pathOf(meta.id, 'index.ts')]), meta.parts?.first !== undefined && loadPart(meta.id, meta.parts.first)]);
-  // Asked for ahead, and never waited for here: the game says it when the player comes to it first.
+  // Pinball needs its rail lamps and scene effects on the first frame of any table.
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
-  void later?.();
+  if (meta.id === 'flipper') {
+    if (!later) throw new Error(`The opening of ${meta.id} needs later.ts`);
+    await later().catch(later);
+  } else void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
   // The catalogue is built without a browser. Local review choices exist only in the running game.
   const details = { ...module.meta, ...meta };

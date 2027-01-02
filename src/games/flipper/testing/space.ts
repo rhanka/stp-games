@@ -2,7 +2,8 @@
 import { testTheme } from '../../../core/testing';
 import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
 import type { Level } from '../../../gl3d/quality';
-import { BALLS, hex, VEILS } from '../kit';
+import { BALLS, hex } from '../kit';
+import { VEILS } from '../lamps';
 import type { View3D } from '../view3d';
 
 /** Three places of three numbers. */

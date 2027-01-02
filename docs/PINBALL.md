@@ -117,6 +117,7 @@ values for recorded rounds (`trace.json`), reference comparison and tutorial sce
 - **Feedback (`show.ts`):** gains of 1,000 × level or more float briefly above the part; while a chain of `×2` to `×5` is active, `×N` and a 4 s draining bar
   appear between the flippers.
 - `show.ts` is loaded by `later.ts` and must stay out of the `flipper` group of `vite.config.ts`, or its bytes go back to the main script.
+  The shell waits for this separate file before opening the chooser or enabling a round and retries a failed first load.
 
 ## 3. Space and camera
 
@@ -410,6 +411,7 @@ stopped; median scores from 448 to 826.
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
 | Theseus & the Minotaur, as built | 100 %, 74 s | 100 %, 60 s | 79 %, 92 s (96 rounds: 61 %) | 96 %, 86 s | 79 %, 85 s | 83 %, 70 s | 183, 83 ms |
+| Momotarō, as built (96 rounds per player) | 100 %, 95 s | 100 %, 65 s | 64 %, 115 s | 97 %, 100 s | 58 %, 105 s | 89 %, 90 s | 183, 67 ms |
 
 **After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
 Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
@@ -1320,6 +1322,52 @@ A bright harbour of Crete: behind the arch the maze rises in three terraces of w
 | 4 `sail` | **Le navire.** Abaisse les trois rames à gauche, gravis la rampe à droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the oars on the left and climb the ramp on the right. *Theseus leaves Crete with Ariadne.* |
 
 **Traps.** After Ovid, *Metamorphoses* VIII, in Latin: no modern translation, film, game or brand. In Ovid the Minotaur is killed; here he falls asleep, without a fight or a weapon, because children play from seven years on. The story stops at the departure: nothing is said of Naxos. Marks count uphill only and in order, so one fast shot can pass several of them, and a ball that rolls back gives nothing.
+
+### 10.14 Momotarō
+
+<img src="design/pinball/plans/momotaro.svg" width="270" align="right" alt="Plan of the Momotarō pinball table">
+
+The painted river winds beneath a wooden return ramp. Beyond the arch, the peach opens and Momotarō stands on the bank. The bowls keep their paw, curled tail and long barred feather. Each animal appears when its bowl counts. The four cross the boardwalk to the island at the third step and carry the treasure home when the story is told. In reduced motion, the figures appear in their settled positions. The river is green against the blue sea and distant headlands, with warm haze by day and lantern light at dusk.
+
+| Step | Shots |
+| --- | --- |
+| 1 · `river` | Hit the piece of bamboo at the left and the peach set into the floor. |
+| 2 · `food` | Catch the dog low left, the monkey in the middle, then the pheasant high left. All bowls stay open. Early or repeated catches eject normally and keep the progress already earned. The coloured rim shows the next bowl and the dashes follow each exit vector. |
+| 3 · `island` | Take the west lane first, then hit the wooden gate. The stage gate lowers once both shots count. |
+| 4 · `riches` | Catch the chest, then climb the right ramp. The wire returns the ball to the lower playfield. The ordinary pinball round continues after the return. |
+
+The reference validator returned all 22,598 rest placements and cleared all 21 launcher pulls per step at each level. Across 576 robot rounds there were no stopped balls or side losses. The recorded classic round tells the story in 5,136 updates.
+
+**Drain comparison.** The shared [side counter](design/pinball/sides.mjs) recorded zero side losses on all eleven shipped tables, across 5,280 robot rounds. The other losses are through the moving flipper gap. Momotarō falls inside the other tables’ range in five cohorts and drains more often for the calm child robot. The measured side behaviour matches the shared lower playfield.
+
+| Level and player | Rounds per table | Momotarō centre drains | Range on the ten other tables |
+| --- | ---: | ---: | ---: |
+| calm child | 96 | 46 | 22–40 |
+| calm adult | 96 | 12 | 6–15 |
+| classic child | 96 | 181 | 119–206 |
+| classic adult | 96 | 75 | 53–100 |
+| quick adult | 48 | 91 | 70–115 |
+| quick fan | 48 | 62 | 49–82 |
+
+**Source and adaptation.** *Japanese Fairy Tale Series* no. 1, *Momotaro*, Kōbunsha and Griffith Farran, 1885. The Boston Public Library copy has the Tokyo Kōbunsha imprint and is catalogued as 1885 with David Thompson. The Tokyo Woman’s Christian University catalogue records a companion English-language chirimen copy from 1885. These are Meiji-era editions for readers abroad. The plot was checked against the Boston copy. The facts used are the river peach drawn close with bamboo, the child from the peach, the millet dumplings shared with the dog, monkey and pheasant in that order, the island gate, the surrender of treasure and the return home. The bowls, latch-like gate and chest are pinball objects. The copy and all pictures are original. The island inhabitants remain offstage. This table uses the existing pinball fanfare. [1885 Boston Public Library copy](https://archive.org/details/momotaro00thom) · [Tokyo chirimen catalogue](https://www.lab.twcu.ac.jp/icsc/collection/chirimen/0190.html) · [National Diet Library record](https://ndlsearch.ndl.go.jp/books/R000000025-I011270001584150)
+
+**Figure references.** The wrap front and sash on Momotarō’s jacket use the V&A’s description of kimono construction. The short cut, cream and indigo cloth, plain russet sash, loose trousers and bare feet are choices for the carving. [V&A, Kimono](https://www.vam.ac.uk/articles/kimono)
+
+- The dog’s erect ears, curled tail and pale muzzle use the Shiba Inu breed description as a reference for shape and colour. [American Kennel Club](https://www.akc.org/dog-breeds/shiba-inu/)
+- The monkey’s compact build, short tail, reddish bare face and grey-brown fur use the description of the Japanese macaque. [Animal Diversity Web](https://animaldiversity.org/accounts/Macaca_fuscata/)
+- The pheasant’s green breast, red face and long barred tail use the field marks of a male Green Pheasant. [Cornell Lab of Ornithology, eBird](https://ebird.org/species/grephe1)
+
+The sources for dress and animals inform the original figures. The 1885 text supplies the story and does not identify the dog’s breed or the companions’ species.
+
+**Japanese-reader review pending.** Before art lock, ask the reader to check these items in the 1885 edition and in both game languages.
+
+- Confirm the river rescue with a bamboo length and the sequence between rescuing, cutting and revealing the child. Check whether the open peach, standing child and chapter icon read clearly as a birth reveal.
+- Confirm Momotarō / 桃太郎, its long vowel, and the register and romanization of *oni* / 鬼 and *kibi dango* / きびだんご. Check the millet gloss against the dated text and its distinction from newer regional sweets.
+- Verify the meeting order dog, monkey, pheasant. Check that the bowl marks lead to the right figures, including whether a curl is suitable as a monkey symbol alongside a short-tailed macaque. Review the dog’s curled tail and pale muzzle, the macaque’s bare face and short tail, and the pheasant’s colours, feather bars and silhouette.
+- Review the bowl shapes, bamboo joints and leaves, wooden gate, boardwalk, chest, cart, river mouth, clothing, sash and hairstyles for unintended religious, heraldic, period or wartime associations. Confirm the island setting and the softened passage through the gate still make sense, and whether the boardwalk is clear as stage scenery.
+- Confirm that the surrender and return, and the companions’ part in them, are conveyed in the French and English prompts without importing episodes from later versions.
+
+The edition artwork and translation terms, title trademark clearance and the Japanese-language review are open. The artwork in this branch is provisional for that review.
 
 ## 11. Distance from known tables
 

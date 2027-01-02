@@ -414,7 +414,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
   /** Ramps and wires pass over the ball that is on the floor. */
   function rails() {
     for (const rail of world.rails) {
-      if (rail.ride || !sim.on[rail.part.index]) continue;
+      if (rail.ride || !sim.on[rail.part.index] || look.drawRail?.(b, rail.part.id)) continue;
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
       // A ball rolls under the glass; where it has no room, the ramp is full.

@@ -131,4 +131,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [-2.15, 2.9, -2.6], color: [0.5, 0.3, 0.12], reach: 2.2 }], trail: 'f4ce84',
   },
+  momotaro: {
+    mood: mood({
+      key: { direction: [-0.48, 0.82, -0.42], color: [2.08, 1.87, 1.57], soft: 0.1 }, sky: [0.48, 0.57, 0.61], bounce: [0.312, 0.2805, 0.2355],
+      rim: { direction: [0.48, 0.4, -0.8], color: [0.96, 1.14, 1.22] }, window: { direction: [0.2, 0.75, -0.6], outer: 0.86, inner: 0.985, color: [2.08, 1.87, 1.57] },
+      shadow: 0.92, occlusion: { radius: 0.5, strength: 0.85 }, exposure: 0.94, saturation: 1.12, vignette: 0.14, shine: 0.1,
+      backdrop: { top: [0.2358, 0.4384, 0.4870], middle: [0.5849, 0.7423, 0.6449], bottom: [0.9603, 0.6843, 0.4290], horizon: 0.24, glow: { x: 0.25, y: 0.24, radius: 0.3, color: [1, 0.78, 0.52] } },
+    }),
+    lamps: [{ at: [-2.9, 1.7, -0.6], color: [0.42, 0.29, 0.21], reach: 2.2 }, { at: [2.45, 2.21, -0.58], color: [0.58, 0.91, 1.28], reach: 2 }], trail: 'f6c37c',
+  },
 };

@@ -5,7 +5,8 @@ import type { Level } from '../../../gl3d/quality';
 import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, type Model, type Scene } from '../../../gl3d/scene';
 import type { Point2 } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
-import { BALLS, LIP, Pen, sideAt, VEILS, WIRE_GAUGE } from '../kit';
+import { BALLS, LIP, Pen, sideAt, WIRE_GAUGE } from '../kit';
+import { VEILS } from '../lamps';
 import { BALL, compile, curve, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { caveHill, jarBody, jarLid, terraceRamp } from '../scenes/arabian-nights';
@@ -44,6 +45,7 @@ const WIRE_RETURNS: Partial<Record<TableName, Readonly<Record<string, readonly [
   'hansel-and-gretel': { duck: [2, 3, 3] },
   'sleeping-beauty': { tower: [2, 3, 3] },
   theseus: { ship: [2, 3, 3] },
+  momotaro: { road: [2, 3, 3] },
 };
 /**
  * What can be seen through, and how many there are in a picture, at every level: the cloud of the sunset, the tube of the lock with two shafts of light, the
@@ -705,10 +707,11 @@ describe.each(shipped)('%s', (name) => {
 
   it.each(DRAWN)('shows each hole, and nothing that comes out of the ball once it lies there: %s', (level) => {
     const wrong: string[] = [];
-    const stage = open(name, level, states.at(-1)!, glass[level]);
-    const { label, round, scene, sim, world } = stage;
     const nearby = modelNear();
-    for (const { x, z, r, part: { id } } of world.holes) {
+    for (const { x, z, r, part: { id } } of compile(TABLES[name]).holes) {
+      // Opening this hole must not leave a hole from an earlier probe active.
+      const stage = open(name, level, states.at(-1)!, glass[level]);
+      const { label, round, scene, sim } = stage;
       unlock(round, id);
       round.left = [{ id, count: 0 }];
       stage.wait(90);

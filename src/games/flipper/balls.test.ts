@@ -9,7 +9,7 @@ import type { PartDef, Table } from './tables/types';
 import { playTime } from './testing/playTime';
 import { createRobot, PLAYERS, type Player } from './testing/robot';
 
-const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book', 'hansel-and-gretel', 'sleeping-beauty', 'theseus'] as const;
+const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book', 'hansel-and-gretel', 'sleeping-beauty', 'theseus', 'momotaro'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
 const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
 const referenceFiles = import.meta.glob('../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
@@ -774,8 +774,8 @@ it.each([
   expect(seen.early).toBe(0);
 }, 40_000);
 
-it('reaches late multiball in at least five of six Hansel and Gretel rounds', () => {
-  const seen = playSeries('hansel-and-gretel', 'adult', 96);
+it.each(['hansel-and-gretel', 'momotaro'] as const)('reaches late multiball in at least five of six %s rounds', (name) => {
+  const seen = playSeries(name, 'adult', 96);
   // A short story often starts its 30-second final before the active-play gate opens.
   // The robot then needs another ramp shot or story after the final, within its three minutes of input.
   expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
