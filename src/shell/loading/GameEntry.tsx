@@ -7,6 +7,7 @@ import { GameTags } from '../catalogue/GameTags';
 import { rest } from '../loadRest';
 import { useSettle } from '../settle';
 import { StartScene } from '../StartScene';
+import { StartScreen } from '../StartScreen';
 import { texts as startTexts } from '../startTexts';
 import { useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
@@ -56,7 +57,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
     });
   };
   return (
-    <main class="g-theme g-start">
+    <StartScreen>
       <StartScene meta={meta}>
         <div class="loading" ref={box} tabIndex={-1}>
           {shown === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={ask} />}
@@ -69,6 +70,6 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
         <h2>{startTexts.learning}</h2>
         <p>{meta.learning}</p>
       </div>
-    </main>
+    </StartScreen>
   );
 }

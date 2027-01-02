@@ -521,10 +521,33 @@ body:has(.page) {
 
 /* 5. The start of a game. Its place and its characters are in games.css. */
 
+.g-start {
+  --g-room-height: min(100vh, var(--g-visible-height, 100vh));
+  --g-dock-inset: max(.875rem, env(safe-area-inset-bottom) - var(--g-viewport-bottom, 0px));
+  --g-dock-height: calc(4rem + var(--g-dock-inset));
+  overflow-anchor: none; /* Opening or downloading a game keeps the top of its scene in view. */
+}
+
+@supports (height: 1svh) {
+  .g-start {
+    --g-room-height: min(100svh, var(--g-visible-height, 100svh));
+  }
+}
+
 .g-start form {
   display: block;
   justify-items: normal; /* applies to blocks too: the scene would shrink to its content */
   margin: 0;
+}
+
+.g-opening {
+  height: var(--g-room-height);
+  background: var(--st-semantic-game-room-shade);
+}
+
+.g-opening[data-scrollable] .g-opening-view {
+  max-height: min(100%, var(--g-visible-height, 100%) - var(--g-dock-height) - var(--g-dock-lift, 0px));
+  overflow: auto;
 }
 
 .g-start .g-bar > :first-child {
@@ -651,11 +674,6 @@ body:has(.page) {
   padding-bottom: 5.875rem;
 }
 
-/* The dock rests on the panel, as it does on the table. */
-.g-settings + .g-dock {
-  margin-top: -4.875rem;
-}
-
 /* As wide as the screen: its focus is drawn inside. */
 .g-theme .g-settings:focus-visible {
   outline-offset: -3px;
@@ -673,6 +691,10 @@ body:has(.page) {
 
 .g-about-game {
   padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+}
+
+.g-start:has(.g-dock) .g-about-game {
+  padding-bottom: calc(var(--g-dock-height) + var(--g-dock-lift, 0px));
 }
 
 .g-summary {
@@ -742,8 +764,6 @@ body:has(.page) {
   .g-scene {
     --g-w: clamp(15rem, (var(--g-h) - 22.5rem) * 1.34, var(--g-p));
     --g-edge: linear-gradient(90deg, #000 93%, transparent); /* the last shadow goes past its picture, which is narrower than the screen here */
-    min-height: max(33.5rem, 100vh);
-    min-height: max(33.5rem, 100svh);
   }
 }
 
