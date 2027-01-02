@@ -225,6 +225,8 @@ test.describe('without a worker', () => {
 
     for (const scenario of ['always fails', 'fails twice', 'offline'] as const) {
       test(scenario, async ({ page, context }) => {
+        const english = scenario === 'always fails';
+        if (english) await context.addInitScript(() => Object.defineProperty(navigator, 'languages', { get: () => ['en-CA'] }));
         // Leave the device download alone. Fail only the round's request for a rider file.
         await page.addInitScript(() => {
           const fetch = window.fetch.bind(window);
@@ -233,22 +235,30 @@ test.describe('without a worker', () => {
             : fetch(url, init);
         });
         let attempts = 0, restored = false;
+        let cutConnection!: () => void;
+        const inRound = new Promise<void>((resolve) => { cutConnection = resolve; });
         await page.route(/rider-board-near-.*\.car$/, async (route) => {
           if (!route.request().headers()['x-test-rider']) return route.continue();
           attempts++;
-          if (scenario === 'offline' && attempts === 1) await context.setOffline(true);
+          if (scenario === 'offline' && attempts === 1) {
+            await inRound;
+            await context.setOffline(true);
+          }
           if (scenario === 'offline' || restored || scenario === 'fails twice' && attempts > 2) return route.continue();
+          // The first visit gets no reply at all. The second gets immediate failures.
+          if (scenario === 'always fails' && attempts <= 3) return;
           return route.abort('failed');
         });
         await page.goto('./#/jeu/par-les-cornes');
-        const play = button(page, 'Jouer');
+        const play = button(page, english ? 'Play' : 'Jouer');
         await downloadGame(page, play);
         await settled(page);
         const startedAt = Date.now();
         await play.tap();
-        const problem = page.getByRole('dialog', { name: 'Les personnages ne sont pas arrivés.' });
+        cutConnection();
+        const problem = page.getByRole('dialog', { name: english ? 'The riders didn’t arrive.' : 'Les personnages ne sont pas arrivés.' });
         const go = page.locator('.play-body .status');
-        const racing = /Garde le pouce posé|Tiens Espace/;
+        const racing = english ? /Keep your thumb down|Hold Space/ : /Garde le pouce posé|Tiens Espace/;
         if (scenario === 'fails twice') {
           await expect(go).toHaveText(racing);
           expect(attempts).toBe(3);
@@ -256,10 +266,12 @@ test.describe('without a worker', () => {
           return;
         }
         await expect(problem).toBeVisible({ timeout: 15_000 });
-        expect(Date.now() - startedAt).toBeLessThan(15_000);
+        const wait = Date.now() - startedAt;
+        test.info().annotations.push({ type: 'Wait for recovery choice', description: `${wait} ms` });
+        expect(wait).toBeLessThan(15_000);
         expect(attempts).toBe(3);
-        const again = problem.getByRole('button', { name: 'Réessayer' });
-        const back = problem.getByRole('button', { name: 'Retour' });
+        const again = problem.getByRole('button', { name: english ? 'Try again' : 'Réessayer' });
+        const back = problem.getByRole('button', { name: english ? 'Go back' : 'Retour' });
         await expect(again).toBeFocused();
         for (const action of [again, back]) {
           const bounds = await action.boundingBox();
