@@ -2,12 +2,12 @@ import { createRandom } from '../../../core/random';
 
 // Only the detailed streets use this part of the sheet. All the zinc
 // panels in the basic drawing sample the first 128 rows.
-export function paving(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+export function* paving(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = colour;
     g.fillRect(x, y, w, h);
   };
-  granite(g);
+  yield* granite(g);
   // The gap between the two paving patterns holds six slate bays for
   // the distant roofs only. The garden elevations use solid dormers.
   fill('#505d6e', 896, 417, 128, 37);
@@ -46,7 +46,7 @@ export function paving(g: CanvasRenderingContext2D | OffscreenCanvasRenderingCon
 
 /** The narrow strip of the street atlas. Across the street the joints
  * follow pairs of circular arcs, staggered half a stone on each course. */
-function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+function* granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
   const random = createRandom(1944);
   for (const fan of [true, false]) {
     const top = fan ? 160 : 455;
@@ -65,6 +65,7 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
       return 13 * (Math.sqrt(1.53 - v * v) - 1);
     };
     for (let i = -3; i < rows + 4; i++) for (let j = -1; j < columns + 1; j++) {
+      if (j === -1) yield;
       // The place uses a square grid. Keep the stagger only on the fans.
       const u = dx * i, z = dz * (j + (fan ? .5 * (i & 1) : 0));
       const x = u + curl(z), y = u + curl(z + dz);

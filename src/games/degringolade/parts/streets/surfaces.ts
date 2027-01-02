@@ -1,3 +1,5 @@
+import { paving } from '../../detail/paving';
+import { sliced } from './slice';
 import { createRandom } from '../../../../core/random';
 import type { Mason } from '../../../../cities/mason';
 
@@ -5,7 +7,7 @@ import type { Mason } from '../../../../cities/mason';
 // storeys, a plain course, a zinc roof and four irregular sprays of leaves.
 // No photographic pixels enter the game.
 let sheet: ImageBitmap | undefined;
-function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
+function* paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
   const g = canvas.getContext('2d')!;
   const random = createRandom(1909);
   const fill = (colour: string, x: number, y: number, w: number, h: number) => {
@@ -52,6 +54,7 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
       for (let x = 32; x < 96; x += 5) fill('#34383a', x, 87, 1.1, 20);
     }
     g.restore();
+    yield;
   }
   fill('#e0e3e5', 896, 0, 128, 768);
   for (let x = 899; x < 1024; x += 16) {
@@ -64,6 +67,7 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
     for (let j = 0; j < 90; j++) {
       const a = random() * 6.28, r = 102 * Math.sqrt(random());
       const u = Math.cos(a) * r, v = Math.sin(a) * r;
+      yield;
       for (let t = 0; t < 35; t++) {
         const k = 112 + Math.round(random() * 90 - v * .47);
         g.fillStyle = 'rgb(' + k + ',' + k + ',' + k + ')';
@@ -73,29 +77,31 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
       }
     }
   }
+  yield* paving(g);
 }
 
-// Older WebGL2 browsers have an ordinary canvas but no offscreen canvas.
-// Keep the original sheet running until the additional drawing is ready.
-let complete = false;
-export async function prepareSheet(extra?: (g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => void) {
+// The plain and detailed views share one immutable atlas. Paint the
+// reserved column before the first upload, even if the survey is late.
+let preparing: Promise<void> | undefined;
+async function prepare() {
   const offscreen = typeof OffscreenCanvas !== 'undefined';
-  if (extra ? complete : sheet || offscreen) return;
   if (!offscreen && (typeof document === 'undefined' || typeof createImageBitmap === 'undefined')) return;
   const canvas = offscreen ? new OffscreenCanvas(1024, 1024) : document.createElement('canvas');
   canvas.width = canvas.height = 1024;
-  const g = canvas.getContext('2d')!;
-  if (sheet) g.drawImage(sheet, 0, 0);
-  else paint(canvas);
-  extra?.(g);
+  await sliced(paint(canvas));
   sheet = 'transferToImageBitmap' in canvas ? canvas.transferToImageBitmap() : await createImageBitmap(canvas);
-  complete = !!extra;
+}
+export function prepareSheet() {
+  if (sheet) return;
+  return preparing ??= prepare().finally(() => { preparing = undefined; });
 }
 
 export function texture(m: Mason, x: number, y: number, w: number, h: number) {
-  if (!sheet && typeof OffscreenCanvas !== 'undefined') {
+  if (!sheet && !preparing && typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(1024, 1024);
-    paint(canvas);
+    // Standalone drawing tools can request a model synchronously.
+    const brush = paint(canvas);
+    while (!brush.next().done) { /* finish the sheet */ }
     sheet = canvas.transferToImageBitmap();
   }
   if (sheet) m.tile(sheet, x, y, w, h, y >= 768);
