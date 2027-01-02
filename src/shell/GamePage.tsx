@@ -341,7 +341,6 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             )}
           </StartScene>
         </StartOpening>
-        {settingsPanel}
         <div class="g-dock">
           {hasSettings && (
             <button
@@ -366,6 +365,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {Showcase ? <span class="visually-hidden">{submit}</span> : submit}
           </button>
         </div>
+        {settingsPanel}
       </form>
       <div class="g-panel g-about-game">
         <p class="g-summary">{meta.summary}</p>

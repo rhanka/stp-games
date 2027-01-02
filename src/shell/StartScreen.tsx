@@ -1,6 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
+function typing() {
+  const field = document.activeElement;
+  return field instanceof HTMLElement && (field.isContentEditable || field instanceof HTMLTextAreaElement
+    || (field instanceof HTMLInputElement && ['text', 'search', 'email', 'password', 'url', 'tel', 'number'].includes(field.type)));
+}
+
 /** Keeps the start controls inside the visible part of a viewport that may extend under browser chrome. */
 export function StartScreen({ showcase, children }: { showcase?: boolean; children: ComponentChildren }) {
   const root = useRef<HTMLElement>(null);
@@ -8,19 +14,52 @@ export function StartScreen({ showcase, children }: { showcase?: boolean; childr
     const screen = root.current!;
     const viewport = window.visualViewport;
     if (!viewport) return;
+    let frame: number | undefined;
+    let fitAgain = false;
+    let height = 0;
+    let bottom = -2;
     const fit = () => {
-      const bottom = Math.max(0, document.documentElement.clientHeight - viewport.offsetTop - viewport.height);
-      screen.style.setProperty('--g-visible-height', `${viewport.height}px`);
-      screen.style.setProperty('--g-viewport-bottom', `${bottom}px`);
+      if (viewport.scale > 1.01 || typing() || viewport.height <= 0) return;
+      const nextHeight = viewport.height;
+      const nextBottom = Math.max(0, document.documentElement.clientHeight - viewport.offsetTop - nextHeight);
+      const heightChanged = Math.abs(nextHeight - height) >= 2;
+      const bottomChanged = Math.abs(nextBottom - bottom) >= 2;
+      if (!heightChanged && !bottomChanged) return;
+      if (heightChanged) height = nextHeight;
+      if (bottomChanged) bottom = nextBottom;
+      const tall = height >= 600;
+      screen.style.cssText = `
+        --g-visible-height: ${height}px;
+        --g-tall-start: ${Number(tall)};
+        --g-dock-position: ${tall ? 'relative' : 'fixed'};
+        --g-dock-bottom: ${tall ? 'auto' : `${bottom}px`};
+      `;
     };
-    fit();
-    window.addEventListener('resize', fit);
-    viewport.addEventListener('resize', fit);
-    viewport.addEventListener('scroll', fit);
+    const schedule = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        fit();
+        if (fitAgain) {
+          fitAgain = false;
+          schedule();
+        }
+      });
+    };
+    const resize = () => {
+      fitAgain = true;
+      schedule();
+    };
+    schedule();
+    window.addEventListener('resize', resize);
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', schedule);
+    document.addEventListener('focusout', resize);
     return () => {
-      window.removeEventListener('resize', fit);
-      viewport.removeEventListener('resize', fit);
-      viewport.removeEventListener('scroll', fit);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', schedule);
+      document.removeEventListener('focusout', resize);
     };
   }, []);
   return <main ref={root} class={showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>{children}</main>;

@@ -6,7 +6,7 @@
   grid-template-rows: auto 1fr;
   min-height: var(--g-room-height);
   box-sizing: border-box;
-  padding: env(safe-area-inset-top) 0 calc(var(--g-dock-height) + 4px);
+  padding: env(safe-area-inset-top) 0 calc(var(--g-dock-height) + var(--g-dock-lift, 0px) + 4px);
   color: var(--st-semantic-game-room-text);
 }
 
@@ -260,7 +260,7 @@
     align-content: center;
     grid-template-rows: clamp(68px, 20svh, 120px) clamp(48px, 10svh, 64px);
     gap: clamp(14px, 5svh, 38px);
-    padding-bottom: 78px;
+    padding-bottom: calc(78px + var(--g-dock-lift, 0px));
   }
 
   .g-exhibit .g-dock {
@@ -283,7 +283,6 @@
   }
 
   .g-exhibit {
-    --g-dock-lift: 24px;
     --g-dock-height: calc(4.5rem + var(--g-dock-inset));
   }
 
