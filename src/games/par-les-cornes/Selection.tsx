@@ -9,7 +9,7 @@ import { FlatCanvas } from '../../shell/FlatCanvas';
 import { showcaseFrames } from '../../shell/showcaseFrames';
 import { Chips } from '../../shell/StartScene';
 import { Icon } from '../../shell/theme/Icon';
-import { coverPicture } from './box';
+import { coverPicture } from './picture';
 import { RunRenderer } from './descent/render';
 import { rigLoadFailed } from './descent/rigs';
 import { courses, firstCourse, isCourse, levelOption, type Course } from './index';

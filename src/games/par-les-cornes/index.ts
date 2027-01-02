@@ -1,7 +1,8 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameShape, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { box, coverPicture } from './box';
+import { box } from './box';
+import { coverPicture } from './picture';
 import { CORNE_BLEUE, MARKS } from './corneBleue';
 import { createPlay } from './descent/play';
 import { RunRenderer } from './descent/render';
@@ -22,7 +23,7 @@ const VIEW = { width: 390, height: 620 };
 const BOARD = 6, LEAST = 1.6;
 /** Races in which the words of help are shown. */
 const HELPED = 3;
-/** The flat picture of the catalogue, without a scene: box.ts. */
+/** The flat picture of the catalogue, without a scene. */
 const COVER = 'dessin';
 /** A lesson can jump to an unprepared stretch of snow. */
 const CLOUD = { seconds: .4, color: [.91, .88, .96] } as const;
