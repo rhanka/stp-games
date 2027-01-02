@@ -321,6 +321,7 @@ test.describe('without a worker', () => {
 
     for (const scenario of ['always fails', 'fails twice', 'offline'] as const) {
       test(scenario, async ({ page, context }) => {
+        test.setTimeout(150_000);
         const english = scenario === 'always fails';
         if (english) await context.addInitScript(() => Object.defineProperty(navigator, 'languages', { get: () => ['en-CA'] }));
         // Leave the device download alone. Fail only the round's request for a rider file.
@@ -360,8 +361,10 @@ test.describe('without a worker', () => {
         const problem = page.getByRole('dialog', { name: english ? 'The riders didn’t arrive.' : 'Les personnages ne sont pas arrivés.' });
         const go = page.locator('.play-body .status');
         const racing = english ? /Go!|Slide to turn|Arrow keys to turn/ : racingFr;
+        // The countdown advances with the frames drawn: a machine that draws in software needs far more than its three seconds.
+        const started = () => expect(go).toHaveText(racing, { timeout: 60_000 });
         if (scenario === 'fails twice') {
-          await expect(go).toHaveText(racing);
+          await started();
           expect(attempts).toBe(3);
           await expect(problem).toHaveCount(0);
           return;
@@ -393,7 +396,7 @@ test.describe('without a worker', () => {
         await context.setOffline(false);
         await again.tap();
         await expect(problem).toHaveCount(0);
-        await expect(go).toHaveText(racing);
+        await started();
       });
     }
   });
