@@ -244,7 +244,7 @@ jobs:
     strategy:
       fail-fast: false
       # AT_ONCE in e2e/cost.ts. A run of every game can have two halves: the second one starts as the first one ends.
-      max-parallel: 12
+      max-parallel: 40
       matrix:
         include: ${{ fromJSON(needs.proof.outputs.shards) }}
     env:

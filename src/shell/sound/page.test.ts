@@ -15,6 +15,11 @@ vi.mock('../GameCanvas', () => ({
     return h('canvas', {});
   },
 }));
+// The canvas is replaced above. There is no rider artwork to fetch for the sound test.
+vi.mock('../../games/par-les-cornes/descent/rigs', async (original) => ({
+  ...await original<typeof import('../../games/par-les-cornes/descent/rigs')>(),
+  retainRigs: () => () => {},
+}));
 /** The parts of the games are in the modules of this test. */
 vi.mock('../loading/opening', async () => {
   const open = (await import('@preact/signals')).signal('open');

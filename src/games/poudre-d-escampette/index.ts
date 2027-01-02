@@ -27,6 +27,7 @@ const lesson = (index: number, prepared: string, action?: string): TutorialStep 
 const meta: GameMeta = {
   id: 'poudre-d-escampette',
   title: texts.title,
+  boxLabel: texts.boxLabel,
   summary: texts.summary,
   learning: texts.learning,
   rules: texts.rules,
