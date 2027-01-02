@@ -233,9 +233,11 @@ export function jackTable(world: World): Scenery {
     goldenEgg: (w) => oval(w, GOLD, 0, 0.31, 0, 0.26, 0.34, 0.26),
     stump(w) {
       w.use('wood', HEDGE, 0);
-      w.rod([0, 0, 0], [-0.08, 0.47, 0], 0.49, 11);
+      w.rod([0, 0, 0], [-0.08, 0.66, 0], 0.49, 11);
       w.use('wood', LINEN, 3);
-      w.cylinder(-0.08, 0.47, 0, 0.46, 0.05);
+      w.cylinder(-0.08, 0.66, 0, 0.46, 0.05);
+      w.use('wood', CLAY, 1);
+      w.lathe(-0.08, 0.688, 0, [[0.24, 0], [0.25, 0], [0.26, 0]], 13);
     },
     sack(w) {
       oval(w, CLAY, 0, 0.32, 0, 0.38, 0.35, 0.29);
@@ -367,9 +369,9 @@ export function jackTable(world: World): Scenery {
       const at = -1.96;
       if (fallen > 0) stand(r, show.stump, at, -0.35, -0.93);
       r.push();
-      r.translate(at, -0.32 + 0.44 * fallen, -0.93 - fallen * 1.25);
-      r.rotateX(-1.46 * fallen);
-      r.rotateZ(0.055 * arch(view.reached('stalk') / 0.54));
+      r.translate(at - 0.54 * fallen, -0.32 - 0.28 * fallen, -0.93 - 3.05 * fallen);
+      r.rotateX(-0.19 * fallen);
+      r.rotateZ(1.49 * fallen + 0.055 * arch(view.reached('stalk') / 0.54));
       r.scale(0.48 + grow * 0.61, height / 11 * (1 - 0.17 * fallen), 0.77 + 0.2 * grow);
       show.vine(r);
       r.pop();

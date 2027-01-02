@@ -90,12 +90,16 @@ export function jackFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
       const gone = fold(view);
       const length = (0.62 + 9.7 * (growth(view) - 0.15)) * (wide ? 0.7 : 1);
       const pieces = 18;
-      let x = x0;
-      let z = root;
+      if (gone > 0) {
+        b.line(x0, root + 0.08, x0, root - 0.3, 0.46, HEDGE);
+        b.disc(x0, root - 0.33, 0.23, LINEN);
+      }
+      let x = x0 - 0.58 * gone;
+      let z = root - 0.2 * gone;
       for (let i = 1; i <= pieces; i++) {
         const u = i / pieces;
-        const a = x0 + 0.49 * Math.sin(u * 13) - gone * u * length * 0.8;
-        const c = root - u * length * (1 - 0.87 * gone);
+        const a = x0 - 0.58 * gone + 0.49 * Math.sin(u * 13) - gone * u * length * 0.8;
+        const c = root - 0.2 * gone - u * length * (1 - 0.87 * gone);
         b.line(x, z, a, c, 0.5 - u * 0.23, HEDGE);
         b.line(x + 0.13, z, a + 0.13, c, 0.09 - u * 0.047, LEAF);
         if (i % 3 === 0 && length > 1) {
