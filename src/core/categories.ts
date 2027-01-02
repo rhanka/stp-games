@@ -10,6 +10,7 @@ export const CATEGORIES = [
   { id: 'grilles', of: 'reflexion' },
   { id: 'plateaux', of: 'reflexion' },
   { id: 'pousser', of: 'reflexion' },
+  { id: 'sport', alone: true },
   { id: 'adresse' },
   { id: 'memoire' },
   { id: 'calcul' },

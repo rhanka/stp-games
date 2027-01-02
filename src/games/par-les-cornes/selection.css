@@ -1,0 +1,62 @@
+.cornes-selection {
+  --carousel-dot-active: #ffd36b;
+  display: grid;
+  justify-items: center;
+  gap: .65rem;
+  min-height: 100dvh;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.7rem, env(safe-area-inset-right))
+    max(.75rem, env(safe-area-inset-bottom)) max(.7rem, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at top, #563490, #24154e 69%, #1b113d);
+  color: #fff5fe;
+  align-content: center;
+}
+
+.cornes-selection-head {
+  width: min(100%, 45rem);
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: .3rem;
+}
+
+.cornes-selection-head h1 {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.15rem, 4.8vw, 1.85rem);
+  line-height: 1.1;
+}
+.cornes-selection-head h1:focus { outline: none; }
+
+.cornes-rider, .cornes-options { width: min(100%, 31rem); min-width: 0; }
+.cornes-rider .carousel { color: inherit; }
+.cornes-rider .carousel__stage {
+  overflow: hidden;
+  border: 1px solid #b590d6;
+  border-radius: 22px;
+  background: #6c4294;
+}
+.cornes-rider .carousel__track { block-size: clamp(10rem, 44dvh, 25rem); }
+.cornes-stage { display: block; width: 100%; height: 100%; }
+.cornes-picture { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 45%; }
+.cornes-rider-line { text-align: center; padding: .45rem 0 .1rem; }
+.cornes-rider-line h2 { margin: 0; font-size: clamp(1.15rem, 4.5vw, 1.6rem); }
+.cornes-rider-line p { margin: .15rem 0; font-size: .95rem; }
+.cornes-rider .carousel__controls { margin-block-start: .25rem; }
+.cornes-rider .carousel__dots button::before { border-color: #e8cffe; }
+.cornes-rider .carousel__dots button[aria-current]::before { border-color: #ffd36b; }
+
+.cornes-options { display: grid; align-content: center; gap: .7rem; }
+.cornes-options .g-chips { margin: 0; }
+.cornes-options > .g-play { width: 100%; background: #ffd36b; color: #271544; }
+
+@media (orientation: landscape) and (min-width: 540px) {
+  .cornes-selection {
+    grid-template-columns: minmax(0, 32rem) minmax(0, 19rem);
+    grid-template-rows: auto auto;
+    justify-content: center;
+    gap: .4rem 1.25rem;
+  }
+  .cornes-selection-head { grid-column: 1 / -1; }
+  .cornes-rider .carousel__track { block-size: clamp(7rem, calc(100dvh - 12rem), 23rem); }
+  .cornes-rider-line { padding-block-start: .2rem; }
+}
