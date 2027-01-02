@@ -79,6 +79,15 @@ purchase paragraphs above with these texts.
 - **EN short** Ten pinball tables inspired by books. Free, with no ads.
 - **EN long** All ten tables are free in the app and on games.sent-tech.ca. No ads or game account.
 
+### One-time product when purchases are enabled
+
+Product ID `flipper_all_tables`. Use one **Buy** option. Set the price in Play Console.
+
+| Language | Product name | Product description |
+| --- | --- | --- |
+| Français | Toutes les tables | Un achat unique ouvre les huit autres tables dans l’application, sans limite de durée. |
+| English | All tables | One purchase unlocks the other eight tables in the app for life. |
+
 ---
 
 ## Gomme brûlée / Burnt Rubber — `ca.senttech.games.gommebrulee`

@@ -8,12 +8,14 @@ const words = {
   en: {
     parent: 'For parents', close: 'Close', needsCode: 'Set a parent code in Parent settings to continue.',
     buy: (price: string) => `Unlock all ten tables for ${price}`, restore: 'Restore purchase',
+    terms: 'A one-time purchase opens the eight remaining tables.',
     wait: 'Checking with Google Play…', unavailable: 'Google Play is unavailable right now.',
     empty: 'Google Play found no purchase to restore.', pending: 'The tables open when Google Play confirms the purchase.',
   },
   fr: {
     parent: 'Pour les parents', close: 'Fermer', needsCode: 'Choisissez un code dans les réglages des parents pour continuer.',
     buy: (price: string) => `Ouvrir les dix tables pour ${price}`, restore: 'Restaurer l’achat',
+    terms: 'Un achat unique ouvre les huit autres tables.',
     wait: 'Vérification auprès de Google Play…', unavailable: 'Google Play est indisponible pour le moment.',
     empty: 'Google Play n’a trouvé aucun achat à restaurer.', pending: 'Les tables s’ouvriront après confirmation de l’achat par Google Play.',
   },
@@ -22,7 +24,7 @@ const words = {
 export function ParentPurchase({ table, onClose }: { table: string; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [approved, setApproved] = useState<string>();
-  const [quote, setQuote] = useState<Awaited<ReturnType<typeof playPrice>>>();
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof playPrice>> | null>();
   const [status, setStatus] = useState<'waiting' | 'unavailable' | 'empty' | 'pending'>();
   const action = useRef(false);
   const code = learning.state.value.settings.code;
@@ -32,7 +34,7 @@ export function ParentPurchase({ table, onClose }: { table: string; onClose(): v
   useEffect(() => {
     if (!allowed) return;
     let active = true;
-    void playPrice().then(price => { if (active) setQuote(price); });
+    void playPrice().then(price => { if (active) setQuote(price ?? null); });
     return () => { active = false; };
   }, [allowed]);
 
@@ -51,11 +53,15 @@ export function ParentPurchase({ table, onClose }: { table: string; onClose(): v
     onKeyDown={event => event.stopPropagation()} onClose={onClose}>
     <h2>{t.parent}</h2>
     {code === null ? <p>{t.needsCode}</p> : !allowed ? <Unlock onUnlock={() => setApproved(code)} /> : <>
-      {quote && <button type="button" disabled={status === 'waiting'} onClick={() => void transact(true)}>
-        {t.buy(new Intl.NumberFormat(language, { style: 'currency', currency: quote.currency }).format(Number(quote.value)))}
-      </button>}
+      {quote && <>
+        <p>{t.terms}</p>
+        <button type="button" disabled={status === 'waiting'} onClick={() => void transact(true)}>
+          {t.buy(new Intl.NumberFormat(language, { style: 'currency', currency: quote.currency }).format(Number(quote.value)))}
+        </button>
+      </>}
       <button type="button" disabled={status === 'waiting'} onClick={() => void transact(false)}>{t.restore}</button>
-      {status && <p role="status">{status === 'waiting' ? t.wait : t[status]}</p>}
+      {status ? <p role="status">{status === 'waiting' ? t.wait : t[status]}</p>
+        : quote === null && <p role="status">{t.unavailable}</p>}
     </>}
     <button type="button" onClick={() => dialog.current?.close()}>{t.close}</button>
   </dialog>;
