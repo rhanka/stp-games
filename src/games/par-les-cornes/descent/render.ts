@@ -1,19 +1,22 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
+import type { Placement, Recorded } from '../../../gl3d/renderer';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
 import type { Quality } from '../../../gl3d/quality';
+import { RunMeter } from './runQuality';
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
+  declare protected readonly meter: RunMeter;
+
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
-    super(gl, { ...init, level: init.level === 'low' ? 'low' : 'medium', name: 'par-les-cornes' }, undefined, [
-      { level: 'medium', ratio: 1, cost: 1 },
-      { level: 'medium', ratio: 0.84, cost: 0.72 },
-      { level: 'low', ratio: 0.95, cost: 0.58 },
-      { level: 'low', ratio: 0.8, cost: 0.43 },
-      { level: 'low', ratio: 0.60, cost: 0.25 },
-    ]);
+    const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
+    // Three full-size pictures can already be queued before the first timing sample.
+    // Use the backend only as a starting hint for the race, never for the chooser.
+    const info = init.name && gl.getExtension('WEBGL_debug_renderer_info');
+    const software = !!info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    super(gl, own, undefined, undefined, new RunMeter(own, software));
   }
 
   // Each rider has a soft disc that lies on the snow. Shadow maps that move with the eye would draw the whole mountain twice more.
@@ -23,6 +26,41 @@ export class RunRenderer extends SteppedRenderer {
 
   override pixelRatioFor(width: number, height: number, device: number) {
     return super.pixelRatioFor(width, height, device) * this.meter.ratio;
+  }
+
+  override setImage(image: SceneInit['image']) {
+    const changed = image !== this.meter.image;
+    if (changed) this.interruptTiming();
+    const resized = changed && this.meter.resetRelief();
+    return super.setImage(image) || resized;
+  }
+
+  interruptTiming() {
+    this.lastDrawn = 0;
+    this.measure(performance.now());
+    this.meter.rewarm();
+  }
+
+  /** Leave a spare turn at the floor, even when the clock cannot measure the work. */
+  readyToDraw(now: number) {
+    const elapsed = now - this.lastDrawn;
+    return !this.meter.atFloor || this.lastDrawn === 0 || !(elapsed >= 0 && elapsed < this.meter.spacing);
+  }
+
+  protected override paint(width: number, height: number, place: Placement, shot: Recorded = this.scene) {
+    const { camera, batches } = shot;
+    if (this.failure !== undefined || camera?.views.length !== 1) return super.paint(width, height, place, shot);
+    super.paint(width, height, place, { ...shot, camera: null });
+    this.drawBatches(width, height, place, batches.filter(batch => !batch.translucent), camera.views);
+    // The sky triangle fills depth 1 after the opaque shapes and before the powder and tracks blend over it.
+    const { gl } = this;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    this.drawBackdrop(width, height);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
+    this.drawBatches(width, height, place, batches.filter(batch => batch.translucent), camera.views);
   }
 
   protected override free(batch: Batch) {
