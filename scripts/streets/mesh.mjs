@@ -44,11 +44,13 @@ export async function inspector() {
       // Cover the chase boom, both rails, the grid and podium orbit as well
       // as the centre line. Use submitted triangles, including corner wedges.
       const road=Array.from({length:city.count},(_,i)=>asphalt(city.build(i,0).model)).flat();
+      const view=[0,0,0];
       for(let s=0;s<path.length;s++){
         for(const side of [-1,1]){
           const d=side*(circuit.streets.edge(s,side)-1.45);
           for(const angle of [0,Math.PI/2*side,Math.PI]){
-            const [x,z]=camera(track,s,d,d,6.5,angle);
+            assert.equal(camera(view,track,s,d,d,6.5,angle),view);
+            const [x,z]=view;
             assert(road.some(face=>contains(face,[x,z])),'chase camera outside road at '+s+', '+side+', '+angle);
           }
         }

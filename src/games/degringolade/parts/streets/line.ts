@@ -5,7 +5,7 @@ const eye = {} as Place, target = {} as Place;
 
 /** Follow the surveyed axis backwards through corners. A straight boom can
  * otherwise swing through the pavement or a wall on the outside of a turn. */
-export function camera(track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number] {
+export function camera(out: [number, number, number], track: Track, s: number, d: number, own: number, back: number, around: number) {
   const along = Math.cos(around);
   const station = s - back * along;
   const across = d - back * Math.sin(around);
@@ -13,7 +13,10 @@ export function camera(track: Track, s: number, d: number, own: number, back: nu
   const limit = edge(station, Math.sign(across)) - 1.45;
   placeAt(eye, track, station, Math.sign(across) * Math.min(Math.abs(across), Math.max(0, limit)));
   placeAt(target, track, s + Math.max(0, along) * 2.6, own);
-  return [eye.x, eye.z, Math.atan2(target.x - eye.x, eye.z - target.z)];
+  out[0] = eye.x;
+  out[1] = eye.z;
+  out[2] = Math.atan2(target.x - eye.x, eye.z - target.z);
+  return out;
 }
 
 /** The survey vertices remain the reference for kerbs and distance. Only the unit tangent

@@ -91,6 +91,7 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
   let view = size;
   const own = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: view.width, height: view.height } } satisfies EyeView;
   const straight = new Float64Array(16);
+  const streetView: [number, number, number] = [0, 0, 0];
   const lean = new Float64Array(16);
   lean[10] = lean[15] = 1;
   const sight = { x: 0, z: 0, lookX: 0, lookZ: -1, wide: 1 };
@@ -125,7 +126,7 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       const jolt = shake * Math.sin(eye.clock * 61);
       let x = place.x - Math.sin(heading) * back + Math.cos(heading) * jolt;
       let z = place.z + Math.cos(heading) * back + Math.sin(heading) * jolt;
-      if (track.circuit.streets) [x, z, heading] = track.circuit.streets.camera(track, eye.s, eye.d + jolt, eye.own, back, around);
+      if (track.circuit.streets) [x, z, heading] = track.circuit.streets.camera(streetView, track, eye.s, eye.d + jolt, eye.own, back, around);
       const y = Math.max(roadAt(track, eye.s - back * Math.cos(around)), place.y - back * 0.75) + up + eye.rise + shake * Math.sin(eye.clock * 47);
       orbit(straight, x, y, z, -heading, dip - rush * 0.035, 0);
       const angle = calm ? 0 : eye.lean;

@@ -38,7 +38,7 @@ export interface Circuit {
   readonly streets?: {
     dial: typeof dial;
     edge(s: number, side: number): number;
-    camera(track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number];
+    camera(out: [number, number, number], track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number];
     pace: Float64Array;
     turns: [metres: number, direction: number, name: string][];
   };
