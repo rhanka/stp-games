@@ -24,7 +24,10 @@ for (const [language, locale, play] of [['fr', 'fr-CA', 'Jouer'], ['en', 'en-CA'
       await expect(start).toBeEnabled();
       await settled(page); // a press that comes too soon after the page is not one
       await start.tap();
-      await expect(page.locator('canvas').first()).toBeVisible();
+      if (id === 'par-les-cornes') {
+        await page.locator('[data-round-confirm]').tap();
+        await expect(page.locator('.play-body canvas').first()).toBeVisible();
+      } else await expect(page.locator('canvas').first()).toBeVisible();
       await settled(page);
       expect(await cut(page)).toEqual([]);
     });

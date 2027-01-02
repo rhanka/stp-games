@@ -1,8 +1,8 @@
 import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
-  since: '0.2.208',
-  on: '2026-12-31',
+  since: '0.2.217',
+  on: '2027-01-01',
   ages: ['11-14', '15'],
   band: '#3b1f7a',
   place: 'garden',

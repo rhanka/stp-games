@@ -10,7 +10,7 @@ const clock = (seconds: number, point: string) => {
 
 export const fr = {
   title: 'Par les cornes',
-  summary: 'Une course folle à ski et en surf, à cinq, avec des sauts impossibles.',
+  summary: 'Dès 11 ans, dévale la montagne à ski ou en surf, à cinq, avec des sauts et des figures.',
   learning: 'Lire la pente de loin, lâcher au bon moment et choisir entre la figure sûre et la figure folle.',
   rules: [
     ['Garde le pouce posé : tu te baisses et tu files. Glisse pour tourner.', 'Tiens Espace : tu te baisses et tu files. Les flèches tournent.'],
@@ -22,7 +22,18 @@ export const fr = {
     ['Cornes pleines : un coup bien plus long. Ou tiens ta planche plus longtemps en l’air : la grande figure de ton personnage.', 'Cornes pleines : un coup bien plus long. Ou garde Espace en l’air : la grande figure de ton personnage.'],
   ] as (string | Said)[],
   rider: 'Qui descend ?',
+  course: 'Quelle piste ?',
+  courses: { 'corne-bleue': 'Corne bleue' },
+  selection: 'Choisis ton personnage',
+  back: 'Retour au jeu',
+  play: 'Jouer',
+  changeRider: 'Changer de personnage',
+  carousel: { carousel: 'carrousel', item: 'choix', previous: 'Précédent', next: 'Suivant', position: (i: number, total: number) => `${i} sur ${total}` },
   riders: { sacha: 'Sacha', tonnerre: 'Tonnerre', plume: 'Plume', banquise: 'Banquise', tuba: 'Tuba' } as Record<RiderId, string>,
+  riderLines: {
+    sacha: 'Tourne vite et enchaîne les figures.', tonnerre: 'File droit sur ses skis.', plume: 'Légère en l’air, vive dans les virages.',
+    banquise: 'Solide quand ça se bouscule.', tuba: 'Fait des figures à toute vitesse.',
+  } as Record<RiderId, string>,
   signatures: {
     sacha: 'Le Grand Nœud', tonnerre: 'L’Express de 8 h 02', plume: 'Le Vol plané', banquise: 'Le Pavé dans la neige', tuba: 'La Fanfare',
   } as Record<RiderId, string>,
@@ -76,7 +87,7 @@ export type Tip = 'hold' | 'turn' | 'lip' | 'figure' | 'blast' | 'fork' | 'wall'
 
 export const en: typeof fr = {
   title: 'By the Horns',
-  summary: 'A wild race on skis and boards, five riders at a time, with impossible jumps.',
+  summary: 'For ages 11 and up. Race down the mountain on skis or a board with four rivals, jumps and tricks.',
   learning: 'Read the slope from afar, let go at the right moment, and choose between the safe trick and the mad one.',
   rules: [
     ['Keep your thumb down: you get low and go fast. Slide to turn.', 'Hold Space: you get low and go fast. The arrow keys turn.'],
@@ -88,7 +99,18 @@ export const en: typeof fr = {
     ['With full horns, the blast is much longer. Or hold your board longer in the air: your rider’s own big trick.', 'With full horns, the blast is much longer. Or hold Space in the air: your rider’s own big trick.'],
   ],
   rider: 'Who rides?',
+  course: 'Which slope?',
+  courses: { 'corne-bleue': 'Blue Horn' },
+  selection: 'Choose your rider',
+  back: 'Back to the game',
+  play: 'Play',
+  changeRider: 'Change rider',
+  carousel: { carousel: 'carousel', item: 'choice', previous: 'Previous', next: 'Next', position: (i, total) => `${i} of ${total}` },
   riders: { sacha: 'Sacha', tonnerre: 'Thunder', plume: 'Quill', banquise: 'Floe', tuba: 'Tuba' },
+  riderLines: {
+    sacha: 'Turns quickly and links tricks.', tonnerre: 'Speeds straight down on skis.', plume: 'Light in the air and quick to turn.',
+    banquise: 'Stays steady when riders bump.', tuba: 'Pulls off tricks at top speed.',
+  },
   signatures: { sacha: 'The Great Knot', tonnerre: 'The 8:02 Express', plume: 'The Long Glide', banquise: 'The Snow Slab', tuba: 'The Big Parade' },
   level: 'Level',
   levels: { tranquille: 'Easy-going', vif: 'Lively', feroce: 'Fierce' },

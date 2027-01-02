@@ -17,7 +17,7 @@ const { sin, cos, abs, PI } = Math, TAU = PI * 2;
 const VIEW: Readonly<Record<RiderId, readonly [turn: number, color: number]>> = { sacha: [-2.5, 0x8a45ad], tonnerre: [2.65, 0x23806a], plume: [-2.5, 0x1f8fa2], banquise: [-2.5, 0x3d7cc4], tuba: [2.7, 0xc93f78] };
 const [UP, DOWN, LONG] = [.75, 2.55, 4.2];
 
-export function createShow(clothes = wardrobe): ShowcaseView {
+export function createShow(clothes = wardrobe, fixed = false): ShowcaseView {
   const releaseRigs = clothes === wardrobe ? retainRigs() : undefined;
   const changed = signal(0), weights = new Float32Array(POSES), world = new Float32Array(JOINTS * 4), dressed = new Map<RiderId, Outfit>(), tail = newTail();
   const projection = new Float32Array(16), view = new Float32Array(16), area = { x: 0, y: 0, width: 1, height: 1 }, eye: EyeView = { projection, view, area };
@@ -26,7 +26,7 @@ export function createShow(clothes = wardrobe): ShowcaseView {
     changed,
     draw3d(r3, options, { angle, place, size }) {
       const id = isRider(options.qui) ? options.qui : 'sacha', recipe = CREW[id], [turn, back] = VIEW[id], tint = (k: number) => [(back >> 16) / 255 * k, ((back >> 8) & 255) / 255 * k, (back & 255) / 255 * k] as [number, number, number];
-      const now = performance.now() / 1000, calm = r3.reducedMotion, dt = Math.min(.05, now - last);
+      const now = performance.now() / 1000, calm = fixed || r3.reducedMotion, dt = Math.min(.05, now - last);
       last = now;
       if (shown !== id) { shown = id; began = now; wanted = titleOutfits(id); }
       if (!clothes.prepare(wanted) && typeof window !== 'undefined' && !rigLoadFailed.peek()) waiting ??= setTimeout(() => { waiting = undefined; changed.value++; }, 24);
@@ -35,7 +35,7 @@ export function createShow(clothes = wardrobe): ShowcaseView {
       const q = ease(clamp((k - .05) / .87, 0, 1)), [flip, spin, roll, plank = 0] = recipe.turns, lean = recipe.lean ?? [0, 0, 0];
       const { width, height } = r3, wide = ease(clamp((t - .45) / .5, 0, 1)) * (1 - ease(clamp((t - DOWN + .2) / .6, 0, 1)));
       const far = (4.6 + 1.3 * wide) * (.5 + .5 * recipe.size) * Math.max(1, .8 * height / width) / size;
-      const from = turn + angle, side = place * far * Math.tan(.25) * width / height * 1.5;
+      const from = (fixed ? -2.5 : turn) + angle, side = place * far * Math.tan(.25) * width / height * 2;
       area.width = width; area.height = height;
       perspective(projection, .5, width / height, .1, 100);
       orbit(view, sin(from) * far - cos(from) * side, 1.02 * recipe.size + high * .55, cos(from) * far + sin(from) * side, from, -.02, 0);

@@ -202,13 +202,13 @@ test.describe('without a worker', () => {
     await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('À télécharger');
   });
 
-  test('par-les-cornes is removable after a private download and stays off the shelves', async ({ page }) => {
+  test('par-les-cornes is listed and can be removed from the device after a download', async ({ page }) => {
     const id = 'par-les-cornes';
-    const driver = new Driver(page, 'phone', id);
-    await driver.open(new Set([id]));
+    await page.goto(`./#/jeu/${id}`);
+    await downloadGame(page, button(page, 'Jouer'));
     await page.goto('./#/');
     await expect(page.locator('.g-row[aria-busy]')).toHaveCount(0);
-    await expect(driver.card).toHaveCount(0);
+    await expect(page.locator(`a.card[href="#/jeu/${id}"]`).first()).toBeVisible();
     const summary = page.getByText('Jeux sur cet appareil', { exact: true });
     const kept = page.locator('details.kept').filter({ has: summary });
     await settled(page);
@@ -222,6 +222,54 @@ test.describe('without a worker', () => {
     await page.goto(`./#/jeu/${id}`);
     await page.reload(); // the current document still has the game module in memory
     await expect(button(page, /^Télécharger \(\d/)).toBeVisible();
+  });
+
+  test('par-les-cornes rider carousel works by swipe, keyboard and dots', async ({ page, context }) => {
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.goto('./#/jeu/par-les-cornes');
+    const play = button(page, 'Jouer');
+    await downloadGame(page, play);
+    await settled(page);
+    await play.tap();
+    const chooser = page.locator('.cornes-selection');
+    const track = chooser.locator('.carousel__track');
+    const title = chooser.locator('h2');
+    const dots = chooser.locator('.carousel__dots button');
+    const start = chooser.locator('[data-round-confirm]');
+    await expect(title).toHaveText('Sacha');
+    await expect(chooser.locator('.carousel')).toHaveCount(1);
+    await expect(dots).toHaveCount(5);
+    for (const dot of await dots.all()) {
+      const size = await dot.boundingBox();
+      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(44);
+    }
+    const devtools = await context.newCDPSession(page);
+    try {
+      const box = (await track.boundingBox())!;
+      const y = box.y + box.height / 2;
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width * .8, y }] });
+      for (const fraction of [.68, .55, .42, .28, .16]) {
+        await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + box.width * fraction, y }] });
+      }
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(title).toHaveText('Tonnerre');
+    } finally {
+      await devtools.detach();
+    }
+    await track.press('ArrowRight');
+    await expect(title).toHaveText('Plume');
+    await dots.last().tap();
+    await expect(title).toHaveText('Tuba');
+    await expect(dots.last()).toHaveAttribute('aria-current', 'true');
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await button(page, 'Précédent').tap();
+    await expect(title).toHaveText('Banquise');
+    const confirm = (await start.boundingBox())!;
+    expect(confirm.y + confirm.height).toBeLessThanOrEqual(412);
+    await chooser.getByRole('radio', { name: 'Vif' }).check();
+    await start.tap();
+    await expect(page.locator('.play-body canvas').first()).toBeVisible();
   });
 
   test.describe('par-les-cornes with a rider missing', () => {
@@ -256,9 +304,14 @@ test.describe('without a worker', () => {
         await page.goto('./#/jeu/par-les-cornes');
         const play = button(page, english ? 'Play' : 'Jouer');
         await downloadGame(page, play);
-        await settled(page);
+        const choose = async () => {
+          await settled(page);
+          await play.tap();
+          await expect(page.locator('[data-round-confirm]')).toBeVisible();
+        };
+        await choose();
         const startedAt = Date.now();
-        await play.tap();
+        await page.locator('[data-round-confirm]').tap();
         cutConnection();
         const problem = page.getByRole('dialog', { name: english ? 'The riders didn’t arrive.' : 'Les personnages ne sont pas arrivés.' });
         const go = page.locator('.play-body .status');
@@ -287,8 +340,8 @@ test.describe('without a worker', () => {
           await expect(play).toBeVisible();
           await expect(problem).toHaveCount(0);
           expect(attempts).toBe(3);
-          await settled(page);
-          await play.tap();
+          await choose();
+          await page.locator('[data-round-confirm]').tap();
           await expect(problem).toBeVisible({ timeout: 15_000 });
           expect(attempts).toBe(6);
         }
@@ -425,6 +478,22 @@ test.describe('with a first page whose own files are cut', () => {
 
 test.describe('without a connection', () => {
   test.use({ networkErrors: true });
+
+  test('par-les-cornes keeps its rider chooser and race offline after downloading', async ({ page, context }) => {
+    await page.goto('./#/jeu/par-les-cornes');
+    const play = button(page, 'Jouer');
+    await downloadGame(page, play);
+    await takenByWorker(page);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(play).toBeVisible();
+    await settled(page);
+    await play.tap();
+    await expect(page.locator('.cornes-stage')).toBeVisible();
+    await expect(page.locator('.cornes-rider-line h2')).toHaveText('Sacha');
+    await page.locator('[data-round-confirm]').tap();
+    await expect(page.locator('.play-body .status')).toHaveText(/Glisse pour tourner|Les flèches pour tourner/);
+  });
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
     const shelves = new Set<string>();

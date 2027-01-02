@@ -26,8 +26,16 @@ const HELPED = 3;
 const COVER = 'dessin';
 /** A lesson can jump to an unprepared stretch of snow. */
 const CLOUD = { seconds: .4, color: [.91, .88, .96] } as const;
-let built: Track | undefined;
-const track = () => (built ??= buildTrack(CORNE_BLEUE));
+export const courses = { 'corne-bleue': CORNE_BLEUE } as const;
+export type Course = keyof typeof courses;
+export const firstCourse: Course = 'corne-bleue';
+export const isCourse = (id: unknown): id is Course => typeof id === 'string' && Object.hasOwn(courses, id);
+const built = new Map<Course, Track>();
+const track = (course: Course) => {
+  let found = built.get(course);
+  if (!found) { found = buildTrack(courses[course]); built.set(course, found); }
+  return found;
+};
 
 /** The lessons: where each one begins and ends, and what ends it. The mountain waits for the hand; a rider who passes the end without the gesture is put back. */
 const LESSONS: Readonly<Record<string, { way: string; s: number; vs: number; a?: number; va?: number; gauge: number; until: number; /** Begins over the snow, in the flight of the next leap. */ over?: true; done(race: Race): boolean }>> = {
@@ -62,7 +70,8 @@ function create(ctx: GameContext): GameInstance {
   const others = RIDER_IDS.filter((id) => id !== hero);
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(ctx.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
   const help = lesson ? LEVELS.tranquille : races === 0 ? FIRST : LEVELS[level];
-  const race = createRace(track(), lesson ? [hero] : [hero, ...others], Math.floor(ctx.random() * 1e9), help), me = race.riders[0];
+  const course = !lesson && isCourse(ctx.options.piste) ? ctx.options.piste : firstCourse;
+  const race = createRace(track(course), lesson ? [hero] : [hero, ...others], Math.floor(ctx.random() * 1e9), help), me = race.riders[0];
   const status = signal(texts.ready), outcome = signal<Outcome | null>(null), progress = signal(ctx.progress ?? ''), tension = signal(0);
   const hand = createHand(), own = idle(), commands = race.riders.map((_, i) => (i ? null : own)), sounds = createSounds(ctx), note = { text: '', big: false, age: 99 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } }, tip: Tip | '' = '', done: number | null = null, record = false, taught = false, clock = 0, drawn = 0, cloud = 0, calm = false, skip = false, waits = !!lesson, rank = me.rank;
@@ -172,11 +181,11 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const levels = ['tranquille', 'vif', 'feroce'] as const;
+export const levels = ['tranquille', 'vif', 'feroce'] as const;
+export const levelOption = { id: 'niveau', label: texts.level, default: 'tranquille', choices: levels.map((value) => ({ value, label: texts.levels[value] })) };
 const game: GameModule = {
   meta: {
     id: 'par-les-cornes',
-    draft: true,
     title: texts.title,
     summary: texts.summary,
     learning: texts.learning,
@@ -191,14 +200,15 @@ const game: GameModule = {
     // Four dressed rigs, a painted horizon and the code of a mountain: taken when the player asks for it.
     weight: 'large',
     // The whole glass is for the thumb; a second finger is not read.
-    showcase: { option: 'qui', rows: ['niveau'], labelRows: true },
     options: [
       { id: 'qui', label: texts.rider, default: 'sacha', choices: RIDER_IDS.map((value) => ({ value, label: texts.riders[value] })) },
-      { id: 'niveau', label: texts.level, default: 'tranquille', choices: levels.map((value) => ({ value, label: texts.levels[value] })) },
+      { id: 'piste', label: texts.course, default: firstCourse, choices: (Object.keys(courses) as Course[]).map(value => ({ value, label: texts.courses[value] })) },
+      levelOption,
     ],
     tutorial: Object.keys(LESSONS).map((prepared, i) => ({ ...texts.lessons[i], start: { prepared }, action: prepared })),
   },
   create,
+  selection: { options: ['qui', 'piste', 'niveau'] },
   createShowcase: createShow,
   kept(progress) {
     const times = Object.values(recall(progress).best);
