@@ -1,4 +1,5 @@
 import { inputs } from './source.mjs';
+import { sightlines } from './sightlines.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +17,30 @@ const bounded=(i,n)=>Number.isInteger(i)&&i>=0&&i<n;
 
 export function load(dir) {
   const get=name=>JSON.parse(readFileSync(join(dir,name+'.json')));
-  return {route:get('route'),buildings:get('buildings'),monuments:get('monuments'),street:get('street'),refs:get('refs/REGISTER')};
+  const data={route:get('route'),buildings:get('buildings'),monuments:get('monuments'),street:get('street'),refs:get('refs/REGISTER')};
+  if(data.route.id==='etoile'&&data.route.projection){
+    const sites=[...data.buildings,...data.monuments];
+    // An additional, distant outline cannot take precedence over any
+    // selected site. Keep the nearest eligible candidate where two overlap.
+    for(const b of sightlines(data,get('map'))){
+      const box=bounds(b.footprint);
+      const conflict=sites.find(o=>{
+        if(!close(bounds(o.footprint),box))return false;
+        try{checkParty(o,b)}catch(error){
+          if(error.code!=='ERR_ASSERTION')throw error;
+          return true;
+        }
+        return false;
+      });
+      if(conflict){
+        console.info('Skipped distant outline',b.id,'at',conflict.id);
+        continue;
+      }
+      sites.push(b);
+      data.buildings.push(b);
+    }
+  }
+  return data;
 }
 
 export function checkRing(ring,hole=false) {

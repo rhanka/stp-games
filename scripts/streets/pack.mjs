@@ -74,7 +74,7 @@ export function floors(b) {
   return (b.storeys ?? b.levels ?? 0) * (b.source.levels==='mapped'?1:-1) || 0;
 }
 export function ordinary(b,monuments) {
-  return !b.faces?.length&&!monuments.some(m=>m.id===b.id)&&
+  return !b.faces?.length&&!b.recent&&!b.protected&&!monuments.some(m=>m.id===b.id)&&
     !/recent|postwar|reconstruct|partial|mixed|portal|raised|detail cannot/i.test(b.plain??'');
 }
 const front=f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers];
