@@ -45,7 +45,9 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
       rank: i, lapsDone: 0, finish: null, fast: 0, hits: 0, passed: 0,
     })),
     minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
-    bodies: [], foams: [], boxes: track.boxes.flatMap(() => [-9, -9, -9, -9, -9]), nuts: track.nuts.map(() => -9), nextId: 1, dangers: 0, events: [],
+    bodies: [], foams: [], boxes: track.boxes.flatMap(s => track.circuit.streets && track.half[s] < 4.5
+      ? [Infinity, Infinity, -9, Infinity, Infinity] : [-9, -9, -9, -9, -9]),
+    nuts: track.nuts.map(() => -9), nextId: 1, dangers: 0, events: [],
   };
 }
 
@@ -381,6 +383,12 @@ function walls(race: Race, track: Track, seat: number): void {
   kart.d = side * edge;
   const into = kart.vd * side;
   if (into <= 0) return;
+  // On single-lane streets a rebound can reach the opposite kerb on the
+  // very next tick. Slide along the kerb and lose only the normal component.
+  if (track.circuit.streets && into < 3) {
+    kart.vd = 0;
+    return;
+  }
   const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
   kart.vd = -side * Math.min(5, 1 + into * 0.35);
   kart.vs *= 1 - Math.min(0.4, 0.75 * (into / speed));
