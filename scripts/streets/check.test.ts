@@ -1,12 +1,51 @@
 import { expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { check } from './check.mjs';
 import { sightlines } from './sightlines.mjs';
 import { pack, sections } from './pack.mjs';
 import { verify } from './verify.mjs';
+import { group } from '../../src/games/degringolade/parts/streets/arc';
+import type { Site } from '../../src/cities/street';
 import { Mason } from '../../src/cities/mason';
 import { MODEL_FLOATS } from '../../src/cities/engine';
 import { assemble, type Pack, type Point, type Sections, unpack } from '../../src/games/degringolade/parts/streets/layout';
 import { returnsBetween } from '../../src/games/degringolade/parts/streets/monument';
+
+const json = (name: string) => JSON.parse(readFileSync(new URL(name + '.json', import.meta.url), 'utf8'));
+const source = '../../src/games/degringolade/parts/streets/';
+
+it('publishes every Étoile map field, including the sites, as reusable ODbL data', () => {
+  const { attribution, source: url, licence, origin, metresPerDegree, ...geometry } = json('etoile');
+  expect(attribution).toBe('© OpenStreetMap contributors');
+  expect(url).toBe('https://www.openstreetmap.org/copyright');
+  expect(licence).toBe('https://opendatacommons.org/licenses/odbl/1-0/');
+  expect(origin).toEqual([2.295, 48.874]);
+  expect(metresPerDegree).toEqual([73356.18878743653, 111207.29609320585]);
+  const data = source + 'data/etoile';
+  expect(geometry).toEqual({
+    ...unpack(assemble([json(data + 0), json(data + 1)])), ...json(data + 'Sites'),
+  });
+});
+
+it('carves four distinct stone groups in depth without any image atlas', () => {
+  const counts = new Set<number>();
+  for (let i = 0; i < 4; i++) {
+    const sizes = [1, 2].map(detail => {
+      const m = new Mason();
+      group({ m, detail } as Site, (x, y, z) => [x, y, z], [0, 0, 1], i, 8.7, 11.1, 0);
+      const model = m.model();
+      expect(model.atlas).toBeUndefined();
+      const depths = new Set<number>();
+      for (let j = 2; j < model.vertices.length; j += MODEL_FLOATS) depths.add(model.vertices[j]);
+      expect(depths.size).toBeGreaterThan(8);
+      expect(Math.max(...depths)).toBeGreaterThan(1.2);
+      return model.indices.length;
+    });
+    expect(sizes[1]).toBeGreaterThan(sizes[0]);
+    counts.add(sizes[1]);
+  }
+  expect(counts.size).toBe(4);
+});
 
 const rectangle = (x: number, z: number, w: number, h: number) =>
   [[x, z], [x + w, z], [x + w, z + h], [x, z + h], [x, z]];
