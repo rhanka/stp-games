@@ -74,5 +74,8 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
-  return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
+  // The catalogue is built without a browser. Local review choices exist only in the running game.
+  const details = { ...module.meta, ...meta };
+  if (__KART_REVIEW__) details.parts = module.meta.parts;
+  return withParts({ ...module, later, selection, meta: details }, (value) => parts.get(`${meta.id}/${value}`));
 }

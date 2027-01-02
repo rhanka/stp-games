@@ -19,7 +19,7 @@ const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error'
   },load(name){
     if(name!=='\0review-data')return;
     const sculpt=!base && existsSync(detail+id+'.ts'), build=!base && existsSync(file);
-    return 'import base from "'+modulePath('parts/paris-'+id+'-sites.ts')+'";'+
+    return 'import base from "'+modulePath((id==='etoile'?'parts':'review')+'/paris-'+id+'-sites.ts')+'";'+
       (sculpt?'import model from "/'+detail+id+'.ts";':'const model=b=>b;')+
       (build?'import {decorate} from "/'+detail+'stone.ts";import data from "/'+file+'";export const sites=decorate(data,model(base));':'export const sites=model(base);')+
       'export const id='+JSON.stringify(id)+',sections='+JSON.stringify(sections);

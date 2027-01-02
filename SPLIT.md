@@ -15,15 +15,15 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 467 |
-| STP Games Free Play Licence 1.0 | 2,969 |
+| Apache 2.0 | 468 |
+| STP Games Free Play Licence 1.0 | 2,952 |
 | ODbL 1.0 | 17 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **4,113** |
+| **Total** | **4,097** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers original sounds, music and Paris scenery within mixed files. Those
@@ -198,7 +198,7 @@ additions through 0.2.194 alongside the games licence texts.
 | Whole paths | Assignment | Notes |
 | --- | --- | --- |
 | `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
-| `src/games/degringolade/parts/paris-etoile-0.ts` `src/games/degringolade/parts/paris-etoile-1.ts` `src/games/degringolade/parts/paris-etoile-sites.ts` `src/games/degringolade/parts/paris-etoile.ts` `src/games/degringolade/parts/paris-iles-0.ts` `src/games/degringolade/parts/paris-iles-1.ts` `src/games/degringolade/parts/paris-iles-sites.ts` `src/games/degringolade/parts/paris-iles.ts` `src/games/degringolade/parts/paris-invalides-0.ts` `src/games/degringolade/parts/paris-invalides-1.ts` `src/games/degringolade/parts/paris-invalides-sites.ts` `src/games/degringolade/parts/paris-invalides.ts` `src/games/degringolade/parts/paris-montmartre-0.ts` `src/games/degringolade/parts/paris-montmartre-1.ts` `src/games/degringolade/parts/paris-montmartre-2.ts` `src/games/degringolade/parts/paris-montmartre-sites.ts` `src/games/degringolade/parts/paris-montmartre.ts` `src/games/degringolade/parts/paris-opera-0.ts` `src/games/degringolade/parts/paris-opera-1.ts` `src/games/degringolade/parts/paris-opera-sites.ts` `src/games/degringolade/parts/paris-opera.ts` `src/games/degringolade/parts/streets/arc.ts` `src/games/degringolade/parts/streets/architecture.ts` `src/games/degringolade/parts/streets/building.ts` `src/games/degringolade/parts/streets/course.ts` `src/games/degringolade/parts/streets/dial.ts` `src/games/degringolade/parts/streets/layout.ts` `src/games/degringolade/parts/streets/line.ts` `src/games/degringolade/parts/streets/monument.ts` `src/games/degringolade/parts/streets/part.ts` `src/games/degringolade/parts/streets/seine.ts` `src/games/degringolade/parts/streets/street.ts` `src/games/degringolade/parts/streets/surfaces.ts` | Apache 2.0 | Code. See Paris street inventory. |
+| `src/games/degringolade/parts/paris-etoile-0.ts` `src/games/degringolade/parts/paris-etoile-1.ts` `src/games/degringolade/parts/paris-etoile-sites.ts` `src/games/degringolade/parts/paris-etoile.ts` `src/games/degringolade/review/**` `src/games/degringolade/parts/streets/arc.ts` `src/games/degringolade/parts/streets/architecture.ts` `src/games/degringolade/parts/streets/building.ts` `src/games/degringolade/parts/streets/course.ts` `src/games/degringolade/parts/streets/dial.ts` `src/games/degringolade/parts/streets/layout.ts` `src/games/degringolade/parts/streets/line.ts` `src/games/degringolade/parts/streets/monument.ts` `src/games/degringolade/parts/streets/part.ts` `src/games/degringolade/parts/streets/seine.ts` `src/games/degringolade/parts/streets/street.ts` `src/games/degringolade/parts/streets/surfaces.ts` | Apache 2.0 | Code. See Paris street inventory. |
 | `scripts/streets/etoile.json` `src/games/degringolade/parts/streets/data/**` | ODbL 1.0 | OpenStreetMap. See NOTICE for Copernicus. |
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |

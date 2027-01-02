@@ -16,7 +16,6 @@ export interface Texts {
   streets: {
     credit: string; data: string; sources: string; timing: string; windows: string;
     directions: Record<string, string>;
-    review: Record<'opera' | 'iles' | 'montmartre' | 'invalides', string>; typical: string;
   };
   summary: string;
   learning: string;
@@ -88,9 +87,7 @@ export const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
   streets: {
-    review: { opera: 'Opéra', iles: 'Les Îles', montmartre: 'Montmartre', invalides: 'Invalides' },
     directions: { 'Avenue des Champs-Élysées': 'Avenue des Champs-Élysées' },
-    typical: 'Fenêtres types, non relevées',
     credit: '© les contributeurs d’OpenStreetMap · ODbL 1.0',
     data: 'L’Étoile · Télécharger les données adaptées',
     sources: 'L’Étoile · Comment les décors sont faits',
@@ -206,9 +203,7 @@ export const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
   streets: {
-    review: { opera: 'Opera', iles: 'The Islands', montmartre: 'Montmartre', invalides: 'Invalides' },
     directions: { 'Avenue des Champs-Élysées': 'Champs-Elysees' },
-    typical: 'Typical windows, not surveyed',
     credit: '© OpenStreetMap contributors · ODbL 1.0',
     data: 'Etoile · Download the adapted map data',
     sources: 'Etoile · How the scenery was made',

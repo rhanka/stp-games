@@ -2,9 +2,9 @@
 
 [Étoile field notes and references](ETOILE.md) · [Download the adapted database](etoile.json)
 
-Étoile follows the col in the classic carousel. Before opening, `/?paris=etoile#/jeu/degringolade` enables the same path privately. Only `OPEN_ETOILE` in `preview.ts` changes at opening. Other surveys stay outside the race rotation. Their private links use `?paris=opera`, `iles`, `montmartre` or `invalides`. Street races keep lap times in memory for the current race only.
+Étoile follows the col in the classic carousel. Street races keep lap times in memory for the current race only.
 
-Étoile uses B by default (`TYPICAL_ETOILE`). On the private link use `&facade=A` before the hash to compare it with plain volumes. B is **typical, not surveyed**. The repeated bays use the mapped span and floor count or a height estimate. There are no invented entrances, shop names or signs. Both treatments preserve documented façades. The Arc uses solid geometry throughout. The game reads no photographic data.
+Étoile uses B by default (`TYPICAL_ETOILE`). B is **typical, not surveyed**. The repeated bays use the mapped span and floor count or a height estimate. There are no invented entrances, shop names or signs. Both treatments preserve documented façades. The Arc uses solid geometry throughout. The game reads no photographic data.
 
 Map data © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See NOTICE for Copernicus. Keep the complete adapted database with any distribution. To reproduce the plain Étoile database from the shipped sections, run `node scripts/streets/etoile.mjs > scripts/streets/etoile.json`. The arrays in `road` give east, south, width, elevation and distance to the left edge in metres. `objects` lists additional furniture and race spectators. See [Records](#records).
 

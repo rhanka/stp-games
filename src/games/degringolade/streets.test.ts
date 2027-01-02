@@ -7,7 +7,7 @@ import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
 import { sceneStats } from '../../gl3d/testing';
 import game from './index';
 import { dial } from './parts/streets/dial';
-import { ETOILE, etoile, reviewParts, typicalWindows } from './preview';
+import { ETOILE, review, streetSections, typicalWindows } from './preview';
 import { en, fr } from './texts';
 import * as memory from './memory';
 import { courses as facadeCourses } from './parts/streets/building';
@@ -28,25 +28,28 @@ const grid = [
 
 it('keeps the review out of ordinary choices and preserves the existing Paris ids', () => {
   const choices = game.meta.options!.find(o => o.id === 'circuit')!.choices.map(c => c.value);
-  for (const id of reviewParts) expect(choices).not.toContain(id);
+  expect(review).toBeUndefined();
+  expect(streetSections).toEqual(['paris-etoile-0', 'paris-etoile-1', 'paris-etoile-sites']);
+  for (const id of streetSections) expect(choices).not.toContain(id);
   expect(courses.map(p => buildTrack(p.circuit).length)).toEqual([2076, 2260, 2644, 1391, 2789]);
   for (const { circuit } of courses) {
-    expect(reviewParts.includes(circuit.id)).toBe(circuit.id !== ETOILE || !etoile);
+    expect(choices.includes(circuit.id)).toBe(circuit.id === ETOILE);
+    expect(game.meta.parts!.only!.includes(circuit.id)).toBe(circuit.id === ETOILE);
     expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
   }
-  expect(choices).toEqual(['paris', 'plage', 'jungle', 'col', ...(etoile ? [ETOILE] : [])]);
-  expect(game.meta.credits?.map(c => c.href)).toEqual(etoile ? [
+  expect(choices).toEqual(['paris', 'plage', 'jungle', 'col', ETOILE]);
+  expect(game.meta.credits?.map(c => c.href)).toEqual([
     'https://www.openstreetmap.org/copyright',
     'https://raw.githubusercontent.com/stp-platform/stp-games/main/scripts/streets/etoile.json',
     'https://github.com/stp-platform/stp-games/blob/main/scripts/streets/ETOILE.md',
-  ] : undefined);
+  ]);
   expect(choices).toContain('paris');
   const parts = game.meta.parts!;
   const looks = game.meta.options!.find(o => o.id === parts.variants!.option)!;
   expect(parts.first).toBe(game.meta.options!.find(o => o.id === parts.option)!.default);
   expect(looks.when).toEqual({ option: parts.option, value: parts.variants!.parent });
   expect(looks.choices.map(c => c.value)).toEqual([parts.variants!.parent, ...parts.variants!.only]);
-  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...reviewParts]);
+  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...streetSections]);
   expect(parts.only!.filter(id => id === circuit.id)).toEqual([ETOILE]);
   expect(typicalWindows(ETOILE)).toBe(true);
   expect(part.theme.id).toBe('streetsB');

@@ -1,10 +1,10 @@
 import { cap, hex } from '../../../cities/mason';
-import { frame, gilt, limestone, prepare, recess, row, shade, sides, slate, trim } from './streets/architecture';
-import data from './streets/data/ilesSites.json';
-import type { Point } from './streets/layout';
-import { piece } from './streets/monument';
-import type { Sites } from './streets/part';
-import { banks, river } from './streets/seine';
+import { frame, gilt, limestone, prepare, recess, row, shade, sides, slate, trim } from '../parts/streets/architecture';
+import data from '../parts/streets/data/ilesSites.json';
+import type { Point } from '../parts/streets/layout';
+import { piece } from '../parts/streets/monument';
+import type { Sites } from '../parts/streets/part';
+import { banks, river } from '../parts/streets/seine';
 
 type Draw = Sites['sites'][number]['draw'];
 const lead = hex(0x798698);

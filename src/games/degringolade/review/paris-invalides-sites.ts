@@ -1,8 +1,8 @@
 import { dim, hex } from '../../../cities/mason';
-import { frame, gilt, limestone, prepare, recess, row, shade, sides, slate, trim } from './streets/architecture';
-import data from './streets/data/invalidesSites.json';
-import { piece } from './streets/monument';
-import type { Sites } from './streets/part';
+import { frame, gilt, limestone, prepare, recess, row, shade, sides, slate, trim } from '../parts/streets/architecture';
+import data from '../parts/streets/data/invalidesSites.json';
+import { piece } from '../parts/streets/monument';
+import type { Sites } from '../parts/streets/part';
 
 type Draw = Sites['sites'][number]['draw'];
 // W33956121, W81661201 and W5531204. The two drums, paired

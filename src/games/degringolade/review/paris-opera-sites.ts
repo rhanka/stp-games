@@ -1,7 +1,7 @@
 import { cap, dim, hex, type Paint } from '../../../cities/mason';
-import { bronze, frame, gilt, limestone, motif, prepare, recess, row, shade, sides, slate, trim } from './streets/architecture';
-import data from './streets/data/operaSites.json';
-import type { Sites } from './streets/part';
+import { bronze, frame, gilt, limestone, motif, prepare, recess, row, shade, sides, slate, trim } from '../parts/streets/architecture';
+import data from '../parts/streets/data/operaSites.json';
+import type { Sites } from '../parts/streets/part';
 
 // The seven arches, paired columns, portrait roundels and the two gilded
 // groups belong to the south elevation (G, OS). Close the sides and rear

@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 const dir=resolve(process.argv[2]), data=JSON.parse(readFileSync(join(dir,'route.json')));
 const out=join(dir,'proof'),id=data.id;
 mkdirSync(out,{recursive:true});
-const sources='src/games/degringolade/parts';
+const sources='src/games/degringolade/'+(id==='etoile'?'parts':'review');
 const count=Number(readFileSync(join(sources,'paris-'+id+'.ts'),'utf8').match(/, (\d+)\)/)[1]);
-const sections=Array.from({length:count},(_,i)=>JSON.parse(readFileSync(join(sources,'streets/data/'+id+i+'.json'))));
+const sections=Array.from({length:count},(_,i)=>JSON.parse(readFileSync(join(sources,'../parts/streets/data/'+id+i+'.json'))));
 const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error',publicDir:false,
   plugins:[{name:'study-data',resolveId(name){if(name==='review-data')return '\0'+name},
     load(name){if(name==='\0review-data')return 'export {default as sites} from "/'+sources+'/paris-'+id+'-sites.ts";export const id='+JSON.stringify(id)+', sections='+JSON.stringify(sections)}}],
@@ -99,8 +99,6 @@ try{
     '[Plan](../plan.png) · [Every 150 m](sheet.jpg) · [Three comparisons](pairs.jpg) · [Camera log](views.json) · [Survey](../CHECKS.md)','',
     'The '+frames.length+' numbered views follow the centre of the road at 1.4 m above it. Each portrait is 480 × 640. A pair uses the same position and heading for both treatments. The WebGL views use the game renderer and the packed production sections. The additional landmark studies turn towards a mapped site, even where another building screens it.','',
     'A leaves ordinary buildings closed. B uses typical, not surveyed, windows. In this build '+audit.changed+' envelopes change texture. Photographic elevations and restricted exteriors keep identical buffers.','',
-    id==='etoile'?'Use `/?paris=etoile#/jeu/degringolade` to see Étoile in the carousel. Use `&facade=A` before the hash to compare the plain volumes.':
-    'Choose a kart and driver at `/?paris='+id+'#/jeu/degringolade` for A, or `/?paris='+id+'&facade=B#/jeu/degringolade` for B. Select the private circuit below Classique.','',
     'Each landmark study records the eye height and lens in views.json. Photographs are credited in refs/REGISTER.json or refs/third/REGISTER.json. See scripts/streets/README.md and the owner page for Arc relief credits.','',
     ...studies[id].map(([name,s,,,,key])=>'- ['+name+' · '+s+' m · '+key+'](source-'+name+'.jpg)'),'',
     '[Site inventory](sites.json) · [Private choice](selection.png) · [Grid](grid.png) · [Race](race.png)','',

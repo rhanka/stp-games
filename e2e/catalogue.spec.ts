@@ -2,7 +2,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { GameLook } from '../src/core/look';
-import { OPEN_ETOILE } from '../src/games/degringolade/preview';
 import { placeOf } from '../src/shell/look';
 import { ids } from './catalogue';
 import { downloadGame, Driver, settled } from './driver';
@@ -275,11 +274,11 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator('[data-step="driver"]')).toBeVisible();
     await button('Choisir').tap();
     const courses = page.locator('[data-step="race"] .carousel__item');
-    await expect(courses).toHaveCount(OPEN_ETOILE ? 5 : 4);
+    await expect(courses).toHaveCount(5);
     for (const [index, label] of ['Paris', 'La plage', 'La jungle', 'Le col au couchant'].entries()) {
       await expect(courses.nth(index)).toHaveAttribute('aria-label', new RegExp(label));
     }
-    if (OPEN_ETOILE) await expect(courses.nth(4)).toHaveAttribute('aria-label', /L’Étoile/);
+    await expect(courses.nth(4)).toHaveAttribute('aria-label', /L’Étoile/);
     await expect(page.locator('.kart-selection-info')).toContainText('1900');
     await button('Suivant').tap();
     await expect(page.locator('.kart-selection-info h2')).toHaveText('La plage');
