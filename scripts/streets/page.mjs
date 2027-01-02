@@ -9,17 +9,26 @@ const root=resolve(process.argv[2]);
 const template=readFileSync(new URL('page.html',import.meta.url),'utf8');
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
 const selections=[
-  ['etoile','Étoile',[450,'detail-410,0,68','detail-535,0,0',600,1050,1800],
-    'Les largeurs de voie et les bordures sont estimées. Le sol est plat et les proportions des différentes parties de l’Arc de Triomphe sont approximatives. Autour de la place, 37 bâtiments plus éloignés reprennent les contours de la carte. Le fond de certaines avenues reste hors du relevé.'],
-  ['opera','Opéra et Vendôme',[1050,600,1200,1650,1950,2100],
-    'Les hauteurs de la plupart des bâtiments, les arcades et les proportions du palais Garnier sont estimées. La pente est laissée à zéro. Rue de Rivoli, le circuit utilise un passage de 3 m de large.'],
-  ['iles','Les Îles',[1500,300,900,1200,2250,2400],
-    'La largeur est estimée sur 38 des 40 tronçons. Le niveau de la Seine, les ponts et leurs parapets sont simplifiés. Les karts ralentissent et braquent davantage dans les trois virages serrés, sans déplacer les rues.'],
-  ['montmartre','Montmartre',[150,300,450,600,900,1350],
-    'Le profil lissé présente environ 34 m de dénivelé. Il provient du modèle de terrain Copernicus, sans mesure au niveau des roues. Les largeurs, les hauteurs des bâtiments et les dimensions des moulins sont estimées.'],
-  ['invalides','Invalides',['landmark-0',450,1200,1800,2250,2400],
-    'Le sol est plat. Les largeurs utiles, les hauteurs manquantes et les proportions du Dôme sont estimées. Autour de la place Vauban, deux tronçons sont parcourus à contresens pour la course.'],
+  ['etoile','Étoile',['arc','depart','triomphe',450,1050,1800],
+    'Les quatre groupes sculptés de l’Arc ont été étudiés séparément. Les volumes des personnages, leurs gestes et la profondeur des reliefs restent approximatifs. Le sol est plat. Les largeurs et les bordures sont estimées. Le fond de certaines avenues reste hors du relevé.'],
+  ['opera','Opéra et Vendôme',['garnier','loggia','colonne','vendome',1650,1950],
+    'Les photos guident le dessin des sept travées du palais Garnier et des façades de la place Vendôme. La profondeur de la loggia, les dorures et les sculptures sont approximatives. La frise en spirale de la colonne évoque le relief du bronze. Les scènes ne sont pas reproduites. La pente est laissée à zéro.'],
+  ['iles','Les Îles',['notre-dame','conciergerie','ville','dieu','tours','michel'],
+    'Les tours et la flèche de Notre-Dame suivent des photos prises en 2025. Les roses, les couronnements, les hauteurs des ailes de l’Hôtel-Dieu et les décors des façades sont simplifiés. Le niveau de la Seine, les reflets, la hauteur des parapets et 38 largeurs de voie sur 40 sont estimés. Les karts braquent davantage dans trois virages serrés.'],
+  ['montmartre','Montmartre',['blute','radet','sacre-coeur',150,900,1350],
+    'Le profil lissé de Copernicus donne environ 34 m de dénivelé. Les largeurs, les hauteurs des immeubles, l’orientation et la portée des ailes des moulins sont estimées. Le jeu montre le Sacré-Cœur dans de brèves trouées calculées au-dessus des toits. La végétation et les hauteurs réelles peuvent changer cette vue.'],
+  ['invalides','Invalides',['dome','cour','eiffel','vauban',450,1200],
+    'Les nervures du Dôme, le lanternon et les ailes de la cour sont simplifiés. Le sol est plat. Les largeurs utiles et les hauteurs manquantes sont estimées. La visibilité de la tour Eiffel à l’horizon dépend des toitures et des arbres. Deux tronçons de la place Vauban sont parcourus à contresens.'],
 ];
+const names={
+  arc:'Arc de Triomphe',depart:'Le Départ des volontaires',triomphe:'Le Triomphe de 1810',resistance:'La Résistance',paix:'La Paix',
+  garnier:'Palais Garnier',loggia:'La loggia de l’Opéra',colonne:'Colonne Vendôme',vendome:'Place Vendôme',
+  'notre-dame':'Notre-Dame de Paris',fleche:'La flèche restaurée',tours:'Les tours de Notre-Dame',
+  conciergerie:'La Conciergerie',ville:'Hôtel de Ville',dieu:'Hôtel-Dieu',change:'La Seine au pont au Change',
+  marie:'Pont Marie',tournelle:'Pont de la Tournelle',michel:'La Seine au pont Saint-Michel',seine:'Depuis le pont de la Tournelle',
+  blute:'Moulin de la Blute-Fin',radet:'Moulin Radet','sacre-coeur':'Sacré-Cœur',butte:'Sacré-Cœur',
+  dome:'Dôme des Invalides',cour:'Cour des Invalides',eiffel:'Tour Eiffel à l’horizon',vauban:'Place Vauban',
+};
 function collect([id,name,best,note]){
   const dir=join(root,id), proof=join(dir,'proof');
   const {points,ways,start}=read(join(dir,'route.json'));
@@ -40,7 +49,7 @@ function collect([id,name,best,note]){
   const views=best.map(key=>{
     const shot=typeof key==='number'?series.find(p=>p.s===key):shots.find(p=>p.name===key);
     assert(shot?.mode==='B',id+' missing view '+key);
-    return {...location(shot.s),image:file(shot)};
+    return {...location(shot.s),label:names[key],zoom:shot.fov<1.2,high:shot.eye>1.4,image:file(shot)};
   });
   const pairs=shots.filter(p=>p.name.startsWith('A-')).map(a=>{
     const b=shots.find(p=>p.name==='B-'+a.s);
@@ -106,11 +115,14 @@ try{
       const validate=async()=>{
         await photo.decode();
         if(document.documentElement.scrollWidth>innerWidth)throw Error('horizontal overflow');
-        for(const b of document.querySelectorAll('button,select,summary')){
+        for(const b of document.querySelectorAll('button,select,summary,a')){
           const {width,height}=b.getBoundingClientRect();
           if(width&&Math.min(width,height)<48)throw Error('undersized control '+b.outerHTML.slice(0,72)+' '+width+' '+height);
         }
       };
+      for(const d of document.querySelectorAll('details')){
+        d.open=true;await validate();d.open=false;
+      }
       const nav=document.querySelector('nav').children;
       let count=0;
       for(let i=0;i<course.length;i++){

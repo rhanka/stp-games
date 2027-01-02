@@ -31,10 +31,12 @@ figure{margin:0}
 #photo{display:block;width:100%;height:auto;border-radius:6px;background:#d5dee3}
 #caption{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;font-weight:600;font-size:15px;line-height:1.25}
 #station{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
+#place span{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:3px}
 aside,footer{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 aside p{font-size:15px;margin:8px 0}
 footer{font-size:13px;color:var(--muted)}
 footer p{margin:4px 0 9px}
+footer a{display:inline-flex;align-items:center;min-height:48px;min-width:48px;color:var(--accent)}
 summary{cursor:pointer;min-height:48px;line-height:48px;font-weight:600}
 @media(max-width:345px){#strip:has(img){grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}h1{font-size:25px}nav button{font-size:14px}}
 </style>
@@ -52,11 +54,17 @@ summary{cursor:pointer;min-height:48px;line-height:48px;font-weight:600}
 <aside>
 <h2>Ce qui est estimé</h2>
 <p id="details"></p>
-<p>Les tracés et les contours des bâtiments viennent d’OpenStreetMap. Les vues montrent une course sur rues fermées. Les flèches jaunes et les barrières guident les karts. Les matériaux, le marquage au sol et l’aspect des arbres et des réverbères sont simulés.</p>
+<p>Les tracés, les contours des bâtiments et les emplacements du mobilier viennent d’OpenStreetMap. Le mobilier est représenté par type. Son orientation et ses dimensions sont estimées. Les spectateurs et les barrières font partie de la course. Les matériaux, le marquage au sol, les arbres et l’éclairage sont simulés.</p>
 <p>Sans photo exploitable, le mode A conserve un mur fermé. En B, le jeu répartit des fenêtres types selon la longueur du mur et le nombre d’étages connu ou estimé. Les façades documentées restent identiques. Les édifices récents restent en volumes simples.</p>
 </aside>
 <footer>
 <p>© les contributeurs d’OpenStreetMap · ODbL 1.0<br>Références visuelles · Wikimedia Commons et Panoramax</p>
+<details><summary>Reliefs de l’Arc de Triomphe</summary>
+<p>Études de relief adaptées de photographies de Wikimedia Commons. Recadrage et réduction des nuances, sous <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
+<p><a href="https://commons.wikimedia.org/wiki/File:Le_triomphe_de_1810%2C_Jean-Pierre_Cortot%2C_Arc_triomphe_Paris.jpg">Le Triomphe</a> · Jebulon, CC0<br>
+<a href="https://commons.wikimedia.org/wiki/File:Le_D%C3%A9part_des_volontaires_de_1792_-_Relief_on_Arc_de_Triomphe.jpg">Le Départ</a> · Andy Hay, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a><br>
+<a href="https://commons.wikimedia.org/wiki/File:Arc_de_triomphe_La_R%C3%A9sistance_de_1814.jpg">La Résistance</a> · Vassil et Paris 16, domaine public<br>
+<a href="https://commons.wikimedia.org/wiki/File:La_Paix_Arc_de_Triomphe_Paris.jpg">La Paix</a> · Siren-Com, CC BY-SA 3.0</p></details>
 <details><summary>Relief de Montmartre et crédits</summary>
 <p>Profil lissé à partir de Copernicus DEM GLO-30, édition 2021. WorldDEM-30 © DLR e.V. 2010–2014 et © Airbus Defence and Space GmbH 2014–2018, fourni dans le cadre de COPERNICUS par l’Union européenne et l’ESA. Tous droits réservés. Les organismes chargés du programme Copernicus par la loi ou par délégation déclinent toute responsabilité quant à l’utilisation de Copernicus WorldDEM-30.</p></details>
 </footer>
@@ -76,9 +84,14 @@ function mark(group,value){
 function show(){
   const c=current(),plan=tab===1,compare=tab===2;
   const frame=compare?c.pairs[index]:c.views[index];
-  const description=plan?'Plan du circuit':frame.street;
+  const description=plan?'Plan du circuit':frame.label||frame.street;
   const station=metres(plan?c.length:frame.s);
   byId('place').textContent=description;
+  if(!plan&&frame.label){
+    const from=document.createElement('span');
+    from.textContent=frame.street+(frame.zoom?' · vue rapprochée':'')+(frame.high?' · 3,15 m de haut':'');
+    byId('place').append(from);
+  }
   byId('station').textContent=station;
   byId('details').textContent=c.note;
   photo.alt=c.name+' · '+description+' · '+station+(plan?'':compare&&!mode?' · volumes':' · fenêtres types, non relevées');
@@ -99,7 +112,7 @@ function choose(i){
   strip.replaceChildren();
   if(tab!==1)(tab?current().pairs:current().views).forEach((v,i)=>{
     const button=document.createElement('button');
-    button.setAttribute('aria-label',v.street+' · '+metres(v.s));
+    button.setAttribute('aria-label',(v.label||v.street)+' · '+metres(v.s));
     if(tab===0){
       const thumb=new Image();
       thumb.src=v.image;thumb.alt='';button.append(thumb);
