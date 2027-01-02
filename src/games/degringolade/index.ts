@@ -15,7 +15,7 @@ import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
-import { preview } from './preview';
+import { preview, reviewParts } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -50,7 +50,12 @@ const meta: GameMeta = {
   categories: ['adresse'],
   fingers: 2,
   energy: 'lively',
-  parts: { option: 'circuit', first: 'paris', variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] } },
+  parts: {
+    option: 'circuit', first: 'paris',
+    // File inventory includes the review parts. Only a review link adds a choice.
+    only: [...Object.keys(texts.circuits), 'cartoon', 'paris1900', ...reviewParts],
+    variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] },
+  },
   tutorial: createSteps(texts),
   options: [
     { id: 'mode', label: texts.sprint.mode, choices: choicesOf(texts.sprint.modes), default: 'classic' },
