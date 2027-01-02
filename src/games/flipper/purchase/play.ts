@@ -3,15 +3,15 @@ import { ownsTables, purchaseEnabled } from '../../../shell/flipperPurchase';
 import { keepPlayEntitlement, readPlayEntitlement } from '../memory';
 
 export const SKU = 'flipper_all_tables';
-const METHOD = 'https://play.google.com/billing';
+export const METHOD = 'https://play.google.com/billing';
 
-type Price = { value: string; currency: string };
+export type Price = { value: string; currency: string };
 type Goods = {
   getDetails(ids: string[]): Promise<{ itemId: string; price: Price }[]>;
   listPurchases(): Promise<{ itemId: string }[]>;
 };
 
-function withDeadline<T>(pending: Promise<T>): Promise<T> {
+export function withDeadline<T>(pending: Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Google Play did not answer')), 12_000);
     pending.then(resolve, reject).finally(() => clearTimeout(timeout));
@@ -43,12 +43,12 @@ function getCache() {
   try { return localStorage; } catch { return undefined; }
 }
 
-function ask() {
+export function ask() {
   const play = window as Window & { getDigitalGoodsService?(method: string): Promise<Goods> };
   return play.getDigitalGoodsService?.(METHOD) ?? Promise.resolve(undefined);
 }
 
-const entitlement = purchaseEnabled ? createEntitlement(ask, getCache(), () => navigator.onLine, ownsTables) : undefined;
+const entitlement = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchaseEnabled ? createEntitlement(ask, getCache(), () => navigator.onLine, ownsTables) : undefined;
 
 export const restoreTables = () => entitlement?.refresh() ?? Promise.resolve(false);
 
@@ -59,32 +59,4 @@ if (entitlement) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void restoreTables();
   });
-}
-
-export async function playPrice(): Promise<Price | undefined> {
-  if (!purchaseEnabled || !navigator.onLine || typeof PaymentRequest !== 'function') return;
-  try {
-    const items = await withDeadline(ask().then(store => store?.getDetails([SKU])));
-    return items?.find(({ itemId, price }) => itemId === SKU && /^[A-Z]{3}$/.test(price.currency) &&
-      Number.isFinite(Number(price.value)) && Number(price.value) > 0)?.price;
-  } catch {
-    return;
-  }
-}
-
-export async function buyTables(price: Price): Promise<'owned' | 'pending' | 'cancelled' | 'unavailable'> {
-  if (!purchaseEnabled || !navigator.onLine) return 'unavailable';
-  try {
-    const request = new PaymentRequest([{ supportedMethods: METHOD, data: { sku: SKU } }],
-      { total: { label: 'Storybook Pinball', amount: price } });
-    const response = await request.show();
-    // Closing the sheet makes no claim about acknowledgement or entitlement.
-    await response.complete('unknown').catch(() => undefined);
-    // A refresh begun before checkout completed may have seen the old ownership.
-    await restoreTables();
-    const checked = await restoreTables();
-    return entitlement?.owned.peek() ? 'owned' : checked ? 'pending' : 'unavailable';
-  } catch (error) {
-    return error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'unavailable';
-  }
 }

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CarouselDots } from '../../carousel/Carousel';
 import { createCarousel, type CarouselController } from '../../carousel/core';
 import type { GameSelection } from '../../core/contract';
-import { canPlayTable } from '../../shell/flipperPurchase';
+import { canPlayTable, loadFlipperPurchase } from '../../shell/flipperPurchase';
 import { openedPart } from '../../shell/games';
 import { openings } from '../../shell/loading/opening';
 import { results } from '../../shell/results/store';
@@ -12,7 +12,7 @@ import { texts as startWords } from '../../shell/startTexts';
 import { StarIcon } from '../../shell/theme/Icon';
 import { painted, useCutPicture } from '../../shell/theme/painted';
 import type { TablePart } from './part';
-import { ParentPurchase, parentLabel } from './purchase/ParentPurchase';
+import './purchase/play';
 import { SelectionStage } from './SelectionStage';
 import { chooser as words } from './selection/texts';
 import { tableIndex, tableSlots } from './selectionWindow';
@@ -54,7 +54,8 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   const [flat, setFlat] = useState(options.vue === '2d');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [parent, setParent] = useState(false);
+  const [ParentPurchase, showParent] = useState<Awaited<ReturnType<typeof loadFlipperPurchase>>>();
+  const [parentError, setParentError] = useState(false);
   const selected = READY[index];
   const locked = !canPlayTable(selected.value);
   const result = results.of(game, selected.value, '');
@@ -63,6 +64,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     pending.current = undefined;
     setBusy(false);
     setError(false);
+    setParentError(false);
   }
 
   useLayoutEffect(() => {
@@ -122,6 +124,13 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     setError(true);
     setBusy(false);
     pending.current = undefined;
+  }
+
+  async function askParent() {
+    const panel = await loadFlipperPurchase().catch(() => undefined);
+    if (!alive.current || control.current?.index !== index || canPlayTable(selected.value)) return;
+    if (panel) showParent(() => panel);
+    else setParentError(true);
   }
 
   const flatSlots = flat ? tableSlots(flatCentre) : [];
@@ -184,12 +193,15 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
         </span>}
       </p>}
       {locked
-        ? <button class="flipper-purchase-link" type="button" onClick={() => setParent(true)}>{parentLabel()}</button>
+        ? <>
+          <button class="flipper-purchase-link" type="button" onClick={askParent}>{words.parent}</button>
+          {parentError && <p role="status">{words.purchaseUnavailable}</p>}
+        </>
         : <>
           {error && openings.part(game, selected.value).value !== 'open' && <p role="alert">{words.unavailable}</p>}
           <button class="g-play" type="button" data-round-confirm="table" aria-disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
         </>}
     </footer>
-    {parent && <ParentPurchase table={selected.value} onClose={() => setParent(false)} />}
+    {ParentPurchase && <ParentPurchase table={selected.value} onClose={() => showParent(undefined)} />}
   </main>;
 }

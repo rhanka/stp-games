@@ -21,3 +21,6 @@ export function canPlayTable(table: string): boolean {
 }
 
 export const canPlayFlipperRound = ({ table }: RoundOptions): boolean => canPlayTable(table);
+
+/** Checkout UI is only needed when someone opens the parents' panel from a locked table. */
+export const loadFlipperPurchase = () => import('../games/flipper/purchase/ParentPurchase').then(({ ParentPurchase }) => ParentPurchase);

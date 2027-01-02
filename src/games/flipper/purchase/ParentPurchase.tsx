@@ -3,7 +3,8 @@ import { language } from '../../../core/i18n';
 import { canPlayTable } from '../../../shell/flipperPurchase';
 import { Unlock } from '../../../shell/learning/Unlock';
 import { learning } from '../../../shell/learning/store';
-import { buyTables, playPrice, restoreTables } from './play';
+import { buyTables, playPrice } from './checkout';
+import { restoreTables } from './play';
 
 const words = {
   en: {
@@ -67,5 +68,3 @@ export function ParentPurchase({ table, onClose }: { table: string; onClose(): v
     <button type="button" onClick={() => dialog.current?.close()}>{t.close}</button>
   </dialog>;
 }
-
-export const parentLabel = () => words[language].parent;
