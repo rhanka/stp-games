@@ -31,6 +31,7 @@ const pin = (page: Page, title: string) => page.getByRole('button', { name: `Ép
 
 test('the two ski games sit together for ages 7–10 and only the intended ski is recommended for the other ages', async ({ page }) => {
   await page.goto('./');
+  await allBoxes(page);
   const oldSki = 'a.card[href="#/jeu/poudre-d-escampette"]';
   const newSki = 'a.card[href="#/jeu/par-les-cornes"]';
   await expect(page.locator(oldSki).first()).toBeAttached();
@@ -38,7 +39,7 @@ test('the two ski games sit together for ages 7–10 and only the intended ski i
   await settled(page);
   const age = page.locator('.g-age');
   await age.getByRole('radio', { name: /^7-10/ }).press('Space');
-  const pair = page.getByRole('region', { name: '7-10', exact: true }).locator('a.card');
+  const pair = page.getByRole('region', { name: 'De 7 à 10 ans', exact: true }).locator('a.card');
   await expect(pair.nth(0)).toHaveAttribute('href', '#/jeu/poudre-d-escampette');
   await expect(pair.nth(0)).toContainText('Ski et boule de neige');
   await expect(pair.nth(1)).toHaveAttribute('href', '#/jeu/par-les-cornes');
@@ -478,7 +479,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     const shelf = page.getByRole('region', { name: 'Ados', exact: true });
     await page.getByRole('radio', { name: 'Ados, de 11 à 14 ans', exact: true }).check();
     const order = await shelf.locator('a.card h3').allTextContents();
-    expect(order[0]).toBe('Gomme brûlée');
+    expect(order[0]).toBe('Par les cornes');
     await settled(page);
     await shelf.getByRole('link', { name: /Tout voir/ }).tap();
     const sort = (name: string) => page.getByRole('radio', { name, exact: true });
@@ -494,7 +495,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     await expect(titles(page)).toHaveText(byName);
     await expect(sort('Notre choix')).not.toBeChecked();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
-    await expect(shelf.locator('a.card h3').first()).not.toHaveText('Gomme brûlée');
+    await expect(shelf.locator('a.card h3').first()).not.toHaveText('Par les cornes');
   });
 });
 
