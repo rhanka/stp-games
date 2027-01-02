@@ -126,9 +126,10 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     const next = !j && twoStoreys ? 2 : j + 1;
     const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[next] - bottom;
     const pieces = retail ? divide(span, shop) : axes;
-    // On a phone the first two storeys and shopfronts occupy the whole
-    // close view. Keep the upper glazing, cornices and balconies at range.
-    const deep = detail >= 2 && (j < (close ? 3 : 1) || measured && (j < 2 || close && !finish));
+    // Reserve the third row of reveals for documented fronts. In the
+    // middle distance keep the shop interiors, arches and silhouettes.
+    const deep = detail >= 2 && (!j || close && (j < 2 || measured && (j < 3 || !finish)) ||
+      measured && j === 1 && !!(flags & 16));
     const darkShop = retail && !!(flags & 65536);
     const gallery = !j && deep && !!(flags & 1024) && !!(flags & 1);
     const face = gallery ? 1.24 : deep ? (finish && !j ? .31 : .235) : .063;
@@ -180,7 +181,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
           else pane(painted ? dim(coat,1.37) : light, t - .058, t + .058, foot, spring, face+.024);
         }
       }
-      const n = arch ? 8 : 1;
+      const n = arch ? (close ? 8 : 6) : 1;
       const curve = (k: number) => [u - Math.cos(k * Math.PI / n) * w / 2, spring + bow * Math.sin(k * Math.PI / n)];
       for (let k = 0; k < n; k++) {
         const [p, left] = curve(k), [q, right] = curve(k + 1);
@@ -188,7 +189,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
         m.face(shadow, [0, -1, 0], at(p, left, face), at(q, right, face), at(q, right, .035), at(p, left, .035));
         if (arch) {
           const border = (x: number, h: number) => at(x + (x - u) * .09, h + (h - spring) * .11, face + .059);
-          m.face(k === 3 ? white : light, out, at(p, left, face + .052), at(q, right, face + .052), border(q, right), border(p, left));
+          m.face(k === n/2-1 ? white : light, out, at(p, left, face + .052), at(q, right, face + .052), border(q, right), border(p, left));
         }
       }
       if (gallery) {
@@ -313,7 +314,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   ledge(span / 2, span, h - .14, .49, .17);
   if (close) {
     ledge(span / 2, span, h - .42, .38, .07);
-    if (measured) row(Math.floor(span / .51), span, u => box(light, span / 2 + u, h - .29, .34, .17, .21, .22, 'lrfd'));
+    if (measured) row(Math.floor(span / .51), span, u => box(light, span / 2 + u, h - .29, .34, .17, .21, .22, 'fd'));
   }
   if (detail > 1 && (flags & 512) && axes.length >= 3 && levels.length >= 5) {
     const foot = levels[2], top = levels[4] - .39;
@@ -333,7 +334,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     pane(rail, l, r, v + .94, v + 1.04, depth);
     if (detail < 2) continue;
     pane(iron, l, r, v + .22, v + .27, depth);
-    const n = Math.ceil(w / (close && j < 4 ? .21 : .54));
+    const n = Math.ceil(w / (close && j < 4 ? .21 : .67));
     row(n, w, p => {
       const x = u + p;
       const radius = flags & 16384 ? .076 : .027;
@@ -348,6 +349,16 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   axes.forEach(([l, r, u], i) => {
     if (dormers[i] === '-' || r - l < 1.3) return;
     const w = Math.min(1.32, (r - l) * .72), tall = Math.min(1.85, rise - .46);
+    if (!close) {
+      // Keep the dark opening and its hood above the roof break. The
+      // moulded returns are smaller than a pixel from across a square.
+      pane(marble,u-w*.5,u+w*.5,h,h+tall,.57);
+      pane(glass,u-w*.37,u+w*.37,h+.17,h+tall-.12,.6);
+      if (dormers[i] === 'p' || dormers[i] === 'b')
+        m.face(light,out,at(u-w*.58,h+tall,.6),at(u+w*.58,h+tall,.6),at(u,h+tall+.28,.6));
+      else pane(roof,u-w*.58,u+w*.58,h+tall,h+tall+.15,.6);
+      return;
+    }
     box(marble, u, h + tall / 2, .3, w, tall, .54, 'lrfu');
     if (dormers[i] === 'o') oval(u, h + tall * .58, .596, w * .43, w * .44, glass);
     else pane(glass, u - w * .37, u + w * .37, h + .17, h + tall - .12, .589);
@@ -362,8 +373,8 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   });
   row(stacks, span * .85, p => {
     const u = span / 2 + p;
-    box(ash, u, b.height + .64, -1.31, 1.19, 1.34, .58);
-    box(light, u, b.height + 1.32, -1.31, 1.37, .12, .73);
+    box(ash, u, b.height + .64, -1.31, 1.19, 1.34, .58, 'lrfb');
+    box(light, u, b.height + 1.32, -1.31, 1.37, .12, .73, 'lrfb');
     if (close) row(3, 1.04, d => box(hex(0x985940), u + d, b.height + 1.61, -1.31, .22, .48, .25));
   });
 }
